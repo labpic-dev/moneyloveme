@@ -12,6 +12,7 @@ on:
 permissions:
   contents: read
   actions: read
+  id-token: write
 concurrency:
   group: money-love-me-daily-render
   cancel-in-progress: false
@@ -35,7 +36,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Prepare project and Cartoon Story Pack
         env:
-          STORY_FILE: ${{ inputs.story_file || 'queue/daily.json' }}
+          STORY_FILE: ${{ github.event.inputs.story_file || 'samples/ผีกะ_story.json' }}
         run: |
           test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
           mkdir -p runtime/project/{work,output}
@@ -44,7 +45,7 @@ jobs:
           printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
       - name: Synthesize narration and render MP4
         env:
-          GOOGLE_CLOUD_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          GOOGLE_CLOUD_TTS_API_KEY: ${{ secrets.GOOGLE_CLOUD_TTS_API_KEY }}
           GOOGLE_CLOUD_TTS_VOICE: ${{ vars.GOOGLE_CLOUD_TTS_VOICE || 'th-TH-Standard-A' }}
           GOOGLE_CLOUD_TTS_RATE: '1.0'
         run: |
@@ -72,16 +73,18 @@ jobs:
           path: runtime/project/output/*.mp4
           if-no-files-found: error
           retention-days: 14
-      - name: Upload video to private Cloudflare R2 through Worker
-        if: ${{ secrets.R2_WORKER_UPLOAD_TOKEN != '' }}
+      - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
         env:
-          R2_WORKER_UPLOAD_TOKEN: ${{ secrets.R2_WORKER_UPLOAD_TOKEN }}
           R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
         run: |
           FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
           NAME=$(basename "$FILE")
+          TOKEN=$(curl --fail-with-body -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
           curl --fail-with-body --retry 3 -X PUT \
-            -H "Authorization: Bearer $R2_WORKER_UPLOAD_TOKEN" \
+            -H "Authorization: Bearer $TOKEN" \
             -H 'Content-Type: video/mp4' \
             --data-binary "@$FILE" \
             "$R2_WORKER_URL/upload?key=videos/$NAME"
