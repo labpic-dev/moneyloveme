@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Money Love Me Studio</title>
+<style>
+:root{--ink:#29233a;--muted:#777188;--bg:#f7f5fb;--card:#fff;--line:#e9e3f1;--purple:#7557b7;--purple2:#eee8fa;--pink:#f7e4ed;--mint:#e4f4ed;--gold:#f5d99c;--danger:#a13f58;--shadow:0 10px 30px rgba(57,40,92,.07)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 0 0,#f3eafa 0,transparent 35%),radial-gradient(circle at 100% 20%,#fff0e6 0,transparent 26%),var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:14px}.logo{width:52px;height:52px;border-radius:17px;background:linear-gradient(145deg,#b99be8,#f2bad0);display:grid;place-items:center;font-size:26px;box-shadow:var(--shadow)}h1{font-size:25px;line-height:1.2;margin:0 0 4px}.sub{font-size:13px;color:var(--muted)}.channel{background:#fff;border:1px solid var(--line);border-radius:999px;padding:9px 14px;font-size:12px;color:#5a4a79;white-space:nowrap}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 22px}.pill{background:#fff;border:1px solid var(--line);padding:7px 11px;border-radius:999px;color:var(--muted);font-size:12px}.pill.ok{background:var(--mint);color:#356c56;border-color:#d6eddf}.pill.warn{background:#fff3dc;color:#8b6320;border-color:#f2e1bb}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:17px}.card{background:var(--card);border:1px solid var(--line);border-radius:21px;padding:20px;box-shadow:var(--shadow);min-width:0}.wide{grid-column:1/-1}.head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}.step{width:30px;height:30px;border-radius:11px;background:var(--purple2);color:var(--purple);display:grid;place-items:center;font-weight:800;flex-shrink:0}.heading{display:flex;gap:11px;align-items:center}.heading h2{font-size:17px;margin:0 0 3px}.hint{color:var(--muted);font-size:12px;line-height:1.55}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.fields{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;flex-direction:column;gap:6px;min-width:0}.field.full{grid-column:1/-1}label{font-size:12px;color:#655d78;font-weight:700}input,select,textarea{font:inherit;color:var(--ink);background:#fdfcff;border:1px solid var(--line);border-radius:11px;padding:10px 12px;outline:none;width:100%;min-width:0}input:focus,select:focus,textarea:focus{border-color:#ad94d8;box-shadow:0 0 0 3px #f1ebfb}textarea{min-height:150px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.55}button,.filebutton{border:0;border-radius:12px;padding:10px 14px;background:var(--purple);color:#fff;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:.15s}button:hover,.filebutton:hover{filter:brightness(1.05);transform:translateY(-1px)}button.secondary,.filebutton.secondary{background:var(--purple2);color:#5e4789}button.soft{background:var(--pink);color:#87506a}button.ghost{background:#f5f2f8;color:#655d78;border:1px solid var(--line)}button:disabled{opacity:.45;cursor:not-allowed;transform:none}.note{font-size:12px;color:var(--muted);line-height:1.6;margin:10px 0}.callout{background:#faf7ff;border:1px dashed #d9cbed;padding:12px 13px;border-radius:13px;color:#5f5273;font-size:12px;line-height:1.65;margin-top:13px}.callout strong{color:#49336e}.progress{height:6px;background:#eeeaf3;border-radius:99px;overflow:hidden;margin:12px 0}.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8f71c9,#e5a9c5);transition:width .3s}.images{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.preview{border:1px solid var(--line);border-radius:13px;padding:8px;background:#fcfbfe;min-width:0}.preview img{width:100%;height:auto;display:block;border-radius:8px}.preview small{display:block;color:var(--muted);padding:6px 3px 1px}.empty{padding:22px;text-align:center;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:12px}.logs{background:#201b2c;color:#eee8f5;border-radius:13px;padding:13px;max-height:230px;overflow:auto;font:11px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}.jobline{font-size:12px;margin:10px 0;color:var(--muted)}.success{color:#347250}.error{color:var(--danger)}a{color:#7153a8}details{margin-top:8px}summary{font-size:12px;color:var(--purple);cursor:pointer}.mini{font-size:11px;color:var(--muted)}.checkrow{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin:8px 0}.checkrow input{width:auto}.hide{display:none!important}.footer{text-align:center;color:#9a94a6;font-size:11px;margin-top:22px}
+
+.chatbox{display:flex;flex-direction:column;gap:10px}.chatmessages{min-height:180px;max-height:320px;overflow:auto;padding:12px;background:#fbf9fe;border:1px solid var(--line);border-radius:15px;display:flex;flex-direction:column;gap:9px}.bubble{max-width:88%;padding:10px 13px;border-radius:15px;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.bubble.user{align-self:flex-end;background:#eee8fa;color:#4f3b75;border-bottom-right-radius:5px}.bubble.assistant{align-self:flex-start;background:#fff0f5;color:#614557;border-bottom-left-radius:5px}.chatentry{display:flex;gap:8px;align-items:flex-end}.chatentry input{flex:1}.chips{display:flex;gap:7px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:#faf8fd;color:#71608d;border-radius:999px;padding:7px 10px;font-size:11px;cursor:pointer}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.topiclist{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.topic{background:#f4effa;border-radius:12px;padding:9px 10px;font-size:12px;color:#66517f;display:flex;align-items:center;gap:8px;max-width:100%}.topic-main{display:flex;flex-direction:column;gap:3px;min-width:0}.topic-name{font-weight:700;overflow-wrap:anywhere}.topic-stage{font-size:10px;color:#8b8298}.topic-delete{background:#fff0f2;color:#a34b61;padding:5px 8px;border-radius:8px;font-size:11px;margin-left:3px}.integration{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.advanced{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 18px;box-shadow:var(--shadow)}.advanced>summary{font-size:14px;font-weight:800;color:#5e4789;padding:5px;cursor:pointer}.advanced>.grid{margin-top:14px}.tiny{font-size:11px;color:var(--muted)}
+@media(max-width:780px){.split{grid-template-columns:1fr}.chatentry{align-items:stretch}.chatentry input{min-width:0}}
+
+@media(max-width:780px){.wrap{padding:18px 12px 40px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.top{align-items:flex-start;flex-direction:column}.channel{white-space:normal}.fields{grid-template-columns:1fr}.images{grid-template-columns:1fr}.card{padding:16px}}
+/* Simple daily workspace: keep production controls out of the user's way. */
+.status{display:none!important}
+.wrap{max-width:900px;padding-top:24px}
+.grid{grid-template-columns:1fr;gap:14px}
+#assistantCard{order:0;padding:24px}
+#assistantCard .head{margin-bottom:12px}
+#assistantCard .head .pill{display:none}
+.chatbox{gap:12px}
+.chatmessages{min-height:170px;max-height:360px}
+.chatentry input{min-height:48px;font-size:16px}
+.chatentry button{min-width:112px}
+.chips{gap:7px}
+.chip{font-size:12px}
+#assistantCard .row{margin-top:4px!important;align-items:center}
+#connectAssistant{font-size:12px;padding:8px 12px}
+#assistantCard .mini{font-size:11px}
+.grid>.card:not(#assistantCard){padding:18px}
+.grid>.card:not(#assistantCard) .head{margin-bottom:10px}
+#categoryList,.integration{display:none!important}
+.topiclist{gap:8px}
+.topic{padding:11px 12px}
+.topic-main{gap:5px}
+.topic-stage{font-size:12px}
+.topic-delete{padding:6px 10px;min-width:46px}
+.advanced{margin-top:14px;background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:16px;padding:14px 17px}
+.advanced>summary{font-weight:650;color:#65518a;cursor:pointer;list-style:none}
+.advanced>summary::-webkit-details-marker{display:none}
+.advanced>summary:before{content:"＋";display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--purple2);margin-right:8px}
+.advanced[open]>summary:before{content:"−"}
+.advanced>.grid{margin-top:14px}
+#logs,.logs{display:none!important}
+.download-pill{display:inline-block;padding:10px 14px;border-radius:12px;background:#5b3aa3;color:white;text-decoration:none;font-weight:650}.footer{margin-top:18px}
+@media(max-width:780px){.wrap{padding:12px 10px 32px}.grid{grid-template-columns:1fr}.card{padding:15px!important}#assistantCard{padding:18px!important}.chatmessages{min-height:140px}}
+
+.idea-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.idea{border:1px solid var(--line);border-radius:15px;padding:13px;background:linear-gradient(145deg,#fff,#fcf9ff);display:flex;flex-direction:column;gap:8px;min-width:0}.idea h3{font-size:14px;line-height:1.4;margin:0}.idea p{font-size:12px;line-height:1.55;color:var(--muted);margin:0}.idea .tag{font-size:10px;color:#735aa0;background:#f1ebfb;border-radius:999px;padding:5px 8px;align-self:flex-start}.idea-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.idea-actions button{font-size:11px;padding:8px 10px}.typing{display:flex;align-items:center;gap:9px;align-self:flex-start;background:#fff0f5;color:#614557;padding:11px 14px;border-radius:15px;border-bottom-left-radius:5px;font-size:13px}.typing-dots{display:inline-flex;gap:4px}.typing-dots i{width:6px;height:6px;border-radius:50%;background:#9b7bc8;animation:typingPulse 1.15s infinite ease-in-out}.typing-dots i:nth-child(2){animation-delay:.16s}.typing-dots i:nth-child(3){animation-delay:.32s}@keyframes typingPulse{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}.quick-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:780px){.idea-list{grid-template-columns:1fr}}
+/* 0.9 simplified production surface */
+.advanced{display:none!important}
+#logs,.logs{display:none!important}
+#autoVoiceAlign,#alignAudio,#uploadAudio,#renderVideo,#makeSheet{display:none!important}
+#sheetState{font-size:13px}
+
+.assistant-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(255px,.82fr);gap:15px;align-items:start}
+.live-status{background:linear-gradient(160deg,#fcfaff,#fff8fb);border:1px solid #e7def2;border-radius:17px;padding:14px;position:sticky;top:14px;min-width:0}
+.live-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:12px}
+.live-head strong{font-size:14px}.live-indicator{font-size:10px;color:#39815d;background:#eaf7ef;border-radius:99px;padding:5px 8px;white-space:nowrap}
+.live-current{display:flex;gap:10px;align-items:center;padding:11px;background:#fff;border:1px solid #eee7f4;border-radius:13px}
+.live-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:11px;background:#f0eafb;font-size:18px;flex-shrink:0}
+.live-current strong{font-size:12px}.live-current #liveDetail{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4}
+.live-progress{height:5px;background:#ece7f1;border-radius:99px;overflow:hidden;margin:12px 1px}
+.live-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9473ca,#e4a8c3);transition:width .35s}
+.live-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.live-steps li{display:flex;align-items:center;gap:9px;opacity:.55}
+.live-steps li>span{width:23px;height:23px;border-radius:8px;background:#eeeaf2;color:#756b81;display:grid;place-items:center;font-size:10px;font-weight:800;flex-shrink:0}
+.live-steps li div{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.live-steps li b{font-size:11px;font-weight:700}.live-steps li small{font-size:9px;color:var(--muted)}
+.live-steps li em{font-style:normal;font-size:9px;color:var(--muted)}
+.live-steps li.active{opacity:1}.live-steps li.active>span{background:#e9e0f8;color:#62478d}
+.live-steps li.active em{color:#7252a7;font-weight:800}
+.live-steps li.done{opacity:1}.live-steps li.done>span{background:#e7f5ec;color:#347250}
+.live-steps li.done em{color:#347250}
+.live-steps li.failed{opacity:1}.live-steps li.failed>span{background:#fdebed;color:#a33d4c}
+.live-foot{font-size:10px;color:var(--muted);border-top:1px solid #eee7f4;margin-top:12px;padding-top:9px;line-height:1.5}
+@media(max-width:850px){.assistant-layout{grid-template-columns:1fr}.live-status{position:static}.live-steps{display:grid;grid-template-columns:1fr 1fr}.live-steps li{min-width:0}}
+@media(max-width:520px){.live-steps{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body><div class="wrap">
+<header class="top"><div class="brand"><div class="logo">🎬</div><div><h1>Money Love Me Studio</h1><div class="sub">AI Story Studio · Podcastology – The World of Stories</div></div></div><div class="channel">✦ Cartoon Story Pack · Mac Apple Silicon</div></header>
+<div class="status" id="systemStatus"><span class="pill">กำลังตรวจระบบ...</span></div>
+<div class="grid">
+<section class="card wide" id="assistantCard">
+  <div class="head"><div class="heading"><div class="step">✦</div><div><h2>ผู้ช่วยประจำช่อง</h2><div class="hint">พิมพ์สิ่งที่ต้องการได้เลย เช่น “สร้างคลิปเรื่องตำนานผีกะ”</div></div></div><span class="pill">AI Assistant</span></div>
+  <div class="assistant-layout">
+  <div class="chatbox">
+    <div class="chatmessages" id="chatMessages"><div class="bubble assistant">สวัสดีครับ วันนี้อยากให้ Studio ช่วยอะไรดี? พิมพ์ “สร้างคลิปเรื่องตำนานผีกะ” แล้วระบบจะเขียนบท สร้างเสียง และ Render ให้อัตโนมัติ</div></div>
+    <div class="chips"><button class="chip" type="button" data-chat="วันละ 3 คลิป">วันละ 3 คลิป</button><button class="chip" type="button" data-chat="เพิ่มหัวข้อ ตำนานแอตแลนติส">เพิ่มหัวข้อ</button><button class="chip" type="button" data-chat="สร้างคลิปเรื่อง ตำนานผีกะ">สร้างคลิปตัวอย่าง</button><button class="chip" type="button" data-chat="หยุดตารางอัตโนมัติ">หยุดตาราง</button></div>
+    <div class="chatentry"><input id="chatInput" placeholder="พิมพ์สิ่งที่อยากให้ Studio ทำ…"><button id="sendChat" type="button">ส่งคำสั่ง</button></div>
+    <div id="chatState" class="tiny">พิมพ์หัวข้อหรือคำสั่งได้ตามปกติ ไม่ต้องเข้าเมนูผลิตทีละขั้น</div><div class="row" style="margin-top:8px"><button class="ghost" id="connectAssistant" type="button">เชื่อมต่อผู้ช่วยครั้งแรก (ทำครั้งเดียว)</button><span class="mini">หลังเชื่อมต่อแล้วจะไม่เปิดหน้าต่างเว็บระหว่างใช้งาน</span></div>
+  </div>
+  <aside class="live-status" id="liveStatus" aria-live="polite">
+    <div class="live-head"><div><strong>สถานะการทำงาน</strong><div class="tiny">อัปเดตจากงานที่ระบบกำลังทำจริง</div></div><span class="live-indicator" id="liveIndicator">● พร้อม</span></div>
+    <div class="live-current" id="liveCurrent"><span class="live-icon">☕</span><div><strong id="liveTitle">พร้อมรับคำสั่ง</strong><div id="liveDetail">เมื่อเริ่มงาน จะแสดงขั้นตอนที่กำลังทำที่นี่</div></div></div>
+    <div class="live-progress"><i id="liveProgress"></i></div>
+    <ol class="live-steps" id="liveSteps">
+      <li data-stage="writing"><span>1</span><div><b>เขียนบท</b><small>เตรียมเรื่องเล่าและฉาก</small></div><em>รอ</em></li>
+      <li data-stage="preview"><span>2</span><div><b>สร้างภาพตัวอย่าง</b><small>จัดฉากจาก Cartoon Story Pack</small></div><em>รอ</em></li>
+      <li data-stage="voice"><span>3</span><div><b>สร้างเสียงบรรยาย</b><small>ใช้เสียง Google Cloud TTS</small></div><em>รอ</em></li>
+      <li data-stage="render"><span>4</span><div><b>ตัดต่อและเรนเดอร์</b><small>ประกอบเป็นวิดีโอ MP4</small></div><em>รอ</em></li>
+      <li data-stage="review"><span>5</span><div><b>พร้อมตรวจสอบ</b><small>รอการตรวจและเผยแพร่</small></div><em>รอ</em></li>
+    </ol>
+    <div class="live-foot" id="liveFoot">ไม่มีงานที่กำลังประมวลผล</div>
+  </aside>
+  </div>
+</section>
+<section class="card wide" id="ideasCard">
+ <div class="head"><div class="heading"><div class="step">💡</div><div><h2>ไอเดียเรื่องเล่าที่น่าสนใจ</h2><div class="hint">คัดหัวข้อใหม่ ไม่ซ้ำกับคลังและโปรเจกต์ที่มีอยู่</div></div></div><button class="ghost" id="refreshIdeas" type="button">↻ ขอไอเดียใหม่</button></div>
+ <div id="ideaList" class="idea-list"><div class="empty">กำลังคัดไอเดียให้เหมาะกับช่อง…</div></div>
+ <div class="head" style="margin:18px 0 8px"><div class="heading"><div class="step">⚡</div><div><h2>คำสั่งด่วน</h2><div class="hint">แตะครั้งเดียวเพื่อสั่งผู้ช่วย</div></div></div></div>
+ <div class="quick-actions">
+  <button class="chip" data-chat="เสนอหัวข้อใหม่ที่ไม่ซ้ำกับคลังเดิม">💡 หาไอเดียใหม่</button>
+  <button class="chip" data-chat="วิเคราะห์ Engagement และแนะนำเวลาลงคลิปจากข้อมูลที่มี">📊 วิเคราะห์ช่อง</button>
+  <button class="chip" data-chat="ตรวจงานที่ติดขัดและลองแก้ไขอัตโนมัติ">🛠️ ตรวจและแก้ปัญหา</button>
+  <button class="chip" data-chat="สรุปสถานะงานผลิตคลิปทั้งหมด">📋 สถานะงาน</button>
+ </div>
+</section>
+
+<section class="card"><div class="head"><div class="heading"><div class="step">▤</div><div><h2>คลังหัวข้อ</h2><div class="hint">เก็บไอเดียไว้ให้ระบบหยิบไปใช้</div></div></div></div>
+  <div class="chatentry"><input id="topicInput" placeholder="เพิ่มหัวข้อใหม่…"><button class="secondary" id="addTopic" type="button">เพิ่ม</button></div>
+  <div class="topiclist" id="topicList"></div><div class="tiny" style="margin-top:8px">สถานะจะอัปเดตตามงานของแต่ละหัวข้อ · 📝 รอเขียน · ✍️ กำลังเขียน · 🎬 เตรียมฉาก/เรนเดอร์ · ✅ คลิปพร้อมแล้ว · 📤 เผยแพร่แล้ว</div>
+  <div class="tiny" style="margin-top:12px">หมวดเนื้อหา</div><div class="topiclist" id="categoryList"></div>
+  <div class="integration"><span class="pill ok">Cartoon Story Pack</span><span class="pill ok">Google Cloud TTS</span><span class="pill">ผู้ช่วยเบื้องหลัง</span></div>
+</section>
+</div>
+<section class="card wide" id="voiceSetupCard">
+ <div class="head"><div class="heading"><div class="step">🎙️</div><div><h2>ตั้งค่าเสียงบรรยาย</h2><div class="hint">ใช้ Google Cloud Text-to-Speech · ภาษาไทย · ไม่ต้องอัปโหลดเสียงอ้างอิงหรือเปิด VoiceStudio บน Mac</div></div></div><span class="pill ok">Cloud TTS</span></div>
+ <div class="callout" id="voiceProfileStatus">ค่าเริ่มต้น: th-TH-Standard-A · โควตาฟรีตามแพ็กเกจ Google Cloud · ต้องตั้ง GOOGLE_CLOUD_TTS_API_KEY ในระบบ Cloud/Runner</div>
+ <div class="row" style="margin-top:10px"><button id="createVoiceProfile" type="button">ตรวจสอบการเชื่อมต่อ Cloud TTS</button></div>
+</section>
+<section class="card wide"><div class="head"><div class="heading"><div class="step">3</div><div><h2>ตรวจภาพตัวอย่าง</h2><div class="hint">สร้าง Contact Sheet และปกจาก Cartoon Story Pack ก่อนเสียเวลาทำเสียง</div></div></div></div>
+<div class="row"><button id="makeSheet" style="display:none">สร้างภาพตัวอย่างอัตโนมัติ</button><span class="mini">ระบบจะสร้างภาพตัวอย่างจากฉากและตัวละครจริงให้อัตโนมัติเมื่อเขียนบทเสร็จ</span></div>
+<div class="progress"><i id="sheetProgress"></i></div><div id="sheetState" class="jobline">รอเขียนบท · ภาพตัวอย่างจะปรากฏอัตโนมัติ</div>
+<div id="previews" class="images"><div class="empty" style="grid-column:1/-1">ภาพปกและแผ่นรวมฉากจะแสดงที่นี่หลังสร้างตัวอย่าง</div></div>
+</section><div class="grid" style="margin-top:14px"><section class="card"><div class="head"><div class="heading"><div class="step">⏱</div><div><h2>ตารางคอนเทนต์</h2><div class="hint">กำหนดเป้าหมายและเวลาโพสต์ที่ต้องการ</div></div></div></div>
+  <div class="fields"><div class="field"><label>คลิปต่อวัน</label><select id="dailyCount"><option value="1">1 คลิป</option><option value="2">2 คลิป</option><option value="3">3 คลิป</option><option value="4">4 คลิป</option><option value="5">5 คลิป</option></select></div><div class="field"><label>เวลาเผยแพร่</label><input id="publishTime" type="time" value="18:00"></div></div>
+  <div class="field" style="margin-top:10px"><label>วิธีอนุมัติ</label><select id="scheduleMode"><option value="review">ตรวจคลิปก่อนโพสต์</option><option value="auto">Auto Publish (หลังฟีเจอร์พร้อมและอนุญาต)</option></select></div>
+  <label class="checkrow"><input id="scheduleEnabled" type="checkbox"> เปิดใช้ตาราง</label>
+  <button id="saveSchedule" class="secondary" type="button">บันทึกตาราง</button>
+  <div id="scheduleNote" class="callout">ตารางนี้ยังเป็นการตั้งค่าแผน ไม่ใช่ระบบโพสต์อัตโนมัติ จนกว่าจะเชื่อม Analytics และ YouTube Scheduler สำเร็จ</div>
+</section><section class="card wide"><div class="head"><div class="heading"><div class="step">6</div><div><h2>เผยแพร่ YouTube</h2><div class="hint">เชื่อมต่อช่อง Podcastology – The World of Stories ผ่าน OAuth ของ YouTube</div></div></div></div>
+<div id="youtubeStatus" class="callout">ยังไม่ได้เชื่อมต่อบัญชี YouTube</div>
+<div class="fields" style="margin-top:12px">
+<div class="field full"><label>OAuth Client JSON (ประเภท Desktop app จาก Google Cloud)</label><input type="file" id="oauthFile" accept=".json,application/json"></div>
+<div class="field"><label>สถานะคลิป</label><select id="privacy"><option value="private">Private · ส่วนตัว (ค่าเริ่มต้น)</option><option value="unlisted">Unlisted · ไม่แสดงในรายการ</option><option value="public">Public · สาธารณะ</option></select></div>
+<div class="field"><label>หมวดหมู่</label><select id="category"><option value="24" selected>Entertainment</option><option value="22">People & Blogs</option><option value="27">Education</option><option value="23">Comedy</option><option value="20">Gaming</option></select></div>
+</div>
+<label class="checkrow"><input type="checkbox" id="madeForKids"> เนื้อหานี้สร้างมาเพื่อเด็กโดยเฉพาะ</label>
+<div class="row" style="margin-top:9px"><button class="secondary" id="connectYoutube">บันทึกไฟล์และเชื่อมบัญชี YouTube</button><button id="uploadYoutube">อัปโหลดคลิปไป YouTube</button></div>
+<div class="note">ต้องสร้าง OAuth Desktop Client และเปิด YouTube Data API v3 ใน Google Cloud Console ก่อน ระบบจะขอสิทธิ์เฉพาะอัปโหลดวิดีโอ และแสดงชื่อช่องที่เชื่อมต่อก่อนอัปโหลด</div>
+</section></div>
+<details class="advanced">
+<summary>ตั้งค่าเพิ่มเติม · ไม่ต้องใช้ในงานประจำวัน</summary>
+<div class="grid">
+<section class="card"><div class="head"><div class="heading"><div class="step">1</div><div><h2>ตั้งค่าเรื่องใหม่</h2><div class="hint">กำหนดโจทย์ แล้วให้ผู้ช่วยสร้างเรื่องให้อัตโนมัติ</div></div></div></div>
+<div class="fields">
+<div class="field full"><label>ชื่อโปรเจกต์</label><input id="projectName" value="เรื่องใหม่ของ Podcastology"></div>
+<div class="field full"><label>หัวข้อ / ไอเดีย / โครงเรื่องตั้งต้น</label><textarea id="topic" style="min-height:75px" placeholder="เช่น เรื่องเล่าลึกลับในโรงแรมเก่าที่มีห้องหนึ่งห้ามเปิด..."></textarea></div>
+<div class="field"><label>แนวเรื่อง</label><select id="genre"><option>ลึกลับ หักมุม</option><option>ผี / สยองขวัญ</option><option>สืบสวน</option><option>ดราม่า / ซึ้ง</option><option>ตลก</option><option>แฟนตาซี</option><option>นิทาน / ข้อคิด</option><option>เรื่องเล่าประวัติศาสตร์สมมติ</option></select></div>
+<div class="field"><label>รูปแบบภาพ</label><select id="orient"><option value="portrait">แนวตั้ง 9:16 · Shorts (ค่าเริ่มต้น)</option><option value="landscape">แนวนอน 16:9 · YouTube</option></select></div>
+<div class="field"><label>ความยาวเป้าหมาย</label><select id="minutes"><option value="1.17" selected>1 นาที 10 วินาที</option><option value="1">1 นาที</option><option value="3">3 นาที</option><option value="5">5 นาที</option><option value="8">8 นาที</option><option value="12">12 นาที</option><option value="20">20 นาที</option></select></div>
+<div class="field"><label>โทนการเล่า</label><select id="tone"><option>เล่าเรื่องสนุก มีจังหวะชวนติดตาม</option><option>หลอน กดดัน และชวนสงสัย</option><option>อบอุ่น ซึ้ง และกินใจ</option><option>ตลก มีจังหวะหักมุม</option><option>จริงจังแบบสารคดีเล่าเรื่อง</option></select></div>
+<div class="field full"><label>รหัสตัวละคร (ถ้าเลือกไว้แล้ว)</label><input id="castIds" placeholder="เช่น woman_young, mv_grandma_vendor (เว้นว่างได้)"></div>
+</div>
+<div class="row" style="margin-top:14px"><button id="newProject">＋ สร้างโปรเจกต์</button><button id="autoGemini">✦ สร้างคลิปอัตโนมัติ</button><button class="ghost" id="pickChars">เลือกตัวละคร</button></div>
+<div class="callout"><strong>ผู้ช่วยทำงานเบื้องหลัง:</strong> ระหว่างใช้งานปกติจะไม่เปิดหน้าต่างเบราว์เซอร์ คุณเชื่อมบัญชีครั้งแรกได้จากปุ่มด้านบนเท่านั้น หลังจากนั้นคำตอบและบทจะกลับมาใน Studio โดยตรง</div>
+<div class="note">การเชื่อมบัญชีครั้งแรกทำผ่านหน้าต่างที่คุณเปิดเอง ระบบไม่อ่านหรือจัดเก็บรหัสผ่าน และไม่ข้ามขั้นตอนยืนยันตัวตน</div>
+</section>
+
+<section class="card"><div class="head"><div class="heading"><div class="step">2</div><div><h2>นำบทเข้า Studio</h2><div class="hint">ตรวจและแก้บทได้ตามต้องการ</div></div></div><button class="ghost" id="loadSample">ตัวอย่างผีกะ</button></div>
+<div class="field"><label>โปรเจกต์ที่กำลังแก้ไข</label><select id="projectSelect"><option value="">ยังไม่มีโปรเจกต์</option></select></div>
+<div class="field" style="margin-top:11px"><label>Cartoon Story Pack · story.json</label><textarea id="storyJson" spellcheck="false" placeholder="บทเรื่องเล่าจะแสดงที่นี่หลังสร้างอัตโนมัติ..."></textarea></div>
+<div class="row" style="margin-top:12px"><button id="saveStory">บันทึกและตรวจ JSON</button><button class="secondary" id="pasteFile">เลือกไฟล์ story.json</button><input id="storyFile" class="hide" type="file" accept=".json,application/json"></div>
+<div class="note" id="storyState">ยังไม่ได้บันทึกบท</div>
+</section>
+
+
+
+<section class="card"><div class="head"><div class="heading"><div class="step">4</div><div><h2>เสียงบรรยาย</h2><div class="hint">สร้างเสียงเล่าเรื่องจาก Voice Profile ประจำช่องโดยอัตโนมัติ</div></div></div></div>
+<div class="row"><button id="autoVoiceAlign">สร้างเสียงประจำช่อง + จับเวลาอัตโนมัติ</button></div>
+<div class="jobline" id="audioState">ใช้ Voice Profile ประจำช่องที่ตั้งค่าไว้ ระบบจะไม่สลับไปใช้เสียงอื่นเอง</div>
+<div class="callout">ไม่ต้องวางไฟล์เสียงหรือรัน align.py เอง · ระบบใช้ Google Cloud TTS สร้างเสียงและ Timeline ให้ Cartoon Story Pack โดยตรง</div><div class="note">ตรวจใบอนุญาตของโมเดลเสียงที่เลือกก่อนใช้กับคอนเทนต์เชิงพาณิชย์</div>
+<details style="margin-top:10px"><summary>ใช้ไฟล์เสียงอื่นแทน (ทางเลือก)</summary>
+<div class="field" style="margin-top:10px"><label>เลือกไฟล์เสียง (รองรับหลายไฟล์ เรียงตามลำดับชื่อที่อัปโหลด)</label><input id="audioFiles" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" multiple></div>
+<div class="row" style="margin-top:12px"><button class="secondary" id="uploadAudio">เพิ่มเสียงเข้าโปรเจกต์</button><button id="alignAudio">จับเวลาเสียงกับบท</button></div>
+</details>
+</section>
+
+<section class="card"><div class="head"><div class="heading"><div class="step">5</div><div><h2>Render วิดีโอ</h2><div class="hint">เรนเดอร์ในเครื่อง Mac ด้วย FFmpeg และ Chromium</div></div></div></div>
+<div class="row"><button id="renderVideo">Render คลิป MP4</button><a id="videoDownload" class="hide" href="#" download>ดาวน์โหลดคลิป</a></div>
+<div class="progress"><i id="renderProgress"></i></div><div id="renderState" class="jobline">ต้องบันทึกบทและจับเวลาเสียงก่อน</div>
+<div class="note">ใช้ 1080p / 24fps ตามค่าพื้นฐานของ Cartoon Story Pack และจำกัด Worker = 1 เพื่อลดแรงกดดัน RAM บน MacBook M2 8GB</div>
+</section>
+
+
+
+<section class="card wide"><div class="head"><div class="heading"><div class="step">✦</div><div><h2>สถานะการทำงาน</h2><div class="hint">รายละเอียดสำหรับตรวจสอบปัญหา (ซ่อนไว้)</div></div></div><button class="ghost" id="refreshStatus">รีเฟรช</button></div>
+<div class="logs" id="logs">Money Love Me Studio พร้อมรับโปรเจกต์ใหม่\nเลือกขั้นตอนที่ 1 เพื่อเริ่มต้น</div>
+</section>
+</div>
+</details>
+<div class="footer">Money Love Me Studio · Local-first · Cartoon Story Pack Engine · ไฟล์งานเก็บไว้ใน Mac ของคุณ</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);let currentProject="",lastJob="",pollHandle=null;
+async function api(path,body,method="POST"){const r=await fetch(path,{method,headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json().catch(()=>({error:"อ่านคำตอบจาก Studio ไม่ได้"}));if(!r.ok)throw new Error(d.error||d.errors?.join("\n")||"เกิดข้อผิดพลาด");return d}
+function toast(msg,cls=""){const status=$("chatState");if(status)status.textContent=msg;}
+function active(){if(!currentProject)throw new Error("สร้างโปรเจกต์ก่อนในขั้นตอนที่ 1");return currentProject}
+function setProject(id,name){currentProject=id;const sel=$("projectSelect");let found=[...sel.options].some(o=>o.value===id);if(!found){let op=document.createElement("option");op.value=id;op.textContent=name||id;sel.append(op)}sel.value=id;}
+async function loadStory(){if(!currentProject)return;try{const d=await api("/api/story?project="+encodeURIComponent(currentProject),undefined,"GET");$("storyJson").value=d.exists?JSON.stringify(d.story,null,2):"";$("storyState").textContent=d.exists?"โหลด story.json จากโปรเจกต์แล้ว":"โปรเจกต์นี้ยังไม่มี story.json"}catch(e){toast(e.message)}}
+async function refresh(){const s=await api("/api/status",undefined,"GET");const tags=[];tags.push(`<span class="pill ${s.pack_ready?"ok":"warn"}">Cartoon Story Pack ${s.pack_ready?"พร้อม":"ไม่พบ"}</span>`);tags.push(`<span class="pill ${s.ffmpeg?"ok":"warn"}">FFmpeg ${s.ffmpeg?"พร้อม":"ไม่พบ"}</span>`);tags.push(`<span class="pill">Python ${s.python}</span>`);tags.push(`<span class="pill ${s.voice?.profile_ready?"ok":"warn"}">Cloud TTS ${s.voice?.profile_ready?"พร้อมใช้":"ยังไม่ตั้งค่า API Key"}</span>`);tags.push(`<span class="pill">โปรเจกต์ ${s.projects.length}</span>`);$("systemStatus").innerHTML=tags.join("");const sel=$("projectSelect"),old=currentProject;sel.innerHTML='<option value="">เลือกโปรเจกต์...</option>';for(const p of s.projects){const o=document.createElement("option");o.value=p.id;o.textContent=p.name+(p.video?" · มีคลิปแล้ว":"");sel.append(o)}if(old&&[...sel.options].some(o=>o.value===old))sel.value=old;else if(s.projects.length){currentProject=s.projects[0].id;sel.value=currentProject}if(currentProject)await loadStory();
+if(s.youtube.connected){$("youtubeStatus").innerHTML=`<strong class="success">เชื่อมต่อแล้ว:</strong> ${escapeHtml(s.youtube.name||"YouTube") }<br><span class="mini">Channel ID: ${escapeHtml(s.youtube.id||"")}</span>`}else{$("youtubeStatus").textContent="ยังไม่ได้เชื่อมต่อบัญชี YouTube"}}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("projectSelect").addEventListener("change",e=>{currentProject=e.target.value;toast("เลือกโปรเจกต์ "+(e.target.selectedOptions[0]?.textContent||""));loadStory();loadPreviews()});
+$("newProject").onclick=async()=>{try{const p=await api("/api/new-project",{name:$("projectName").value});setProject(p.id,p.name);$("storyJson").value="";toast("สร้างโปรเจกต์แล้ว: "+p.name);$("storyState").textContent="พร้อมสร้างบท";await refresh()}catch(e){alert(e.message)}};
+$("connectAssistant").onclick=async()=>{try{const d=await api("/api/assistant/connect",{});showJob(d.job_id,"sheetProgress","chatState")}catch(e){alert(e.message)}};
+$("autoGemini").onclick=async()=>{try{let p=currentProject;if(!p){const n=await api("/api/new-project",{name:$("projectName").value});p=n.id;setProject(p,n.name)}const d=await api("/api/gemini/generate",{project:p,title:$("projectName").value,topic:$("topic").value,genre:$("genre").value,orient:$("orient").value,minutes:Number($("minutes").value),tone:$("tone").value,cast_ids:$("castIds").value});showJob(d.job_id,"sheetProgress","storyState")}catch(e){alert(e.message)}};
+$("pickChars").onclick=()=>window.open("/characters","_blank");
+$("pasteFile").onclick=()=>$("storyFile").click();$("storyFile").onchange=async e=>{const f=e.target.files[0];if(f){$("storyJson").value=await f.text();toast("อ่านไฟล์ "+f.name+" แล้ว")}};
+$("loadSample").onclick=async()=>{try{if(!currentProject){const p=await api("/api/new-project",{name:"ตัวอย่างผีกะ"});setProject(p.id,p.name)}const r=await fetch("/api/sample/story");const d=await r.json();if(!r.ok)throw new Error(d.error);$("storyJson").value=JSON.stringify(d,null,2);$("projectName").value="ตัวอย่างผีกะ";toast("โหลดตัวอย่างผีกะแล้ว กดบันทึกเพื่อตรวจและลองเรนเดอร์")}catch(e){alert(e.message)}};
+$("saveStory").onclick=async()=>{try{const p=active();const story=JSON.parse($("storyJson").value);const d=await api("/api/story/save",{project:p,story});$("storyState").innerHTML=`<span class="success">บันทึกสำเร็จ · ${d.shots} ช็อต</span>`;toast("บันทึก story.json แล้ว · "+d.shots+" shots")}catch(e){$("storyState").innerHTML=`<span class="error">${escapeHtml(e.message)}</span>`;alert(e.message)}};
+
+const liveOrder=["writing","preview","voice","render","review"];
+const liveMeta={
+ writing:["✍️","กำลังเขียนบท","กำลังเตรียมเนื้อหาและโครงเรื่อง"],
+ preview:["🎨","กำลังสร้างภาพตัวอย่าง","กำลังจัดฉากและภาพจากชุด Cartoon Story Pack"],
+ voice:["🎙️","กำลังสร้างเสียงบรรยาย","กำลังสร้างเสียงด้วย Google Cloud TTS"],
+ render:["🎬","กำลังตัดต่อและเรนเดอร์","กำลังประกอบฉาก เสียง และวิดีโอ"],
+ review:["🔍","คลิปพร้อมตรวจสอบ","วิดีโอเรนเดอร์เสร็จแล้ว"]
+};
+function setLiveStatus(stage,detail="",state="running"){
+ const meta=liveMeta[stage]||["⚙️","กำลังประมวลผล","ระบบกำลังทำงานเบื้องหลัง"];
+ $("liveCurrent").querySelector(".live-icon").textContent=meta[0];
+ $("liveTitle").textContent=meta[1];$("liveDetail").textContent=detail||meta[2];
+ $("liveIndicator").textContent=state==="failed"?"● ติดปัญหา":state==="done"?"● เสร็จแล้ว":"● กำลังทำ";
+ $("liveIndicator").style.color=state==="failed"?"#a33d4c":state==="done"?"#347250":"#7252a7";
+ $("liveProgress").style.width=state==="done"?"100%":Math.max(8,(liveOrder.indexOf(stage)+1)*20)+"%";
+ const active=liveOrder.indexOf(stage);
+ document.querySelectorAll("#liveSteps li").forEach((li,i)=>{
+   const st=li.dataset.stage;li.classList.remove("active","done","failed");
+   const em=li.querySelector("em");
+   if(state==="failed"&&i===active){li.classList.add("failed");em.textContent="ติดปัญหา"}
+   else if(i<active||(state==="done"&&i<=active)){li.classList.add("done");em.textContent="เสร็จแล้ว"}
+   else if(i===active){li.classList.add("active");em.textContent="กำลังทำ"}
+   else em.textContent="รอ";
+ });
+ $("liveFoot").textContent=state==="failed"?"ระบบหยุดที่ขั้นตอนนี้ และเก็บไฟล์ที่ทำเสร็จไว้":state==="done"?"งานเสร็จแล้ว":"สถานะจะเปลี่ยนตามขั้นตอนของงาน";
+}
+function resetLiveStatus(){setLiveStatus("writing","พร้อมรับคำสั่งใหม่","done");$("liveTitle").textContent="พร้อมรับคำสั่ง";$("liveDetail").textContent="เมื่อเริ่มงาน จะแสดงขั้นตอนที่กำลังทำที่นี่";$("liveIndicator").textContent="● พร้อม";$("liveProgress").style.width="0%";document.querySelectorAll("#liveSteps li").forEach(li=>{li.classList.remove("active","done","failed");li.querySelector("em").textContent="รอ"});$("liveFoot").textContent="ไม่มีงานที่กำลังประมวลผล"}
+function stageForJob(kind){
+ return kind==="gemini-web"||kind==="assistant-create-story"||kind==="assistant-create-clip"||kind==="assistant-edit-story"?"writing":
+ kind==="sheet"?"preview":kind==="voice-align"?"voice":kind==="render"?"render":
+ kind==="youtube-upload"?"review":"writing";
+}
+
+function showJob(j,bar,state){const p=$(bar),s=$(state);lastJob=j;p.style.width="12%";s.textContent="กำลังเริ่มงาน...";$("logs").textContent="เริ่มงาน "+j+"\n"+$("logs").textContent;pollJob(j,bar,state)}
+let autoPipelineProject=null;
+async function beginAutoProduction(project){
+  autoPipelineProject=project;
+  $("sheetState").textContent="🎨 กำลังสร้างภาพตัวอย่างอัตโนมัติ...";
+  const sh=await api("/api/job/start",{kind:"sheet",project});
+  showJob(sh.job_id,"sheetProgress","sheetState");
+}
+async function continueAutoProduction(kind,project){
+  if(kind==="sheet"){
+    await loadPreviews();
+    $("sheetState").textContent="🖼️ ภาพตัวอย่างพร้อม · กำลังสร้างเสียงประจำช่อง...";
+    const v=await api("/api/voice/auto",{project});
+    showJob(v.job_id,"sheetProgress","sheetState");
+  }else if(kind==="voice-align"){
+    $("sheetState").textContent="🎙️ เสียงพร้อม · กำลังเรนเดอร์คลิปอัตโนมัติ...";
+    const r=await api("/api/job/start",{kind:"render",project});
+    showJob(r.job_id,"renderProgress","renderState");
+  }else if(kind==="render"){
+    autoPipelineProject=null;
+    $("sheetState").textContent="✅ คลิปพร้อมตรวจสอบ";
+    $("renderState").textContent="คลิป MP4 พร้อมแล้ว";
+    await loadPreviews(); await refresh();
+  }
+}
+async function pollJob(id,bar,state){clearTimeout(pollHandle);try{const d=await api("/api/job?id="+encodeURIComponent(id),undefined,"GET");if(["voice-align","render","youtube-upload"].includes(d.kind))await loadAssistant();$("logs").textContent=(d.log||[]).join("\n")||"กำลังทำงาน...";$("logs").scrollTop=$("logs").scrollHeight;if(d.status==="running"){setLiveStatus(stageForJob(d.kind),(d.log||[]).slice(-1)[0]||"กำลังดำเนินขั้นตอนนี้");const old=parseFloat($(bar).style.width)||10;$(bar).style.width=Math.min(92,old+3)+"%";$(state).textContent="กำลังทำงาน · กำลังแก้ไขอัตโนมัติ";pollHandle=setTimeout(()=>pollJob(id,bar,state),1400)}else if(d.status==="done"){$(bar).style.width="100%";$(state).innerHTML='<span class="success">เสร็จแล้ว</span>';toast("งานเสร็จแล้ว");if(d.kind==="gemini-web"&&d.result?.story){$("storyJson").value=JSON.stringify(d.result.story,null,2);$("storyState").innerHTML=`<span class="success">สร้างบทแล้ว · ${d.result.shots} ช็อต</span>`;toast("สร้างบทแล้ว · เริ่มผลิตภาพ เสียง และวิดีโออัตโนมัติ");beginAutoProduction(d.project||active()).catch(e=>{$("sheetState").textContent="⚠️ เริ่มขั้นตอนถัดไปไม่สำเร็จ: "+e.message})}if(d.kind==="assistant-connect"){$("chatState").textContent="เชื่อมต่อผู้ช่วยสำเร็จแล้ว · ต่อจากนี้ทำงานเบื้องหลัง";$("connectAssistant").style.display="none"}if(d.kind==="voice-align"){$("audioState").textContent=`สร้างเสียงและจับเวลาแล้ว ${d.result?.lines||0} ประโยค · พร้อม Render`;$("renderState").textContent="เสียงและ Timeline พร้อมแล้ว"}if(d.kind==="render"){setLiveStatus("review","คลิป MP4 พร้อมแล้ว","done");$("videoDownload").href="/api/download?project="+encodeURIComponent(d.project||currentProject)+"&path="+encodeURIComponent("output/คลิป.mp4");$("videoDownload").classList.remove("hide")}if(["sheet","voice-align","render"].includes(d.kind)&&autoPipelineProject){await continueAutoProduction(d.kind,d.project||autoPipelineProject)}await loadPreviews();await refresh();await loadAssistant();if(d.result?.url)alert("อัปโหลด YouTube สำเร็จ\n"+d.result.url)}else{setLiveStatus(stageForJob(d.kind),d.user_error||"ระบบยังทำขั้นตอนนี้ไม่สำเร็จ","failed");$(bar).style.width="100%";$(state).innerHTML='<span class="error">งานไม่สำเร็จ · ดูสาเหตุใน log</span>';toast(d.user_error||"งานไม่สำเร็จ ระบบกำลังเก็บงานที่ทำเสร็จไว้") }}catch(e){$(state).textContent=e.message}}
+async function start(kind,bar,state){try{if(kind!=="render"&&kind!=="align"&&kind!=="sheet")throw new Error("ชนิดงานไม่ถูกต้อง");const d=await api("/api/job/start",{kind,project:active()});showJob(d.job_id,bar,state)}catch(e){alert(e.message)}}
+$("makeSheet").onclick=()=>start("sheet","sheetProgress","sheetState");$("alignAudio").onclick=()=>start("align","sheetProgress","audioState");$("renderVideo").onclick=()=>start("render","renderProgress","renderState");
+$("autoVoiceAlign").onclick=async()=>{try{const d=await api("/api/voice/auto",{project:active()});showJob(d.job_id,"sheetProgress","audioState")}catch(e){alert(e.message)}};
+$("uploadAudio").onclick=async()=>{const files=[...$("audioFiles").files];if(!files.length){alert("เลือกไฟล์เสียงก่อน");return}try{const p=active();let added=[];for(const f of files){const r=await fetch("/api/audio/upload?project="+encodeURIComponent(p)+"&filename="+encodeURIComponent(f.name),{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:f});const d=await r.json();if(!r.ok)throw new Error(d.error||"อัปโหลดเสียงไม่สำเร็จ");added.push(d.name)}$("audioState").textContent="เพิ่มแล้ว: "+added.join(", ");toast("เพิ่มไฟล์เสียง "+added.length+" ไฟล์")}catch(e){alert(e.message)}};
+$("createVoiceProfile").onclick=async()=>{try{const d=await api("/api/voice/setup",{});$("voiceProfileStatus").textContent="กำลังตรวจการเชื่อมต่อ Google Cloud TTS…";showJob(d.job_id,"sheetProgress","voiceProfileStatus")}catch(e){$("voiceProfileStatus").textContent=e.message;toast(e.message)}};
+$("connectYoutube").onclick=async()=>{try{const f=$("oauthFile").files[0];if(f){const r=await fetch("/api/youtube/client-secrets",{method:"POST",headers:{"Content-Type":"application/json"},body:await f.arrayBuffer()});const d=await r.json();if(!r.ok)throw new Error(d.error);toast("บันทึก OAuth Client JSON แล้ว")}const d=await api("/api/youtube/connect",{});showJob(d.job_id,"renderProgress","youtubeStatus")}catch(e){alert(e.message)}};
+$("uploadYoutube").onclick=async()=>{try{const p=active();const st=JSON.parse($("storyJson").value);const title=st.caption?.titles?.[0]||st.title||"Podcastology – The World of Stories";const ok=confirm(`ยืนยันอัปโหลดไปยังช่องที่เชื่อมต่อ\nชื่อคลิป: ${title}\nสถานะ: ${$("privacy").value}\n\nระบบจะอัปโหลดคลิปจริงไปยัง YouTube`);if(!ok)return;const d=await api("/api/youtube/upload",{project:p,title,privacy:$("privacy").value,category:$("category").value,made_for_kids:$("madeForKids").checked});showJob(d.job_id,"renderProgress","youtubeStatus")}catch(e){alert(e.message)}};
+$("refreshStatus").onclick=async()=>{await refresh();await loadPreviews();toast("รีเฟรชสถานะแล้ว")};
+async function loadPreviews(){if(!currentProject)return;let html="";try{let r=await fetch("/api/media/list?project="+encodeURIComponent(currentProject));const d=await r.json();for(const f of d.files){html+=`<div class="preview"><img loading="lazy" src="/api/media?project=${encodeURIComponent(currentProject)}&path=${encodeURIComponent(f.path)}"><small>${escapeHtml(f.name)}</small></div>`}}catch(e){}$("previews").innerHTML=html||'<div class="empty" style="grid-column:1/-1">ภาพปกและแผ่นรวมฉากจะแสดงที่นี่หลังสร้างตัวอย่าง</div>'}
+
+function addBubble(role,text){const box=$("chatMessages"),el=document.createElement("div");el.className="bubble "+(role==="user"?"user":"assistant");el.textContent=text;box.append(el);box.scrollTop=box.scrollHeight;return el}
+function showThinking(label="กำลังคิด…"){const box=$("chatMessages"),el=document.createElement("div");el.className="typing";el.innerHTML=`<strong>${escapeHtml(label)}</strong><span class="typing-dots"><i></i><i></i><i></i></span>`;box.append(el);box.scrollTop=box.scrollHeight;return el}
+async function loadIdeas(){try{const d=await api("/api/assistant/suggestions",undefined,"GET");const list=$("ideaList");list.replaceChildren();(d.suggestions||[]).forEach((x)=>{const card=document.createElement("article");card.className="idea";const tag=document.createElement("span");tag.className="tag";tag.textContent=x.category;const title=document.createElement("h3");title.textContent=x.title;const hook=document.createElement("p");hook.textContent=x.hook;const angle=document.createElement("p");angle.textContent=x.angle;const actions=document.createElement("div");actions.className="idea-actions";const yes=document.createElement("button");yes.textContent="♥ ชอบหัวข้อนี้";yes.onclick=()=>sendChat(`สร้างคลิปเรื่อง ${x.title}`);const no=document.createElement("button");no.className="ghost";no.textContent="ไม่ใช่แนวนี้";no.onclick=async()=>{await sendChat(`ไม่ใช่แนวนี้ ขอหัวข้ออื่นแทน ${x.title}`);loadIdeas()};actions.append(yes,no);card.append(tag,title,hook,angle,actions);list.append(card)});if(!list.children.length)list.textContent="มีหัวข้อในคลังครบแล้ว ลองขอไอเดียใหม่อีกครั้ง"}catch(e){$("ideaList").textContent="ยังโหลดไอเดียไม่ได้ ลองใหม่อีกครั้ง"}}
+$("refreshIdeas").onclick=loadIdeas;
+function renderAssistantState(s){$("dailyCount").value=String(s.schedule?.daily_count||1);$("publishTime").value=s.schedule?.publish_time||"18:00";$("scheduleMode").value=s.schedule?.mode||"review";$("scheduleEnabled").checked=!!s.schedule?.enabled;$("topicList").replaceChildren();const stages={queued:["📝","รอผลิต"],previewing:["🎨","กำลังสร้างภาพตัวอย่าง"],preview_ready:["🖼️","ภาพตัวอย่างพร้อม"],writing:["✍️","กำลังเขียนบท"],script_ready:["🎨","บทพร้อม · กำลังเตรียมเสียง"],script_failed:["⚠️","สร้างบทไม่สำเร็จ"],voice_processing:["🎙️","กำลังสร้างเสียง"],voice_ready:["🔊","เสียงพร้อม · รอเรนเดอร์"],voice_failed:["⚠️","สร้างเสียงไม่สำเร็จ"],rendering:["🎬","กำลังเรนเดอร์"],rendered:["✅","คลิปพร้อมแล้ว"],uploading:["📤","กำลังเผยแพร่"],published:["✅","เผยแพร่แล้ว"],upload_failed:["⚠️","เผยแพร่ไม่สำเร็จ"],render_failed:["⚠️","เรนเดอร์ไม่สำเร็จ"]};(s.topics||[]).forEach(t=>{const st=s.topic_status?.[t]?.stage||"queued",info=stages[st]||stages.queued;const el=document.createElement("div");el.className="topic";const main=document.createElement("div");main.className="topic-main";const name=document.createElement("span");name.className="topic-name";name.textContent=t;const status=document.createElement("span");status.className="topic-stage";status.textContent=info[0]+" "+info[1];main.append(name,status);const del=document.createElement("button");del.className="topic-delete";del.type="button";del.textContent="ลบ";del.title="ลบหัวข้อนี้";del.onclick=()=>deleteTopic(t);el.append(main,del);$("topicList").append(el)});$("categoryList").replaceChildren();(s.categories||[]).forEach(t=>{const el=document.createElement("span");el.className="topic";el.textContent=t;$("categoryList").append(el)});if(s.messages?.length){$("chatMessages").replaceChildren();s.messages.slice(-30).forEach(m=>{let content=m.content||"";if(m.role==="assistant"&&/Gemini|Chromium/i.test(content))content="ดำเนินการตามคำขอแล้วครับ";addBubble(m.role,content)})}}
+async function deleteTopic(topic){if(!confirm(`ลบหัวข้อ “${topic}” ออกจากคลังหรือไม่? (จะไม่ลบไฟล์โปรเจกต์ที่สร้างไปแล้ว)`))return;try{await api("/api/assistant/topic/delete",{topic});await loadAssistant();toast("ลบหัวข้อออกจากคลังแล้ว")}catch(e){alert(e.message)}}
+async function loadAssistant(){try{const s=await api("/api/assistant/state",undefined,"GET");renderAssistantState(s)}catch(e){$("chatState").textContent=e.message}}
+async function pollAssistantJob(id,thinking=null){let tries=0;while(tries++<1800){const j=await api("/api/job?id="+encodeURIComponent(id),undefined,"GET");if(j.status==="done"){
+  if(thinking)thinking.remove();
+  if((j.kind==="assistant-create-clip"||j.kind==="assistant-create-story"||j.kind==="assistant-edit-story")&&j.result?.project){
+    setProject(j.result.project.id,j.result.project.name);await refresh();await loadStory();await loadPreviews();
+    if(j.kind==="assistant-create-clip"){
+      const url="/api/download?project="+encodeURIComponent(j.result.project.id)+"&path="+encodeURIComponent("output/คลิป.mp4");
+      const a=document.createElement("a");a.href=url;a.download="คลิป.mp4";a.textContent="ดาวน์โหลดคลิป MP4";a.className="download-pill";
+      addBubble("assistant",`เสร็จแล้วครับ! ผลิต “${j.result.story.title}” เป็นคลิป MP4 เรียบร้อย ความยาวประมาณ ${Number(j.result.duration||0).toFixed(1)} วินาที`);
+      const box=document.createElement("div");box.className="bubble assistant";box.append(a);$("chatMessages").append(box);$("chatMessages").scrollTop=$("chatMessages").scrollHeight;
+      setLiveStatus("review","คลิป MP4 พร้อมแล้ว","done");
+      $("chatState").textContent="คลิปพร้อมแล้ว · บันทึกไว้ในโปรเจกต์ของคุณ";
+    } else {
+      addBubble("assistant",`${j.result.edited?"แก้บท":"สร้างบท"} “${j.result.story.title}” เสร็จแล้วครับ`);
+      $("chatState").textContent="พร้อมแล้ว";
+    }
+  }else if(j.result?.reply){addBubble("assistant",j.result.reply);$("chatState").textContent="พร้อมแล้ว"}
+  await loadAssistant();return
+}
+if(j.status==="failed"){
+  if(thinking)thinking.remove();
+  const msg="ระบบลองแก้ไขและวิธีสำรองแล้ว แต่ขั้นตอนนี้ยังไม่ผ่าน โปรเจกต์และไฟล์ที่ทำเสร็จยังเก็บไว้ ไม่ได้ลบงานของคุณ";
+  addBubble("assistant","ตอนนี้งานยังไม่สำเร็จครับ: "+msg);
+  $("chatState").textContent="งานหยุดที่ขั้นตอนที่ติดขัด · โปรเจกต์และไฟล์ที่ทำเสร็จยังเก็บไว้";
+  await loadAssistant();return
+}
+if(thinking){thinking.querySelector("strong").textContent="กำลังทำงานต่อ…"}
+ const tail=(j.log||[]).slice(-1)[0]||"กำลังประมวลผลคำสั่ง";
+ const logText=(j.log||[]).join(" ").toLowerCase();
+ let inferred="writing";
+ if(/contact|sheet|ภาพตัวอย่าง|scene|thumbnail/.test(logText))inferred="preview";
+ if(/voice|เสียง|tts|synth/.test(logText))inferred="voice";
+ if(/render|ffmpeg|เรนเดอร์|ตัดต่อ/.test(logText))inferred="render";
+ setLiveStatus(inferred,tail);
+ $("chatState").textContent="กำลังทำงานอยู่ · ดูขั้นตอนปัจจุบันได้ที่แผงสถานะด้านข้าง";await new Promise(r=>setTimeout(r,2500))
+}if(thinking)thinking.remove();addBubble("assistant","งานนี้ใช้เวลานานกว่าปกติ แต่โปรเจกต์ยังถูกเก็บไว้ ระบบไม่ได้ลบงานของคุณ");$("chatState").textContent="ยังประมวลผลอยู่"}
+async function sendChat(text){const value=(text??$("chatInput").value).trim();if(!value)return;addBubble("user",value);$("chatInput").value="";$("sendChat").disabled=true;$("chatState").textContent="";const thinking=showThinking("กำลังคิด…");try{const r=await api("/api/assistant/chat",{message:value});thinking.remove();if(r.reply)addBubble("assistant",r.reply);if(r.job_id){setLiveStatus("writing","รับคำสั่งแล้ว · กำลังเริ่มงาน");const progress=showThinking(/สร้าง|ผลิต|คลิป/i.test(value)?"กำลังลงมือทำให้…":"กำลังจัดการคำสั่ง…");pollAssistantJob(r.job_id,progress)}else{await loadAssistant();$("chatState").textContent="พร้อมคุยต่อแล้ว";loadIdeas()}}catch(e){thinking.remove();addBubble("assistant","ขออภัยครับ ตอนนี้ติดปัญหา: "+e.message);$("chatState").textContent="ลองใหม่ได้เลย"}finally{$("sendChat").disabled=false}}
+$("sendChat").onclick=()=>sendChat();$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendChat()}});document.querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>sendChat(b.dataset.chat));
+$("saveSchedule").onclick=async()=>{try{const r=await api("/api/assistant/schedule",{daily_count:Number($("dailyCount").value),publish_time:$("publishTime").value,mode:$("scheduleMode").value,enabled:$("scheduleEnabled").checked});$("scheduleNote").textContent=r.schedule.enabled?"บันทึกแล้ว · เปิดสถานะตารางไว้ แต่ยังไม่เริ่มผลิต/โพสต์อัตโนมัติจนกว่าการเชื่อมต่อเสียงและเผยแพร่จะพร้อม":"บันทึกแล้ว · ตารางยังปิดอยู่";toast("บันทึกตารางคอนเทนต์แล้ว")}catch(e){alert(e.message)}};
+$("addTopic").onclick=async()=>{try{const v=$("topicInput").value.trim();const r=await api("/api/assistant/topic",{topic:v});$("topicInput").value="";await loadAssistant();toast("เพิ่มหัวข้อแล้ว")}catch(e){alert(e.message)}};$("topicInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("addTopic").click()});
+refresh().then(loadPreviews).then(loadAssistant).then(loadIdeas).catch(e=>{$("systemStatus").innerHTML='<span class="pill warn">เชื่อมต่อ Studio ไม่ได้</span>';toast(e.message)});
+</script></body></html>

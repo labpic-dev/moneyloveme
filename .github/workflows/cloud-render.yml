@@ -1,0 +1,87 @@
+name: Money Love Me Studio Cloud Render
+on:
+  workflow_dispatch:
+    inputs:
+      story_file:
+        description: Story JSON path in repository
+        required: false
+        default: queue/daily.json
+  push:
+    paths:
+      - 'queue/*.json'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: money-love-me-daily-render
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy scipy playwright
+          python -m playwright install --with-deps chromium
+      - name: Prepare project and Cartoon Story Pack
+        env:
+          STORY_FILE: ${{ inputs.story_file || 'queue/daily.json' }}
+        run: |
+          test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
+          mkdir -p runtime/project/{work,output}
+          unzip -q resources/cartoon-story-pack.zip -d runtime/pack
+          cp "$STORY_FILE" runtime/project/story.json
+          printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
+      - name: Synthesize narration and render MP4
+        env:
+          GOOGLE_CLOUD_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          GOOGLE_CLOUD_TTS_VOICE: ${{ vars.GOOGLE_CLOUD_TTS_VOICE || 'th-TH-Standard-A' }}
+          GOOGLE_CLOUD_TTS_RATE: '1.0'
+        run: |
+          test -n "$GOOGLE_CLOUD_TTS_API_KEY" || (echo 'Missing GOOGLE_CLOUD_TTS_API_KEY secret' && exit 3)
+          python - <<'PY'
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path('studio').resolve()))
+          from voice_studio import synthesize_story
+          project=Path('runtime/project')
+          story=json.loads((project/'story.json').read_text(encoding='utf-8'))
+          synthesize_story(project, story, print)
+          PY
+          python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
+          python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 120 --project runtime/project
+      - name: Validate rendered MP4
+        run: |
+          FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
+          test -n "$FILE"
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$FILE" | grep -q '[0-9]'
+      - name: Upload rendered video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: money-love-me-video-${{ github.run_number }}
+          path: runtime/project/output/*.mp4
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload video to private Cloudflare R2 through Worker
+        if: ${{ secrets.R2_WORKER_UPLOAD_TOKEN != '' }}
+        env:
+          R2_WORKER_UPLOAD_TOKEN: ${{ secrets.R2_WORKER_UPLOAD_TOKEN }}
+          R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+        run: |
+          FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
+          NAME=$(basename "$FILE")
+          curl --fail-with-body --retry 3 -X PUT \
+            -H "Authorization: Bearer $R2_WORKER_UPLOAD_TOKEN" \
+            -H 'Content-Type: video/mp4' \
+            --data-binary "@$FILE" \
+            "$R2_WORKER_URL/upload?key=videos/$NAME"

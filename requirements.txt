@@ -1,0 +1,6 @@
+numpy>=1.26
+scipy>=1.11
+playwright
+google-api-python-client
+google-auth-oauthlib
+google-auth-httplib2
