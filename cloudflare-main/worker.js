@@ -24,7 +24,7 @@ function validateStory(s){
   if(i===0&&!/(ไหม|ทำไม|เคยได้ยิน|รู้ไหม|หรือไม่|\?)/.test(say))errors.push("ช็อตแรกต้องเป็น Hook เปิดด้วยคำถามหรือปมที่ชวนสงสัย");
   if(say.length<12||say.length>120)errors.push("ช็อต "+(i+1)+" ความยาวบทบรรยายไม่เหมาะสม");
   if(/[A-Za-z0-9๐-๙]/.test(say))errors.push("ช็อต "+(i+1)+" บทบรรยายต้องเป็นภาษาไทย ไม่มีอักษรอังกฤษหรือตัวเลข");
-  if(x.emotion&&!emotions.includes(x.emotion))errors.push("ช็อต "+(i+1)+" ใช้อารมณ์พากย์ที่ไม่รองรับ");
+  if(!emotions.includes(x.emotion))errors.push("ช็อต "+(i+1)+" ไม่มี emotion ที่รองรับ");
   if(x.bg&&!bgs.includes(x.bg))errors.push("ช็อต "+(i+1)+" ใช้ฉากที่ไม่มีใน Story Pack");
   if(!views.includes(x.view))errors.push("ช็อต "+(i+1)+" ใช้ view ที่ไม่มี");
   if(!moves.includes(x.move))errors.push("ช็อต "+(i+1)+" ใช้การเคลื่อนกล้องที่ไม่มี");
@@ -42,7 +42,8 @@ function validateStory(s){
  if(totalChars<400)errors.push("บทสั้นเกินไป ต้องเล่ารายละเอียดให้ครบ ไม่ยืดด้วยคำซ้ำ");
  const minDialogue=s.duration_type==="long"?4:s.duration_type==="short"?2:0;if(dialogueCount<minDialogue)errors.push("บทสนทนาตัวละครน้อยเกินไป");
  if(!Array.isArray(s.caption?.titles)||s.caption.titles.length!==1||String(s.caption.titles[0]||"").length>70)errors.push("Caption ต้องมีชื่อคลิปสั้นชัดเจน 1 ชื่อ ไม่เกิน 70 ตัวอักษร");
- if(String(s.caption?.description||"").length>220)errors.push("คำอธิบาย Caption ยาวเกินไป");
+ if(!String(s.caption?.description||"").trim())errors.push("Caption ไม่มีคำอธิบาย");if(String(s.caption?.description||"").length>220)errors.push("คำอธิบาย Caption ยาวเกินไป");
+ if(!String(s.caption?.question||"").trim()||String(s.caption.question).length>100)errors.push("Caption ไม่มีคำถามชวนคุยหรือยาวเกินไป");
  if(!Array.isArray(s.caption?.hashtags)||s.caption.hashtags.length<3||s.caption.hashtags.length>5)errors.push("Caption ต้องมี hashtag เฉพาะเรื่อง 3-5 คำ");
  return errors.slice(0,20);
 }
@@ -63,7 +64,7 @@ async function generateStoryPair(e,topic,opts={}){
   const longStory=pair.long_story,shortStory=pair.short_story;
   if(!longStory||!shortStory)throw Error("ต้องมี long_story และ short_story");
   longStory.orient="landscape";longStory.duration_type="long";shortStory.orient="portrait";shortStory.duration_type="short";
-  if(String(longStory.title||"").trim().toLowerCase()===String(shortStory.title||"").trim().toLowerCase())throw Error("หัวข้อ Long และ Shorts ซ้ำกัน");
+  if(String(longStory.title||"").trim().toLowerCase()===String(shortStory.title||"").trim().toLowerCase()||String(longStory.topic||topic).trim().toLowerCase()===String(shortStory.topic||"").trim().toLowerCase())throw Error("หัวข้อ Long และ Shorts ซ้ำกัน");
   const longErrors=validateStory(longStory),shortErrors=validateStory(shortStory);
   if(longErrors.length)throw Error("LONG: "+longErrors.join("; "));
   if(shortErrors.length)throw Error("SHORT: "+shortErrors.join("; "));
