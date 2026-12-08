@@ -345,12 +345,12 @@ def parse_assistant_plan(answer: str) -> dict:
                 continue
     if not plan:
         raise ValueError("AI ไม่ได้ส่งแผนคำสั่งที่อ่านได้ กรุณาลองพิมพ์ใหม่ให้ชัดเจน")
-    allowed = {"edit_story", "create_clip", "daily_count", "pause", "resume", "add_topic", "delete_topic", "categories", "select_project", "chat"}
+    allowed = {"edit_story", "create_clip", "daily_count", "pause", "resume", "add_topic", "delete_topic", "categories", "select_project", "rename_project", "render", "voice", "chat"}
     action = str(plan.get("action") or "").strip()
     if action not in allowed:
         raise ValueError("AI เสนอคำสั่งที่ระบบไม่อนุญาต จึงไม่ได้ดำเนินการ")
     result = {"action": action}
-    for key in ("instruction", "topic", "project_id", "reply"):
+    for key in ("instruction", "topic", "project_id", "reply", "name"):
         value = plan.get(key)
         if value is not None:
             result[key] = str(value).strip()[:1000]
@@ -367,6 +367,8 @@ def parse_assistant_plan(answer: str) -> dict:
         raise ValueError("AI ไม่สามารถสรุปคำสั่งแก้บทได้")
     if action in ("create_clip", "add_topic", "delete_topic") and not result.get("topic"):
         raise ValueError("AI ไม่พบชื่อหัวข้อที่ต้องการ")
+    if action == "rename_project" and not result.get("name"):
+        raise ValueError("AI ไม่พบชื่อโปรเจกต์ใหม่")
     return result
 
 
@@ -383,6 +385,38 @@ def execute_assistant_plan(plan: dict, project_id: str | None = None) -> dict:
         if not selected:
             raise ValueError("AI เลือกโปรเจกต์ที่ไม่มีอยู่ จึงไม่ได้เปลี่ยนโปรเจกต์")
         return {"reply": f"เลือกโปรเจกต์ ‘{selected['name']}’ แล้วครับ", "project": selected}
+    if action in ("render", "voice", "rename_project"):
+        target_id = project_id or plan.get("project_id") or ""
+        selected = next((x for x in projects if x["id"] == target_id), None)
+        if not selected:
+            raise ValueError("กรุณาเลือกโปรเจกต์ที่ต้องการก่อนสั่งงาน")
+        p = project_path(target_id)
+        story_file = p / "story.json"
+        if action in ("render", "voice") and not story_file.exists():
+            raise ValueError("โปรเจกต์นี้ยังไม่มีบท กรุณาสร้างหรือบันทึกบทก่อน")
+        if action == "rename_project":
+            meta_file = p / "project.json"
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            meta["name"] = plan["name"][:80]
+            meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+            selected["name"] = meta["name"]
+            return {"reply": f"เปลี่ยนชื่อโปรเจกต์เป็น ‘{meta['name']}’ แล้วครับ", "project": selected}
+        if action == "render":
+            return {"job_id": run_job("render", target_id)}
+        story = json.loads(story_file.read_text(encoding="utf-8"))
+        meta = json.loads((p / "project.json").read_text(encoding="utf-8"))
+        topic = str(meta.get("topic") or selected["name"])
+        def make_voice(log):
+            from voice_studio import synthesize_story
+            set_topic_stage(topic, "voice_processing", target_id)
+            try:
+                result = synthesize_story(p, story, log)
+                set_topic_stage(topic, "voice_ready", target_id)
+                return result
+            except Exception:
+                set_topic_stage(topic, "voice_failed", target_id)
+                raise
+        return {"job_id": _start_callable_job("voice-align", make_voice)}
     if action == "chat":
         reply = plan.get("reply") or "พร้อมช่วยจัดการงานใน Studio ครับ ระบุสิ่งที่ต้องการแก้หรือโปรเจกต์ที่ต้องการได้เลย"
         state = load_assistant_state()
@@ -405,6 +439,8 @@ def execute_assistant_plan(plan: dict, project_id: str | None = None) -> dict:
         command = "ลบหัวข้อ " + plan["topic"]
     elif action == "categories":
         command = "เปลี่ยนแนวเป็น " + ", ".join(plan["categories"])
+    elif action in ("render", "voice", "rename_project"):
+        raise ValueError("คำสั่งนี้ต้องใช้โปรเจกต์ที่เลือกและดำเนินการผ่านตัวควบคุมโดยตรง")
     else:
         raise ValueError("คำสั่งนี้ยังไม่รองรับ")
     return assistant_chat(command, project_id=project_id, record_user=False)
@@ -642,14 +678,14 @@ def assistant_chat(message: str, project_id: str | None = None, record_user: boo
             planner_prompt = (
                 "คุณเป็นตัวแปลงคำสั่งสำหรับ Money Love Me Studio ไม่ใช่แชตบอตทั่วไป. "
                 "อ่านคำสั่งภาษาไทยแล้วเลือกการกระทำที่ระบบรองรับเท่านั้น. ตอบเป็น JSON object เดียว ห้าม Markdown. "
-                'Schema: {"action":"edit_story|create_clip|daily_count|pause|resume|add_topic|delete_topic|categories|select_project|chat","instruction":"...","topic":"...","daily_count":1,"categories":[...],"project_id":"...","reply":"..."}. '
+                'Schema: {"action":"edit_story|create_clip|daily_count|pause|resume|add_topic|delete_topic|categories|select_project|rename_project|render|voice|chat","instruction":"...","topic":"...","name":"...","daily_count":1,"categories":[...],"project_id":"...","reply":"..."}. '
                 "edit_story ใช้เมื่อผู้ใช้สั่งแก้เนื้อหาบท/ฉาก/บทพูด/โทน/ความยาว/ตัวละคร โดย instruction ต้องสรุปการแก้ให้ครบและไม่แต่งเพิ่มนอกคำสั่ง. "
                 "create_clip ใช้เมื่อผู้ใช้สั่งผลิตคลิปใหม่. daily_count ใช้เมื่อปรับจำนวนคลิปต่อวัน. pause/resume ใช้เปิดปิดตาราง. "
-                "add_topic/delete_topic ใช้จัดการคลังหัวข้อ. categories ใช้เปลี่ยนหมวด. select_project ใช้เมื่อผู้ใช้ต้องการเลือกโปรเจกต์. "
+                "add_topic/delete_topic ใช้จัดการคลังหัวข้อ. categories ใช้เปลี่ยนหมวด. select_project ใช้เมื่อผู้ใช้ต้องการเลือกโปรเจกต์. rename_project ใช้เปลี่ยนชื่อโปรเจกต์ที่เลือก. render ใช้สั่งเรนเดอร์บทที่บันทึกไว้. voice ใช้สร้างเสียงใหม่จากบทที่เลือก. "
                 "ถ้าเป็นการถามทั่วไปหรือคำสั่งไม่ชัด ให้ใช้ action=chat และตอบใน reply โดยห้ามอ้างว่าดำเนินการแล้ว. "
                 "ห้ามคิดคำสั่งใหม่ที่ไม่อยู่ในรายการ และห้ามส่ง project_id ที่ไม่มีในรายการ. "
-                f"โปรเจกต์ที่เลือกอยู่: {json.dumps(project_context, ensure_ascii=False)}\\n"
-                f"โปรเจกต์ที่มี: {json.dumps(projects[:30], ensure_ascii=False)}\\n"
+                f"โปรเจกต์ที่เลือกอยู่: {json.dumps(project_context, ensure_ascii=False)}\n"
+                f"โปรเจกต์ที่มี: {json.dumps(projects[:30], ensure_ascii=False)}\n"
                 f"คำสั่งผู้ใช้: {text}\\nส่ง JSON เท่านั้น."
             )
             answer = ask(planner_prompt, profile, log, timeout=240)
