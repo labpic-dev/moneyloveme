@@ -1,4 +1,4 @@
-name: Studio MP4 Render Smoke Test
+name: Studio MP4 Render Smoke Test # candidate validation
 on:
   push:
     branches:
