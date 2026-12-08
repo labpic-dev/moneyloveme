@@ -44,6 +44,10 @@ jobs:
               if code < 200 or code >= 300:
                   raise RuntimeError("Studio API "+path+" returned HTTP "+str(code)+": "+raw[:1200].decode("utf-8","replace"))
               return json.loads(raw) if "json" in ctype else raw
+          agent_code, agent_type, agent_raw = request("https://money-love-me-agent.labpic555.workers.dev/health")
+          print("Agent preflight HTTP",agent_code,agent_raw[:700].decode("utf-8","replace"))
+          studio_code, studio_type, studio_raw = request(base + "/api/status")
+          print("Studio status HTTP",studio_code,studio_raw[:900].decode("utf-8","replace"))
           project = call("/api/new-project", {"name":"E2E Private Render Smoke"})
           pid = project["id"]
           cast = {
