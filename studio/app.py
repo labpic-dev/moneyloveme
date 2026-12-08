@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import hashlib
 import os
 import platform
 import re
@@ -38,6 +39,11 @@ for d in (PROJECTS, SETTINGS):
 
 JOBS: dict[str, dict] = {}
 JOB_LOCK = threading.RLock()
+TOPIC_LOCK = threading.RLock()
+CONTENT_LOCK = threading.RLock()
+UPLOAD_LOCK = threading.RLock()
+CONTENT_REGISTRY_FILE = SETTINGS / "content_history.json"
+UPLOAD_RESERVATIONS_FILE = SETTINGS / "upload_reservations.json"
 
 # Persistent assistant memory and deterministic, local command handling.
 ASSISTANT_STATE_FILE = SETTINGS / "assistant_state.json"
@@ -121,6 +127,142 @@ def topic_is_duplicate(topic: str, existing: list[str]) -> str | None:
     return None
 
 
+
+def _story_script(story: dict) -> str:
+    """Canonical spoken text used to detect duplicate stories across projects."""
+    shots = story.get("shots") if isinstance(story, dict) else []
+    parts = []
+    for shot in shots or []:
+        if isinstance(shot, dict):
+            value = normalize_topic(shot.get("say", ""))
+            if value:
+                parts.append(value)
+    return " ".join(parts)
+
+
+def _story_fingerprint(story: dict) -> tuple[str, str]:
+    script = _story_script(story)
+    return (hashlib.sha256(script.encode("utf-8")).hexdigest() if script else "", script)
+
+
+def _load_content_history() -> list[dict]:
+    try:
+        saved = json.loads(CONTENT_REGISTRY_FILE.read_text(encoding="utf-8"))
+        entries = saved if isinstance(saved, list) else []
+    except Exception:
+        entries = []
+    # Include older projects created before the persistent registry existed.
+    known = {str(x.get("project_id")) for x in entries if x.get("project_id")}
+    for folder in PROJECTS.iterdir():
+        if not folder.is_dir() or folder.name in known:
+            continue
+        try:
+            story_file = folder / "story.json"
+            if not story_file.exists():
+                continue
+            story = json.loads(story_file.read_text(encoding="utf-8"))
+            digest, script = _story_fingerprint(story)
+            if not digest:
+                continue
+            meta = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+            entries.append({
+                "project_id": folder.name,
+                "topic": str(meta.get("topic") or meta.get("name") or folder.name),
+                "title": str(story.get("title") or meta.get("name") or ""),
+                "fingerprint": digest, "script": script[:12000],
+                "recorded_at": str(meta.get("created") or "")
+            })
+        except Exception:
+            continue
+    return entries
+
+
+def known_topic_labels(state: dict | None = None) -> list[str]:
+    labels = list((state or load_assistant_state()).get("topics", []))
+    for folder in PROJECTS.iterdir():
+        if not folder.is_dir():
+            continue
+        try:
+            meta = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+            labels.extend([str(meta.get("topic") or ""), str(meta.get("name") or "")])
+        except Exception:
+            continue
+    labels.extend(str(x.get("topic") or "") for x in _load_content_history())
+    return [x for x in labels if x]
+
+
+def find_story_duplicate(story: dict, topic: str = "", exclude_project: str | None = None) -> dict | None:
+    """Block the same or near-identical spoken story even under a different project name."""
+    from difflib import SequenceMatcher
+    digest, script = _story_fingerprint(story)
+    topic_key = normalize_topic(topic)
+    for old in _load_content_history():
+        if exclude_project and str(old.get("project_id") or "") == exclude_project:
+            continue
+        old_topic = str(old.get("topic") or old.get("title") or "")
+        old_key = normalize_topic(old_topic)
+        if topic_key and old_key and (
+            topic_key == old_key or
+            (min(len(topic_key), len(old_key)) >= 8 and SequenceMatcher(None, topic_key, old_key).ratio() >= 0.88)
+        ):
+            return {"topic": old_topic, "project_id": old.get("project_id"), "reason": "หัวข้อซ้ำ"}
+        if digest and digest == old.get("fingerprint"):
+            return {"topic": old_topic, "project_id": old.get("project_id"), "reason": "บทพูดซ้ำ"}
+        old_script = str(old.get("script") or "")
+        if script and len(script) >= 100 and len(old_script) >= 100:
+            if SequenceMatcher(None, script, old_script).ratio() >= 0.94:
+                return {"topic": old_topic, "project_id": old.get("project_id"), "reason": "เนื้อหาคล้ายกันมาก"}
+    return None
+
+
+def record_story_content(topic: str, story: dict, project_id: str) -> None:
+    digest, script = _story_fingerprint(story)
+    if not digest:
+        return
+    with CONTENT_LOCK:
+        entries = _load_content_history()
+        entries = [x for x in entries if str(x.get("project_id") or "") != project_id]
+        entries.append({
+            "project_id": project_id, "topic": str(topic or story.get("title") or ""),
+            "title": str(story.get("title") or ""), "fingerprint": digest,
+            "script": script[:12000], "recorded_at": datetime.now().isoformat(timespec="seconds")
+        })
+        CONTENT_REGISTRY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CONTENT_REGISTRY_FILE.with_name(f".content_history.{uuid.uuid4().hex}.tmp")
+        try:
+            tmp.write_text(json.dumps(entries[-2000:], ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, CONTENT_REGISTRY_FILE)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _load_upload_reservations() -> dict:
+    try:
+        value = json.loads(UPLOAD_RESERVATIONS_FILE.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_upload_reservations(data: dict) -> None:
+    UPLOAD_RESERVATIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = UPLOAD_RESERVATIONS_FILE.with_name(f".upload_reservations.{uuid.uuid4().hex}.tmp")
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, UPLOAD_RESERVATIONS_FILE)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+
 SUGGESTION_BANK = [
     {"title":"เรือแมรีเซเลสต์ — ปริศนาเรือผีที่ไร้ลูกเรือ","category":"ประวัติศาสตร์ · คดีปริศนา","hook":"เรือยังลอยอยู่กลางทะเล แต่ลูกเรือทุกคนหายไปไหน?","angle":"เล่าเหตุการณ์จริง เรียงเบาะแสและแยกข้อเท็จจริงออกจากทฤษฎี"},
     {"title":"ห้อง  ห้องที่ไม่มีอยู่ในแผนผังโรงแรม","category":"เรื่องลึกลับ · ปริศนา","hook":"พนักงานยืนยันว่ามีห้องนี้ แต่แผนผังกลับไม่มีมัน","angle":"เรื่องเล่าแต่ง ระบุชัดว่าเป็นเรื่องสมมติ"},
@@ -138,13 +280,7 @@ SUGGESTION_BANK = [
 
 def get_topic_suggestions(limit: int = 3) -> list[dict]:
     state = load_assistant_state()
-    existing = list(state.get("topics", []))
-    for project in list_projects():
-        try:
-            meta = json.loads((project_path(project["id"])/"project.json").read_text(encoding="utf-8"))
-            existing.extend([project.get("name", ""), meta.get("topic", "")])
-        except Exception:
-            pass
+    existing = known_topic_labels(state)
     recent = [m.get("content", "") for m in state.get("messages", [])[-30:] if m.get("role") == "user"]
     # Avoid recently rejected ideas and favor different categories from recent saved topics.
     rejected = [m.split("แทน",1)[-1] for m in recent if "ไม่ใช่แนวนี้" in m or "ขอหัวข้ออื่น" in m]
@@ -208,7 +344,7 @@ def assistant_chat(message: str) -> dict:
         reply = "เปิดสถานะตารางไว้แล้วครับ แต่การเริ่มผลิตตามเวลาอัตโนมัติยังรอเชื่อม VoiceStudio และตรวจสิทธิ์เผยแพร่ก่อน"
     elif intent == "add_topic":
         topic = payload["topic"]
-        duplicate = topic_is_duplicate(topic, state["topics"])
+        duplicate = topic_is_duplicate(topic, known_topic_labels(state))
         if duplicate:
             reply = f"หัวข้อนี้ใกล้เคียงกับ ‘{duplicate}’ ที่มีอยู่แล้ว จึงไม่เพิ่มซ้ำครับ"
         else:
@@ -248,6 +384,9 @@ def assistant_chat(message: str) -> dict:
             if revised.get("orient") != original.get("orient"):
                 errors.append("ห้ามเปลี่ยน orient ของโปรเจกต์เดิม")
             if errors: raise ValueError("บทที่แก้ไม่ผ่านการตรวจ: " + "; ".join(errors[:8]))
+            duplicate_story = find_story_duplicate(revised, str(latest.get("topic") or latest["name"]), exclude_project=latest["id"])
+            if duplicate_story: raise RuntimeError(f"บทที่แก้ซ้ำกับ ‘{duplicate_story['topic']}’ ({duplicate_story['reason']}) จึงไม่บันทึก")
+            record_story_content(str(latest.get("topic") or latest["name"]), revised, latest["id"])
             backup = p / "work" / ("story_backup_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".json")
             backup.write_text(json.dumps(original, ensure_ascii=False, indent=2), encoding="utf-8")
             story_file.write_text(json.dumps(revised, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -261,24 +400,17 @@ def assistant_chat(message: str) -> dict:
         return {"reply": "", "job_id": jid, "state": state, "project": latest}
     elif intent == "create_clip":
         topic = payload["topic"]
-        existing_projects = list_projects()
-        existing_names = list(state.get("topics", []))
-        for old_project in existing_projects:
-            try:
-                old_meta = json.loads((project_path(old_project["id"])/"project.json").read_text(encoding="utf-8"))
-                existing_names.extend([old_meta.get("topic", ""), old_project.get("name", "")])
-            except Exception:
-                pass
-        duplicate = topic_is_duplicate(topic, existing_names)
-        if duplicate:
-            reply = f"พบหัวข้อ ‘{duplicate}’ อยู่ในคลังหรือโปรเจกต์แล้วครับ ผมจะไม่สร้างงานซ้ำ หากต้องการทำเวอร์ชันใหม่ให้สั่งว่า ‘สร้างเวอร์ชันใหม่ของ {topic}’"
-            assistant_message(state, "assistant", reply); save_assistant_state(state)
-            return {"reply": reply, "state": state}
-        project = create_project(topic[:60] or "เรื่องใหม่")
-        if not topic_is_duplicate(topic, state.get("topics", [])):
+        # Serialize check + create so rapid duplicate requests cannot race.
+        with TOPIC_LOCK:
+            duplicate = topic_is_duplicate(topic, known_topic_labels(state))
+            if duplicate:
+                reply = f"พบหัวข้อ ‘{duplicate}’ อยู่ในประวัติหรือโปรเจกต์แล้วครับ จึงหยุดก่อนสร้างงานซ้ำ"
+                assistant_message(state, "assistant", reply); save_assistant_state(state)
+                return {"reply": reply, "state": state}
+            project = create_project(topic[:60] or "เรื่องใหม่")
             state.setdefault("topics", []).append(topic)
-        state.setdefault("topic_status", {})[topic] = {"stage": "writing", "project": project["id"], "updated": datetime.now().isoformat(timespec="minutes")}
-        save_assistant_state(state)
+            state.setdefault("topic_status", {})[topic] = {"stage": "writing", "project": project["id"], "updated": datetime.now().isoformat(timespec="minutes")}
+            save_assistant_state(state)
         meta_file = project_path(project["id"]) / "project.json"
         meta = json.loads(meta_file.read_text(encoding="utf-8")); meta["topic"] = topic; meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
         data = {"title": topic[:80], "topic": topic, "genre": "ตำนาน / เรื่องลึกลับ", "orient": "portrait", "minutes": 1.17, "tone": "เล่าเรื่องละเอียด เก็บทุกประเด็น มีจังหวะชวนติดตาม"}
@@ -305,6 +437,10 @@ def assistant_chat(message: str) -> dict:
                         log(f"ตรวจบทไม่ผ่าน รอบ {attempt}/2 กำลังลองแก้ให้อัตโนมัติ")
                 if story is None or (last_error and validate_story(story) if story else True):
                     raise RuntimeError(f"สร้างบทที่พร้อมผลิตไม่สำเร็จหลังลองแก้ 2 รอบ: {last_error}")
+                duplicate_story = find_story_duplicate(story, topic, exclude_project=p.name)
+                if duplicate_story:
+                    raise RuntimeError(f"ตรวจพบเนื้อหาซ้ำกับ ‘{duplicate_story['topic']}’ ({duplicate_story['reason']}) จึงหยุดก่อนสร้างเสียง/เรนเดอร์")
+                record_story_content(topic, story, p.name)
                 (p / "story.json").write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 set_topic_stage(topic, "script_ready", project["id"])
                 log(f"บทพร้อมแล้ว {len(story['shots'])} ฉาก")
@@ -757,22 +893,24 @@ def do_youtube_connect(log):
 def _published_registry() -> dict:
     f = SETTINGS / "published_videos.json"
     try:
-        return json.loads(f.read_text(encoding="utf-8"))
+        value = json.loads(f.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
     except Exception:
         return {}
 
+
 def _save_published_registry(data: dict) -> None:
     f = SETTINGS / "published_videos.json"
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, f)
+    tmp = f.with_name(f".published_videos.{uuid.uuid4().hex}.tmp")
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, f)
+    finally:
+        tmp.unlink(missing_ok=True)
+
 
 def youtube_upload_job(project_id: str, meta: dict) -> str:
     p = project_path(project_id)
-    registry = _published_registry()
-    if project_id in registry:
-        prior = registry[project_id]
-        raise RuntimeError("โปรเจกต์นี้เคยอัปโหลดแล้ว: " + str(prior.get("url") or "พบประวัติการเผยแพร่") + " — ป้องกันการโพสต์ซ้ำ")
     video = p / "output" / "คลิป.mp4"
     story_file = p / "story.json"
     if not video.exists():
@@ -788,19 +926,86 @@ def youtube_upload_job(project_id: str, meta: dict) -> str:
     except Exception:
         project_meta = {}
     topic = str(project_meta.get("topic") or project_meta.get("name") or p.name)
+    video_hash = _file_sha256(video)
+    story_hash, _ = _story_fingerprint(story)
+    topic_key = normalize_topic(topic)
+    reservation_key = video_hash
+
+    # Reserve by actual video bytes before starting the worker.
+    with UPLOAD_LOCK:
+        registry = _published_registry()
+        for prior_id, prior in registry.items():
+            prior = prior if isinstance(prior, dict) else {}
+            old_project_id = str(prior.get("project_id") or prior_id)
+            old_topic_key = str(prior.get("topic_key") or "")
+            old_video_hash = str(prior.get("video_sha256") or "")
+            old_story_hash = str(prior.get("story_fingerprint") or "")
+            if not (old_video_hash or old_story_hash or old_topic_key):
+                old_path = PROJECTS / old_project_id
+                try:
+                    old_meta = json.loads((old_path / "project.json").read_text(encoding="utf-8"))
+                    old_topic_key = normalize_topic(old_meta.get("topic") or old_meta.get("name") or "")
+                    old_story = json.loads((old_path / "story.json").read_text(encoding="utf-8"))
+                    old_story_hash, _ = _story_fingerprint(old_story)
+                    old_video = old_path / "output" / "คลิป.mp4"
+                    if old_video.exists():
+                        old_video_hash = _file_sha256(old_video)
+                except Exception:
+                    pass
+            if old_video_hash == video_hash or (story_hash and old_story_hash == story_hash) or (topic_key and old_topic_key == topic_key):
+                raise RuntimeError(f"คลิปนี้ซ้ำกับประวัติที่เผยแพร่แล้ว ({prior.get('title') or prior.get('url') or old_project_id}) — หยุดก่อนอัปโหลด")
+
+        reservations = _load_upload_reservations()
+        for key, prior in reservations.items():
+            if key == reservation_key or (
+                (story_hash and prior.get("story_fingerprint") == story_hash) or
+                (topic_key and prior.get("topic_key") == topic_key)
+            ):
+                raise RuntimeError(f"คลิปนี้มีประวัติการอัปโหลด/กำลังอัปโหลดอยู่แล้ว (สถานะ {prior.get('status', 'pending')}) จึงไม่ส่งซ้ำ")
+        reservations[reservation_key] = {
+            "project_id": project_id, "topic": topic, "topic_key": topic_key,
+            "story_fingerprint": story_hash, "video_sha256": video_hash,
+            "status": "pending", "reserved_at": datetime.now().isoformat(timespec="seconds")
+        }
+        _save_upload_reservations(reservations)
+
     set_topic_stage(topic, "uploading", project_id)
     def work(log):
         try:
             result = do_youtube_upload(log, video, story, meta)
-            registry = _published_registry()
-            registry[project_id] = {**result, "project_id": project_id, "published_at": datetime.now().isoformat(timespec="seconds")}
-            _save_published_registry(registry)
+            with UPLOAD_LOCK:
+                registry = _published_registry()
+                registry[project_id] = {
+                    **result, "project_id": project_id, "topic_key": topic_key,
+                    "story_fingerprint": story_hash, "video_sha256": video_hash,
+                    "published_at": datetime.now().isoformat(timespec="seconds")
+                }
+                _save_published_registry(registry)
+                reservations = _load_upload_reservations()
+                reservations.pop(reservation_key, None)
+                _save_upload_reservations(reservations)
             set_topic_stage(topic, "published", project_id)
             return result
-        except Exception:
-            set_topic_stage(topic, "upload_failed", project_id)
-            raise
-    return _start_callable_job("youtube-upload", work)
+        except Exception as exc:
+            # A failed resumable upload can have reached YouTube; never blindly retry it.
+            with UPLOAD_LOCK:
+                reservations = _load_upload_reservations()
+                if reservation_key in reservations:
+                    reservations[reservation_key]["status"] = "uncertain"
+                    reservations[reservation_key]["last_error"] = str(exc)[:500]
+                    reservations[reservation_key]["updated_at"] = datetime.now().isoformat(timespec="seconds")
+                    _save_upload_reservations(reservations)
+            set_topic_stage(topic, "upload_uncertain", project_id)
+            raise RuntimeError("อัปโหลดล้มเหลวหรือการเชื่อมต่อขาดระหว่างส่งข้อมูล ระบบล็อกคลิปไว้เพื่อกันโพสต์ซ้ำ กรุณาตรวจ YouTube Studio ก่อนลองอีกครั้ง: " + str(exc)[:400])
+
+    try:
+        return _start_callable_job("youtube-upload", work)
+    except Exception:
+        with UPLOAD_LOCK:
+            reservations = _load_upload_reservations()
+            reservations.pop(reservation_key, None)
+            _save_upload_reservations(reservations)
+        raise
 
 
 def do_youtube_upload(log, video: Path, story: dict, meta: dict):
@@ -1129,6 +1334,12 @@ class Handler(BaseHTTPRequestHandler):
                     errors = validate_story(story)
                     if errors:
                         raise ValueError("บทที่สร้างไม่ผ่านการตรวจ: " + "; ".join(errors[:10]))
+                    project_meta = json.loads((p / "project.json").read_text(encoding="utf-8"))
+                    topic = str(project_meta.get("topic") or project_meta.get("name") or p.name)
+                    duplicate_story = find_story_duplicate(story, topic, exclude_project=p.name)
+                    if duplicate_story:
+                        raise RuntimeError(f"พบเนื้อหาซ้ำกับ ‘{duplicate_story['topic']}’ ({duplicate_story['reason']}) จึงไม่บันทึกบท")
+                    record_story_content(topic, story, p.name)
                     (p / "story.json").write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                     (p / "work" / "timeline.json").unlink(missing_ok=True)
                     (p / "work" / "narration.wav").unlink(missing_ok=True)
@@ -1143,6 +1354,12 @@ class Handler(BaseHTTPRequestHandler):
                 errors = validate_story(story)
                 if errors:
                     self._json({"ok": False, "errors": errors}, 400); return
+                project_meta = json.loads((p / "project.json").read_text(encoding="utf-8"))
+                topic = str(project_meta.get("topic") or project_meta.get("name") or p.name)
+                duplicate_story = find_story_duplicate(story, topic, exclude_project=p.name)
+                if duplicate_story:
+                    self._json({"ok": False, "duplicate": duplicate_story}, 409); return
+                record_story_content(topic, story, p.name)
                 (p / "story.json").write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 # Story edits can invalidate the audio alignment. Keep original voice files and force re-alignment.
                 (p / "work" / "timeline.json").unlink(missing_ok=True)
