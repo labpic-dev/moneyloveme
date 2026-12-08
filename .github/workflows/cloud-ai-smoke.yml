@@ -1,4 +1,4 @@
-name: Studio Gemma Story Diagnostic # Gemma 4 strict JSON validation retry
+name: Studio Gemma normalized Story validation # Gemma 4 strict JSON validation retry
 on:
   push:
     branches:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Generate one test Story JSON through the Worker AI binding
         run: |
-          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/debugstory" -o story-result.json
+          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/smoke6" -o story-result.json
           cat story-result.json
           python - <<'PY'
           import json,re
