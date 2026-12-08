@@ -130,7 +130,7 @@ def synthesize_story(project: Path, story: dict, log) -> dict:
 
 def status() -> dict:
     return {
-        "available": (Path("runtime/project/work/gemini_tts_full.wav").exists()),
+        "available": (Path("runtime/project/work/narration_source.wav").exists()),
         "profile_ready": True,
         "provider": "ElevenLabs v4",
         "voice": VOICE_NAME,
