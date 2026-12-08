@@ -1,0 +1,26 @@
+name: Studio Cloudflare AI Story Smoke Test # Gemma 4 strict JSON validation
+on:
+  push:
+    branches:
+      - studio-release-candidate-20261208
+    paths:
+      - '.github/workflows/cloud-ai-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  ai-story-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate one test Story JSON through the Worker AI binding
+        run: |
+          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/smoke4" -o story-result.json
+          cat story-result.json
+          python - <<'PY'
+          import json,re
+          d=json.load(open("story-result.json",encoding="utf-8"))
+          assert d.get("ok") is True, d
+          assert 12 <= d.get("shots",0) <= 18, d
+          assert d.get("total_chars",0) >= 400, d
+          assert re.search(r"ไหม|ทำไม|เคยได้ยิน|รู้ไหม|หรือไม่|\?",d.get("first","")), d
+          print("AI story schema, length and opening hook passed")
+          PY
