@@ -4,7 +4,6 @@ async function dispatch(env, inputs = {}) {
   const workflowInputs = {};
   for (const key of ["project_id", "tts_job_id", "tts_token"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
   if (inputs.story_json) workflowInputs.story_json = JSON.stringify(inputs.story_json);
-  if (inputs.mode === "daily") workflowInputs.story_file = "queue/daily.json";
   const url = "https://api.github.com/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/actions/workflows/" + env.GITHUB_WORKFLOW + "/dispatches";
   const response = await fetch(url, {method:"POST",headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"Money-Love-Me-Studio"},body:JSON.stringify({ref:env.GITHUB_REF||"main",inputs:workflowInputs})});
   if (response.status !== 204) throw new Error("GitHub workflow dispatch failed ("+response.status+"): "+(await response.text()).slice(0,500));
