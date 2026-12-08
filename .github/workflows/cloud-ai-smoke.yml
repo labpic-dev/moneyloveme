@@ -6,6 +6,7 @@ on:
       - studio-release-candidate-20261208
     paths:
       - '.github/workflows/cloud-ai-smoke.yml'
+      - 'cloudflare-main/worker.js'
 permissions:
   contents: read
 jobs:
