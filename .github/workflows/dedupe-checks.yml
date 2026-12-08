@@ -1,0 +1,30 @@
+name: Money Love Me Duplicate Guard Tests
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'studio/app.py'
+      - 'tests/**'
+      - '.github/workflows/dedupe-checks.yml'
+  pull_request:
+    paths:
+      - 'studio/app.py'
+      - 'tests/**'
+      - '.github/workflows/dedupe-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile Studio Python
+        run: python -m py_compile studio/app.py
+      - name: Test duplicate prevention
+        run: python -m unittest discover -s tests -p 'test_deduplication.py' -v
