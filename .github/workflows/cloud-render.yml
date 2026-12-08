@@ -14,11 +14,11 @@ on:
     paths:
       - 'queue/*.json'
 permissions:
-  contents: read
+  contents: write
   actions: read
   id-token: write
 concurrency:
-  group: money-love-me-daily-render
+  group: money-love-me-cloud-render
   cancel-in-progress: false
 jobs:
   render:
@@ -26,33 +26,86 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install numpy scipy playwright
-          python -m playwright install --with-deps chromium
-      - name: Prepare project and Cartoon Story Pack
+      - name: Prepare source story
         env:
           STORY_FILE: ${{ github.event.inputs.story_file || 'queue/daily.json' }}
           STORY_JSON: ${{ github.event.inputs.story_json }}
         run: |
           mkdir -p runtime/project/{work,output}
-          unzip -q resources/cartoon-story-pack.zip -d runtime/pack
           if [ -n "$STORY_JSON" ]; then
             printf '%s' "$STORY_JSON" > runtime/project/story.json
           else
             test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
             cp "$STORY_FILE" runtime/project/story.json
           fi
+      - name: Stop duplicate story before spending render resources
+        id: dedupe
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import hashlib, json, re, unicodedata
+          from difflib import SequenceMatcher
+          from pathlib import Path
+
+          story = json.loads(Path("runtime/project/story.json").read_text(encoding="utf-8"))
+          shots = story.get("shots") or []
+          script = "".join(
+              re.sub(r"[^\w]+", "", unicodedata.normalize("NFKC", str(shot.get("say") or "")).casefold())
+              for shot in shots if isinstance(shot, dict)
+          )
+          if len(script) < 80:
+              raise SystemExit("Story has too little spoken content; refusing an unsafe duplicate check.")
+          title = str(story.get("title") or "")
+          topic = re.sub(r"[^\w]+", "", unicodedata.normalize("NFKC", title).casefold())
+          fingerprint = hashlib.sha256(script.encode("utf-8")).hexdigest()
+          duplicate = False
+          duplicate_of = ""
+          registry = Path(".moneyloveme/processed")
+          if registry.exists():
+              for marker in registry.glob("*.json"):
+                  try:
+                      old = json.loads(marker.read_text(encoding="utf-8"))
+                      old_script = str(old.get("script") or "")
+                      old_topic = str(old.get("topic_key") or "")
+                      same_topic = topic and old_topic and (
+                          topic == old_topic or
+                          (min(len(topic), len(old_topic)) >= 8 and SequenceMatcher(None, topic, old_topic).ratio() >= 0.88)
+                      )
+                      same_script = old_script and (
+                          old.get("fingerprint") == fingerprint or
+                          (min(len(script), len(old_script)) >= 80 and SequenceMatcher(None, script, old_script).ratio() >= 0.94)
+                      )
+                      if same_topic or same_script:
+                          duplicate = True
+                          duplicate_of = str(old.get("title") or marker.stem)
+                          break
+                  except Exception:
+                      continue
+          print(f"fingerprint={fingerprint}")
+          print(f"duplicate={'true' if duplicate else 'false'}")
+          print(f"duplicate_of={duplicate_of}")
+          print(f"topic_key={topic}")
+          PY
+          if [ "${{ steps.dedupe.outputs.duplicate }}" = "true" ]; then
+            echo "Duplicate story blocked: ${{ steps.dedupe.outputs.duplicate_of }}"
+          fi
+      - name: Install system dependencies
+        if: steps.dedupe.outputs.duplicate != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+      - name: Install Python dependencies
+        if: steps.dedupe.outputs.duplicate != 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy scipy playwright
+          python -m playwright install --with-deps chromium
+      - name: Prepare project and Cartoon Story Pack
+        if: steps.dedupe.outputs.duplicate != 'true'
+        run: |
+          unzip -q resources/cartoon-story-pack.zip -d runtime/pack
           printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
       - name: Synthesize narration and render MP4
+        if: steps.dedupe.outputs.duplicate != 'true'
         env:
           GOOGLE_CLOUD_TTS_API_KEY: ${{ secrets.GOOGLE_CLOUD_TTS_API_KEY }}
           GOOGLE_CLOUD_TTS_VOICE: ${{ vars.GOOGLE_CLOUD_TTS_VOICE || 'th-TH-Standard-A' }}
@@ -71,11 +124,13 @@ jobs:
           python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
           python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 120 --project runtime/project
       - name: Validate rendered MP4
+        if: steps.dedupe.outputs.duplicate != 'true'
         run: |
           FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
           test -n "$FILE"
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$FILE" | grep -q '[0-9]'
       - name: Upload rendered video artifact
+        if: steps.dedupe.outputs.duplicate != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: money-love-me-video-${{ github.run_number }}
@@ -83,12 +138,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
+        if: steps.dedupe.outputs.duplicate != 'true'
         env:
           R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
           OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
+          FINGERPRINT: ${{ steps.dedupe.outputs.fingerprint }}
         run: |
           FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
-          NAME=$(basename "$FILE")
           TOKEN=$(curl --fail-with-body -sS \
             -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
@@ -96,4 +152,35 @@ jobs:
             -H "Authorization: Bearer $TOKEN" \
             -H 'Content-Type: video/mp4' \
             --data-binary "@$FILE" \
-            "$R2_WORKER_URL/upload?key=videos/$NAME"
+            "$R2_WORKER_URL/upload?key=videos/$FINGERPRINT.mp4"
+      - name: Persist completed fingerprint
+        if: steps.dedupe.outputs.duplicate != 'true'
+        env:
+          FINGERPRINT: ${{ steps.dedupe.outputs.fingerprint }}
+          TOPIC_KEY: ${{ steps.dedupe.outputs.topic_key }}
+          STORY_TITLE: ${{ fromJSON('"' ) }} 
+        run: |
+          mkdir -p .moneyloveme/processed
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          story = json.loads(Path("runtime/project/story.json").read_text(encoding="utf-8"))
+          marker = {
+              "fingerprint": os.environ["FINGERPRINT"],
+              "topic_key": os.environ.get("TOPIC_KEY", ""),
+              "title": str(story.get("title") or ""),
+              "script": "".join(str(s.get("say") or "") for s in (story.get("shots") or []) if isinstance(s, dict)),
+              "completed_at": datetime.now(timezone.utc).isoformat(),
+              "run_id": os.environ.get("GITHUB_RUN_ID", "")
+          }
+          path = Path(".moneyloveme/processed") / (marker["fingerprint"] + ".json")
+          path.write_text(json.dumps(marker, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .moneyloveme/processed
+          if ! git diff --cached --quiet; then
+            git commit -m "Record processed Money Love Me story fingerprint"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
