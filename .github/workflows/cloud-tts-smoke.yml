@@ -15,7 +15,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Request one fixed Thai TTS sample from staging Worker
         run: |
-          curl --fail-with-body -sS "https://moneyloveme-staging.labpic555.workers.dev/api/tts/smoke" -o smoke.wav
+          curl --fail-with-body -sS "https://staging-moneyloveme.labpic555.workers.dev/api/tts/smoke" -o smoke.wav
           test -s smoke.wav
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 smoke.wav
       - name: Upload TTS proof
