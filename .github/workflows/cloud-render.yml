@@ -181,6 +181,6 @@ jobs:
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          STUDIO_URL: https://staging-moneyloveme.labpic555.workers.dev
+          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
         run: |
           curl --fail-with-body -sS -X POST -H "Content-Type: application/json" -d "{\"job\":\"$TTS_JOB_ID\",\"token\":\"$TTS_TOKEN\"}" "$STUDIO_URL/api/tts/cleanup"
