@@ -1,0 +1,87 @@
+name: Money Love Me Free Mode CI
+on:
+  push:
+    branches:
+      - studio-zero-cost-20261208
+    paths:
+      - 'cloudflare-main/worker.js'
+      - 'studio/**'
+      - '.github/workflows/free-mode-ci.yml'
+  pull_request:
+    branches:
+      - studio-release-candidate-20261208
+  pull_request:
+    branches:
+      - studio-release-candidate-20261208
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install local test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install numpy requests
+      - name: Check JavaScript and Python syntax
+        run: |
+          node --check cloudflare-main/worker.js
+          python -m py_compile studio/prefetch_tts.py studio/voice_studio.py
+      - name: Test WAV processing and timeline without external API calls
+        run: |
+          python - <<'PY'
+          import json, math, struct, sys, wave
+          from pathlib import Path
+          root = Path.cwd()
+          project = root / "runtime_test_project"
+          work = project / "work"
+          work.mkdir(parents=True, exist_ok=True)
+          rate = 24000
+          path = work / "gemini_tts_full.wav"
+          with wave.open(str(path), "wb") as wav:
+              wav.setnchannels(1)
+              wav.setsampwidth(2)
+              wav.setframerate(rate)
+              frames = bytearray()
+              for i in range(rate * 3):
+                  value = int(4000 * math.sin(2 * math.pi * 220 * i / rate))
+                  frames += struct.pack("<h", value)
+              wav.writeframes(frames)
+          sys.path.insert(0, str(root / "studio"))
+          from voice_studio import synthesize_story
+          story = {"shots":[
+              {"say":"เคยได้ยินเรื่องเล่านี้ไหม"},
+              {"say":"คืนหนึ่งมีบางอย่างเดินอยู่หลังบ้าน"},
+              {"say":"และคำตอบอาจไม่เหมือนที่คุณคิด"}
+          ]}
+          result = synthesize_story(project, story, lambda msg: print(msg))
+          narration = work / "narration.wav"
+          timeline = json.loads((work / "timeline.json").read_text(encoding="utf-8"))
+          assert narration.exists() and narration.stat().st_size > 1200
+          assert len(timeline["lines"]) == 3
+          assert timeline["lines"][0]["t0"] < timeline["lines"][-1]["t1"]
+          assert result["api_requests"] == 1
+          print("PASS", result)
+          PY
+      - name: Enforce Free-only source rules
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          worker = Path("cloudflare-main/worker.js").read_text(encoding="utf-8")
+          voice = Path("studio/voice_studio.py").read_text(encoding="utf-8")
+          ai_block = worker[worker.index("async function ai(e,p"):worker.index("function parseStoryResponse")]
+          assert "e.AI.run(" not in ai_block
+          assert "texttospeech.googleapis.com" not in worker
+          assert "GEMINI_FREE_API_KEY" in ai_block
+          assert "GROQ_FREE_API_KEY" in ai_block
+          assert "GEMINI_FREE_API_KEY" in worker
+          assert "Paid fallback" not in voice
+          print("PASS: no Workers AI or Google Cloud TTS paid fallback in production path")
+          PY
