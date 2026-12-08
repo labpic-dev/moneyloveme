@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "money-love-me-agent",
+  "main": "cloudflare-agent/src/index.ts",
+  "compatibility_date": "2025-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": { "crons": ["0 11 * * *"] }
+}

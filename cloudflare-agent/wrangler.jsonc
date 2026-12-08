@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "money-love-me-agent",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-08-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "GITHUB_WORKFLOW": "cloud-render.yml",
+    "GITHUB_REF": "main"
+  },
+  "triggers": {
+    "crons": [
+      "0 11 * * *"
+    ]
+  }
+}
