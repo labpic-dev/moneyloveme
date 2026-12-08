@@ -20,7 +20,7 @@ async function generateStory(e,topic,opts={}){
  return story;
 }
 function makeShortStory(longStory){
- const n=longStory.shots.length,positions=[0,1,2,.38,.55,.72,n-2,n-1];
+ const n=longStory.shots.length,positions=[0,1,2,.18,.27,.36,.45,.55,.64,.73,.82,n-2,n-1];
  const indexes=[...new Set(positions.map((x,i)=>typeof x==="number"&&x<1?Math.round(x*(n-1)):x))].sort((a,b)=>a-b);
  const short={...longStory,orient:"portrait",title:String(longStory.title||"เรื่องเล่า")+" · สรุปเรื่องในคลิปสั้น",
   shots:indexes.map(i=>({...longStory.shots[i]})),
