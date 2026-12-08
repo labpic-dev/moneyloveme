@@ -384,7 +384,9 @@ def execute_assistant_plan(plan: dict, project_id: str | None = None) -> dict:
         selected = next((x for x in projects if x["id"] == target), None)
         if not selected:
             raise ValueError("AI เลือกโปรเจกต์ที่ไม่มีอยู่ จึงไม่ได้เปลี่ยนโปรเจกต์")
-        return {"reply": f"เลือกโปรเจกต์ ‘{selected['name']}’ แล้วครับ", "project": selected}
+        reply = f"เลือกโปรเจกต์ ‘{selected['name']}’ แล้วครับ"
+        state = load_assistant_state(); assistant_message(state, "assistant", reply); save_assistant_state(state)
+        return {"reply": reply, "project": selected}
     if action in ("render", "voice", "rename_project"):
         target_id = project_id or plan.get("project_id") or ""
         selected = next((x for x in projects if x["id"] == target_id), None)
@@ -403,7 +405,9 @@ def execute_assistant_plan(plan: dict, project_id: str | None = None) -> dict:
             meta["name"] = plan["name"][:80]
             meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
             selected["name"] = meta["name"]
-            return {"reply": f"เปลี่ยนชื่อโปรเจกต์เป็น ‘{meta['name']}’ แล้วครับ", "project": selected}
+            reply = f"เปลี่ยนชื่อโปรเจกต์เป็น ‘{meta['name']}’ แล้วครับ"
+            state = load_assistant_state(); assistant_message(state, "assistant", reply); save_assistant_state(state)
+            return {"reply": reply, "project": selected}
         if action == "render":
             return {"job_id": run_job("render", target_id)}
         story = json.loads(story_file.read_text(encoding="utf-8"))
@@ -415,6 +419,9 @@ def execute_assistant_plan(plan: dict, project_id: str | None = None) -> dict:
             try:
                 result = synthesize_story(p, story, log)
                 set_topic_stage(topic, "voice_ready", target_id)
+                saved = load_assistant_state()
+                assistant_message(saved, "assistant", f"สร้างเสียงและ Timeline ของ ‘{selected['name']}’ เรียบร้อยแล้ว")
+                save_assistant_state(saved)
                 return result
             except Exception:
                 set_topic_stage(topic, "voice_failed", target_id)
@@ -953,7 +960,9 @@ def run_job(kind: str, project_id: str, extra: dict | None = None) -> str:
                     state = load_assistant_state()
                     if topic:
                         state.setdefault("topic_status", {})[topic] = {"stage": "rendered" if code == 0 else "render_failed", "project": project_id, "updated": datetime.now().isoformat(timespec="minutes")}
-                        save_assistant_state(state)
+                    if kind == "render":
+                        assistant_message(state, "assistant", "เรนเดอร์คลิป MP4 สำเร็จแล้ว" if code == 0 else "เรนเดอร์คลิปไม่สำเร็จ กรุณาตรวจ log")
+                    save_assistant_state(state)
                 except Exception:
                     pass
         except Exception as e:
