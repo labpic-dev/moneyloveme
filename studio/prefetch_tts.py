@@ -24,7 +24,7 @@ def main():
         digest=hashlib.sha256((VOICE_NAME+"|"+LANGUAGE_CODE+f"|{SPEAKING_RATE}|"+text).encode("utf-8")).hexdigest()[:14]
         target=folder/f"line_{i:04d}_{digest}.wav"
         if target.exists() and target.stat().st_size>1200: continue
-        response=requests.get(a.url.rstrip("/")+"/api/tts/line",params={"job":a.job,"index":i-1,"token":a.token},timeout=120)
+        response=requests.get(a.url.rstrip("/")+"/api/tts/line",params={"job":a.job,"index":i-1,"token":a.token},headers={"User-Agent":"MoneyLoveMeStudio/1.0"},timeout=120)
         if not response.ok: raise RuntimeError(f"Cloud TTS ช็อต {i} ไม่สำเร็จ ({response.status_code}): {response.text[:500]}")
         if len(response.content)<1200 or response.headers.get("content-type","").split(";")[0]!="audio/wav": raise RuntimeError(f"Cloud TTS ช็อต {i} ส่งไฟล์เสียงไม่ถูกต้อง")
         target.write_bytes(response.content)
