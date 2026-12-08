@@ -68,9 +68,9 @@ jobs:
           python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
       - name: Upload cover and scene previews to private R2
         env:
-          R2_WORKER_URL: https://money-love-me-storage.labpic555.workers.dev
+          R2_WORKER_URL: https://staging-money-love-me-storage.labpic555.workers.dev
           PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
-          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
+          OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
         run: |
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
           upload() { FILE="$1"; KEY="$2"; TYPE="$3"; curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" --data-binary "@$FILE" "$R2_WORKER_URL/upload?key=$KEY"; }
@@ -81,7 +81,7 @@ jobs:
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
+          STUDIO_URL: https://staging-moneyloveme.labpic555.workers.dev
         run: |
           python studio/prefetch_tts.py --project runtime/project --url "$STUDIO_URL" --job "$TTS_JOB_ID" --token "$TTS_TOKEN"
       - name: Build narration timeline
@@ -116,9 +116,9 @@ jobs:
           retention-days: 14
       - name: Upload final MP4 to private Cloudflare R2
         env:
-          R2_WORKER_URL: https://money-love-me-storage.labpic555.workers.dev
+          R2_WORKER_URL: https://staging-money-love-me-storage.labpic555.workers.dev
           PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
-          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
+          OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
         run: |
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
           curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: video/mp4" --data-binary "@runtime/project/output/คลิป.mp4" "$R2_WORKER_URL/upload?key=studio/projects/$PROJECT_ID/output/คลิป.mp4"
@@ -128,6 +128,6 @@ jobs:
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
+          STUDIO_URL: https://staging-moneyloveme.labpic555.workers.dev
         run: |
           curl --fail-with-body -sS -X POST -H "Content-Type: application/json" -d "{\"job\":\"$TTS_JOB_ID\",\"token\":\"$TTS_TOKEN\"}" "$STUDIO_URL/api/tts/cleanup"
