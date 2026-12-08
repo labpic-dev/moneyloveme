@@ -183,10 +183,10 @@ async function synthesizeEleven(e,task){
   const list=await fetch("https://api.elevenlabs.io/v2/voices?page_size=100",{headers:{"xi-api-key":e.ELEVENLABS_API_KEY}});
   const catalog=await list.json().catch(()=>({}));if(!list.ok)throw Error("อ่านเสียง ElevenLabs ไม่สำเร็จ ("+list.status+"): "+String(catalog.detail?.message||catalog.detail||""));
   const voices=catalog.voices||[];if(!voices.length)throw Error("ไม่พบเสียงในบัญชี ElevenLabs");
-  const chosen=voices.find(v=>/thai|thailand|ไทย/i.test(JSON.stringify(v.labels||{})+" "+String(v.name||"")+" "+String(v.description||"")))||voices.find(v=>String(v.category||"").toLowerCase().includes("cloned"))||voices[0];
+  const chosen=voices.find(v=>/thai|thailand|ไทย/i.test(JSON.stringify(v)))||voices.find(v=>String(v.category||"").toLowerCase().includes("cloned"))||voices[0];
   voiceId=chosen.voice_id;saved={voice_id:voiceId,name:chosen.name,category:chosen.category,selected_at:new Date().toISOString()};await writeJson(e,key("dashboard/elevenlabs-voice.json"),saved);
  }
- const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=pcm_24000",{method:"POST",headers:{"xi-api-key":e.ELEVENLABS_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({text:script,model_id:"eleven_v4",voice_settings:{stability:0.38,similarity_boost:0.78}})});
+ const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=pcm_24000",{method:"POST",headers:{"xi-api-key":e.ELEVENLABS_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({text:script,model_id:"eleven_v4",language_code:"th",voice_settings:{stability:0.38,similarity_boost:0.78}})});
  if(!response.ok)throw Error("ElevenLabs TTS ไม่สำเร็จ ("+response.status+"): "+(await response.text()).slice(0,500));
  const pcm=new Uint8Array(await response.arrayBuffer());if(pcm.length<24000)throw Error("ElevenLabs ส่งเสียงว่างหรือสั้นผิดปกติ");return pcmToWav(pcm,24000);
 }
