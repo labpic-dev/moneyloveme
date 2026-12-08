@@ -74,11 +74,13 @@ jobs:
           worker = Path("cloudflare-main/worker.js").read_text(encoding="utf-8")
           voice = Path("studio/voice_studio.py").read_text(encoding="utf-8")
           ai_block = worker[worker.index("async function ai(e,p"):worker.index("function parseStoryResponse")]
-          assert "e.AI.run(" not in ai_block
+          assert "e.AI.run(" not in worker
           assert "texttospeech.googleapis.com" not in worker
           assert "GEMINI_FREE_API_KEY" in ai_block
           assert "GROQ_FREE_API_KEY" in ai_block
           assert "GEMINI_FREE_API_KEY" in worker
+          assert "gemini-3.8-flash-tts" in worker
+          assert "gemini-3.8-flash:generateContent" in worker
           assert "Paid fallback" not in voice
           print("PASS: no Workers AI or Google Cloud TTS paid fallback in production path")
           PY
