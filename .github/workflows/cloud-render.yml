@@ -119,6 +119,7 @@ jobs:
           upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/output/ปก.jpg" image/jpeg
           for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$(basename "$FILE")" image/jpeg; done
       - name: Clean temporary TTS cache from private R2
+        continue-on-error: true
         if: ${{ success() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}

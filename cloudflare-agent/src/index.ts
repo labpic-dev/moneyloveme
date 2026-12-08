@@ -22,10 +22,10 @@ export default {
   if(url.pathname==="/health")return Response.json({ok:true,service:"Money Love Me Studio Cloud Scheduler",renderer:"GitHub Actions"});
   if(!env.CONTROL_TOKEN||request.headers.get("Authorization")!=="Bearer "+env.CONTROL_TOKEN)return Response.json({error:"unauthorized"},{status:401});
   if(url.pathname==="/status"&&request.method==="GET"){
-   const id=url.searchParams.get("run_id");if(!id)return Response.json({error:"run_id_required"},{status:400});
-   const r=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/runs/"+id,{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});
-   if(!r.ok)return Response.json({error:"github_status_failed",status:r.status},{status:502});
-   const x=await r.json();return Response.json({ok:true,run:{id:x.id,status:x.status,conclusion:x.conclusion,url:x.html_url,created_at:x.created_at}});
+   const id=url.searchParams.get("run_id");let x;
+   if(id){const r=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/runs/"+id,{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});if(!r.ok)return Response.json({error:"github_status_failed",status:r.status},{status:502});x=await r.json();}
+   else{const since=Number(url.searchParams.get("since")||0);const r=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/workflows/"+env.GITHUB_WORKFLOW+"/runs?event=workflow_dispatch&per_page=10",{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});if(!r.ok)return Response.json({error:"github_status_failed",status:r.status},{status:502});const d=await r.json();x=(d.workflow_runs||[]).find(v=>Date.parse(v.created_at)>=since);}
+   return Response.json({ok:true,run:x?{id:x.id,status:x.status,conclusion:x.conclusion,url:x.html_url,created_at:x.created_at}:null});
   }
   if(url.pathname==="/run"&&request.method==="POST"){try{const body=await request.json().catch(()=>({}));const result=await dispatch(env,body);return Response.json({ok:true,...result},{status:202});}catch(error){return Response.json({ok:false,error:error instanceof Error?error.message:"dispatch_failed"},{status:502});}}
   return new Response("Not found",{status:404});
