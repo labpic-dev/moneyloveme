@@ -1,4 +1,4 @@
-name: Studio Full TTS and MP4 End-to-End Smoke Test
+name: Studio Full TTS and MP4 End-to-End Smoke Test # candidate validation
 on:
   push:
     branches:
