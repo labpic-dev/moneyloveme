@@ -1,4 +1,4 @@
-name: Studio Cloudflare AI Story Smoke Test # Gemma 4 strict JSON validation
+name: Studio Cloudflare AI Story Smoke Test # Gemma 4 strict JSON validation retry
 on:
   push:
     branches:
