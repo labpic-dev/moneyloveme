@@ -19,7 +19,7 @@ def main():
     shots=story.get("shots") or []
     if not shots: raise SystemExit("Story JSON ไม่มี shots")
     for i,shot in enumerate(shots,1):
-        text=" ".join(str(shot.get("say") or "").replace("|","").split()).strip()
+        text=" ".join(str(shot.get("tts") or shot.get("say") or "").replace("|","").split()).strip()
         if not text: raise SystemExit(f"ช็อต {i} ไม่มี say")
         digest=hashlib.sha256((VOICE_NAME+"|"+LANGUAGE_CODE+f"|{SPEAKING_RATE}|"+text).encode("utf-8")).hexdigest()[:14]
         target=folder/f"line_{i:04d}_{digest}.wav"

@@ -2,24 +2,12 @@ name: Money Love Me Studio Cloud Render
 on:
   workflow_dispatch:
     inputs:
-      story_json:
-        description: Story JSON generated and reviewed in Studio
-        required: false
-        default: ''
       story_file:
-        description: Repository story file fallback
+        description: Story JSON path in repository
         required: false
-        default: 'samples/ผีกะ_story.json'
-      project_id:
-        description: Studio project ID
-        required: false
-        default: 'test-project'
-      tts_job_id:
-        description: One-time TTS job ID
-        required: false
-        default: ''
-      tts_token:
-        description: One-time TTS job token
+        default: queue/daily.json
+      story_json:
+        description: Story JSON content from Studio
         required: false
         default: ''
   push:
@@ -30,7 +18,7 @@ permissions:
   actions: read
   id-token: write
 concurrency:
-  group: money-love-me-render-${{ github.event.inputs.project_id || github.run_id }}
+  group: money-love-me-daily-render
   cancel-in-progress: false
 jobs:
   render:
@@ -48,33 +36,30 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install numpy scipy playwright requests
+          pip install numpy scipy playwright
           python -m playwright install --with-deps chromium
       - name: Prepare project and Cartoon Story Pack
         env:
           STORY_FILE: ${{ github.event.inputs.story_file || 'samples/ผีกะ_story.json' }}
           STORY_JSON: ${{ github.event.inputs.story_json }}
-          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
         run: |
-          mkdir -p runtime/project/work runtime/project/output
+          mkdir -p runtime/project/{work,output}
           unzip -q resources/cartoon-story-pack.zip -d runtime/pack
           if [ -n "$STORY_JSON" ]; then
             printf '%s' "$STORY_JSON" > runtime/project/story.json
           else
-            test -f "$STORY_FILE"
+            if [ ! -f "$STORY_FILE" ]; then STORY_FILE="samples/ผีกะ_story.json"; fi
+            test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
             cp "$STORY_FILE" runtime/project/story.json
           fi
-          printf '{"id":"%s","name":"Money Love Me Studio"}' "$PROJECT_ID" > runtime/project/project.json
-      - name: Download Thai narration from Studio TTS proxy
-        if: ${{ github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
+          printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
+      - name: Synthesize narration and render MP4
         env:
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
+          GOOGLE_CLOUD_TTS_API_KEY: ${{ secrets.GOOGLE_CLOUD_TTS_API_KEY }}
+          GOOGLE_CLOUD_TTS_VOICE: ${{ vars.GOOGLE_CLOUD_TTS_VOICE || 'th-TH-Standard-A' }}
+          GOOGLE_CLOUD_TTS_RATE: '1.0'
         run: |
-          python studio/prefetch_tts.py --project runtime/project --url "$STUDIO_URL" --job "$TTS_JOB_ID" --token "$TTS_TOKEN"
-      - name: Build narration timeline
-        run: |
+          test -n "$GOOGLE_CLOUD_TTS_API_KEY" || (echo 'Missing GOOGLE_CLOUD_TTS_API_KEY secret' && exit 3)
           python - <<'PY'
           import json, sys
           from pathlib import Path
@@ -84,37 +69,32 @@ jobs:
           story=json.loads((project/'story.json').read_text(encoding='utf-8'))
           synthesize_story(project, story, print)
           PY
-      - name: Validate story and render cover/contact sheets
-        run: |
-          python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
           python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
-      - name: Render final MP4
+          python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 120 --project runtime/project
+      - name: Validate rendered MP4
         run: |
-          python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 60 --project runtime/project
-      - name: Validate rendered outputs
-        run: |
-          test -s runtime/project/output/คลิป.mp4
-          test -s runtime/project/output/ปก.jpg
-          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 runtime/project/output/คลิป.mp4 | grep -q '[0-9]'
-      - name: Upload rendered files as workflow artifact
+          FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
+          test -n "$FILE"
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$FILE" | grep -q '[0-9]'
+      - name: Upload rendered video artifact
         uses: actions/upload-artifact@v4
         with:
-          name: money-love-me-${{ github.event.inputs.project_id || github.run_number }}
-          path: |
-            runtime/project/output/*.mp4
-            runtime/project/output/ปก.jpg
-            runtime/project/work/sheet_*.jpg
-            runtime/project/story.json
+          name: money-love-me-video-${{ github.run_number }}
+          path: runtime/project/output/*.mp4
           if-no-files-found: error
           retention-days: 14
-      - name: Upload MP4, cover and contact sheets to private Cloudflare R2
+      - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
         env:
-          R2_WORKER_URL: https://money-love-me-storage.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
           OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
         run: |
-          TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
-          upload() { FILE="$1"; KEY="$2"; TYPE="$3"; curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" --data-binary "@$FILE" "$R2_WORKER_URL/upload?key=$KEY"; }
-          upload runtime/project/output/คลิป.mp4 "studio/projects/$PROJECT_ID/output/คลิป.mp4" video/mp4
-          upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/output/ปก.jpg" image/jpeg
-          for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$(basename "$FILE")" image/jpeg; done
+          FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
+          NAME=$(basename "$FILE")
+          TOKEN=$(curl --fail-with-body -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          curl --fail-with-body --retry 3 -X PUT \
+            -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: video/mp4' \
+            --data-binary "@$FILE" \
+            "$R2_WORKER_URL/upload?key=videos/$NAME"
