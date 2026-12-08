@@ -1,8 +1,8 @@
 {
-  "title": "ผีกะ ผีเลี้ยงแห่งล้านนา",
-  "orient": "portrait",
+  "title": "เรือแมรีเซเลสต์: เรือที่ลอยกลับมาโดยไร้ลูกเรือ",
+  "orient": "landscape",
   "brand": "",
-  "music": "scary",
+  "music": "mystery",
   "angles": "auto",
   "voiceStyle": "ใช้เสียงพากย์ต้นฉบับจาก ElevenLabs ไม่สร้างเสียงใหม่",
   "cast": {
@@ -10,432 +10,188 @@
       "base": "man_young",
       "name": "ผู้เล่า",
       "top": "#31546A",
-      "style": "crop",
-      "outfit": "morhom"
+      "style": "crop"
     },
-    "spirit": {
-      "base": "ghost_f",
-      "name": "ผีกะ"
-    },
-    "elder": {
-      "base": "villager_old_f",
-      "name": "ชาวบ้าน"
+    "crew": {
+      "base": "man_young",
+      "name": "ลูกเรือ",
+      "top": "#6B7180",
+      "style": "crop"
     }
   },
   "cover": {
     "who": "host",
     "mood": "shock",
-    "who2": "spirit",
-    "mood2": "scream",
-    "tag": "ตำนานพื้นบ้านล้านนา",
+    "who2": "crew",
+    "mood2": "worry",
+    "tag": "ปริศนาทางทะเล",
     "big": [
-      "ผีกะ",
-      "ผีเลี้ยงแห่งล้านนา"
+      "MARY CELESTE",
+      "เรือไร้ลูกเรือ"
     ],
-    "banner": "กล้าเลี้ยงไหม?",
-    "bg": "purple",
+    "banner": "เกิดอะไรขึ้นบนเรือลำนี้?",
+    "bg": "blue",
     "villain": false
   },
   "caption": {
     "titles": [
-      "ผีกะ ผีเลี้ยงแห่งล้านนา",
-      "ผีกะคืออะไร? ตำนานผีทางภาคเหนือ"
+      "เรือแมรีเซเลสต์ เรือปริศนาที่ไร้ลูกเรือ",
+      "พบเรือทั้งลำ แต่ลูกเรือหายไปไหน?"
     ],
-    "description": "เรื่องเล่าพื้นบ้านล้านนาเกี่ยวกับผีกะ ผีที่มีความเชื่อเรื่องการเลี้ยงเพื่อโชคลาภ",
-    "question": "ถ้ามีคนเสนอให้เลี้ยงผีกะเพื่อแลกกับโชคลาภ คุณจะกล้ารับไว้ไหม?",
-    "disclosure": "เนื้อหาเกี่ยวกับความเชื่อและตำนานพื้นบ้าน ไม่ใช่ข้อเท็จจริงที่มีหลักฐานทางวิทยาศาสตร์ยืนยัน",
+    "description": "ย้อนคดีปริศนาเรือแมรีเซเลสต์ เรือที่ถูกพบกลางทะเลโดยไม่มีลูกเรือ",
+    "question": "คุณคิดว่าลูกเรือหายไปเพราะอะไร?",
+    "disclosure": "เล่าอิงบันทึกประวัติศาสตร์ ส่วนสาเหตุการหายตัวยังไม่มีข้อสรุป",
     "hashtags": [
-      "ผีกะ",
-      "ตำนานล้านนา",
-      "ผีไทย",
-      "เรื่องเล่าผี",
-      "การ์ตูนเล่าเรื่อง"
+      "แมรีเซเลสต์",
+      "ปริศนาโลก",
+      "เรื่องลึกลับ",
+      "ประวัติศาสตร์",
+      "สารคดี"
     ]
   },
   "end": {
     "who": [
       "host",
-      "spirit"
+      "crew"
     ],
-    "text": "คุณจะกล้าเลี้ยงผีกะไหม?"
+    "text": "แล้วคุณคิดว่าลูกเรือหายไปไหน?"
   },
   "shots": [
     {
-      "bg": "village_night",
+      "bg": "ocean_storm",
       "who": [
-        "host:calm:walk_in::front"
+        "host:calm:point::front"
       ],
       "talk": "host",
       "view": "mid",
-      "big": [
-        "ผีกะ",
-        "ผีเลี้ยงแห่งล้านนา"
-      ],
-      "bigColor": "yellow",
-      "music": "title",
-      "label": "ตำนานล้านนา",
+      "big": "เรือทั้งลำยังอยู่",
+      "bigColor": "red",
+      "move": "push",
+      "music": "tense",
       "sfx": [
         "gong",
         "whoosh@0.7"
       ],
-      "move": "push",
-      "say": "ผีกะ ผีเลี้ยงแห่งล้านนา"
+      "say": "ในประวัติศาสตร์การเดินเรือ มีคดีหนึ่งที่ชวนสงสัย เรือยังลอยอยู่กลางทะเล แต่คนบนเรือกลับหายไปทั้งหมด"
     },
     {
-      "bg": "village_night",
+      "bg": "ocean",
+      "who": [
+        "host:calm:talk::front"
+      ],
+      "talk": "host",
+      "view": "mid",
+      "big": "4 ธันวาคม 1872",
+      "bigColor": "yellow",
+      "move": "right",
+      "music": "mystery",
+      "say": "เรือลำนี้มีชื่อว่าแมรีเซเลสต์ ถูกพบลอยอยู่ในมหาสมุทรแอตแลนติก เมื่อวันที่ 4 ธันวาคม ปี 1872"
+    },
+    {
+      "bg": "ocean",
+      "who": [
+        "host:shock:point::front",
+        "crew:worry:idle::side"
+      ],
+      "talk": "host",
+      "view": "mid",
+      "big": "ไม่มีใครอยู่บนเรือ",
+      "bigColor": "yellow",
+      "move": "left",
+      "music": "mystery",
+      "say": "เรือไม่ได้จมหายไป สภาพเรือยังลอยน้ำได้ แต่ไม่พบกัปตัน ลูกเรือ หรือผู้โดยสารเลย"
+    },
+    {
+      "bg": "ship_deck",
+      "who": [
+        "host:calm:think::front",
+        "crew:calm:idle::side"
+      ],
+      "talk": "host",
+      "view": "mid",
+      "big": "ข้าวของบางส่วนยังอยู่",
+      "bigColor": "yellow",
+      "move": "push",
+      "music": "mystery",
+      "say": "ภายในเรือยังมีสิ่งของและเสบียงหลงเหลืออยู่ ทำให้การหายตัวไปยิ่งเป็นปริศนา"
+    },
+    {
+      "bg": "ocean_storm",
+      "who": [
+        "host:worry:point::front"
+      ],
+      "talk": "host",
+      "view": "mid",
+      "big": "เรือชูชีพหายไป",
+      "bigColor": "red",
+      "move": "right",
+      "music": "tense",
+      "say": "แต่เรือชูชีพไม่อยู่แล้ว เป็นไปได้ว่าคนบนเรืออาจตัดสินใจอพยพออกไป"
+    },
+    {
+      "bg": "ship_deck",
       "who": [
         "host:calm:think::front"
       ],
       "talk": "host",
       "view": "mid",
-      "big": "ภาคเหนือ",
+      "big": "แล้วพวกเขาหนีอะไร?",
       "bigColor": "yellow",
-      "label": "เรื่องเล่าจากภาคเหนือ",
+      "move": "left",
+      "music": "mystery",
+      "say": "มีการตั้งสมมติฐานหลายแบบ ตั้งแต่สภาพอากาศเลวร้าย ปัญหากับสินค้า ไปจนถึงความเข้าใจผิดเกี่ยวกับอันตรายบนเรือ"
+    },
+    {
+      "bg": "ocean_storm",
+      "who": [
+        "crew:shock:idle::side"
+      ],
+      "talk": "host",
+      "view": "mid",
+      "big": "กลัวว่าเรือกำลังจะระเบิด",
+      "bigColor": "yellow",
+      "move": "push",
+      "music": "mystery",
+      "say": "หนึ่งในข้อเสนอคือความกังวลเกี่ยวกับไอระเหยแอลกอฮอล์จากสินค้า แต่ยังไม่มีหลักฐานชี้ชัดว่าเหตุการณ์เกิดขึ้นแบบนั้น"
+    },
+    {
+      "bg": "ocean",
+      "who": [
+        "host:calm:talk::front"
+      ],
+      "talk": "host",
+      "view": "mid",
+      "big": "ไม่มีคำตอบสุดท้าย",
+      "bigColor": "yellow",
       "move": "right",
       "music": "mystery",
-      "say": "เคยได้ยินไหมว่าทางภาคเหนือของประเทศไทย"
+      "say": "หลักฐานที่เหลืออยู่ไม่สามารถยืนยันได้ว่าเกิดเหตุร้าย การก่ออาชญากรรม หรืออุบัติเหตุแบบใด"
     },
     {
-      "bg": "forest_night",
+      "bg": "ocean_sunset",
       "who": [
-        "host:calm:point::side",
-        "spirit:weak:idle::q"
-      ],
-      "talk": "host",
-      "big": "ตำนานผี",
-      "bigColor": "white",
-      "mark": "?",
-      "sfx": "wind@0.4",
-      "move": "push",
-      "say": "มีตำนานผีชนิดหนึ่งที่เชื่อกันว่า"
-    },
-    {
-      "bg": "th_house",
-      "who": [
-        "host:smile:talk::front",
-        "elder:calm:idle::side"
-      ],
-      "talk": "host",
-      "big": "เลี้ยงเพื่อโชคลาภ?",
-      "bigColor": "yellow",
-      "label": "ความเชื่อพื้นบ้าน",
-      "music": "tense",
-      "say": "สามารถเลี้ยงไว้เพื่อให้โชคลาภได้"
-    },
-    {
-      "bg": "th_stilt_night",
-      "who": [
-        "spirit:weak:fly_in::q"
-      ],
-      "big": [
-        "สิ่งที่ต้องแลก",
-        "อาจน่ากลัว"
-      ],
-      "bigColor": "red",
-      "fx": "dark",
-      "sfx": [
-        "sting",
-        "creak@1.0"
-      ],
-      "move": "crash",
-      "music": "scary",
-      "say": "แต่สิ่งที่ต้องแลกอาจน่ากลัวกว่าที่คิด"
-    },
-    {
-      "bg": "forest_night",
-      "who": [
-        "spirit:scream:fly_in::q"
-      ],
-      "big": "ผีกะ!",
-      "bigColor": "red",
-      "mark": "!",
-      "fx": "flash",
-      "sfx": [
-        "boom",
-        "whoosh@0.5"
-      ],
-      "move": "push",
-      "music": "scary",
-      "say": "ผีชนิดนั้นเรียกว่าผีกะ"
-    },
-    {
-      "bg": "th_house",
-      "who": [
-        "host:calm:talk::front",
-        "elder:calm:think::side"
+        "host:calm:think::front"
       ],
       "talk": "host",
       "view": "mid",
-      "big": "ความเชื่อล้านนา",
+      "big": "คนบนเรือไม่เคยกลับมา",
       "bigColor": "yellow",
-      "label": "ตามตำนาน",
-      "say": "ตามความเชื่อพื้นบ้านของชาวล้านนา"
-    },
-    {
-      "bg": "th_kitchen",
-      "who": [
-        "host:calm:point::side",
-        "spirit:weak:idle::q"
-      ],
-      "talk": "host",
-      "big": "การเลี้ยงผี",
-      "bigColor": "white",
       "move": "left",
-      "sfx": "paper@0.6",
-      "say": "ผีกะเป็นผีที่เกี่ยวข้องกับการเลี้ยงผี"
-    },
-    {
-      "bg": "village_night",
-      "who": [
-        "host:calm:shrug::front",
-        "elder:calm:talk::side"
-      ],
-      "talk": "host",
-      "big": "หลายตำนาน",
-      "bigColor": "yellow",
-      "mark": "…",
       "music": "mystery",
-      "say": "และมีเรื่องเล่าหลายรูปแบบ"
+      "say": "แมรีเซเลสต์ถูกนำกลับเข้าฝั่งในเวลาต่อมา แต่ชะตากรรมของคนทั้งสิบคนยังคงไม่กระจ่าง"
     },
     {
-      "bg": "th_stilt_night",
+      "bg": "ocean_night",
       "who": [
-        "host:calm:think::front",
-        "spirit:calm:idle::side"
-      ],
-      "talk": "host",
-      "big": "ผู้เลี้ยงผี",
-      "bigColor": "white",
-      "move": "push",
-      "say": "บางตำนานเชื่อว่าผู้เลี้ยงสามารถใช้ผีกะ"
-    },
-    {
-      "bg": "th_house",
-      "who": [
-        "host:calm:talk::front",
-        "spirit:weak:idle::q"
-      ],
-      "talk": "host",
-      "big": "ช่วยเหลือเจ้าของ",
-      "bigColor": "yellow",
-      "label": "ตามเรื่องเล่า",
-      "sfx": "chime@1.1",
-      "say": "เพื่อช่วยเหลือหรือทำสิ่งต่างๆ ได้"
-    },
-    {
-      "bg": "th_kitchen",
-      "who": [
-        "host:worry:point::front",
-        "elder:worry:think::side"
-      ],
-      "talk": "host",
-      "big": "ข้อห้ามสำคัญ",
-      "bigColor": "red",
-      "fx": "dark",
-      "music": "tense",
-      "sfx": "thud@0.8",
-      "say": "แต่มีข้อห้ามสำคัญคือผู้เลี้ยงต้องดูแล"
-    },
-    {
-      "bg": "th_kitchen",
-      "who": [
-        "host:calm:give:plate:side",
-        "spirit:weak:take::side"
-      ],
-      "talk": "host",
-      "big": "ให้อาหารสม่ำเสมอ",
-      "bigColor": "yellow",
-      "sfx": [
-        "pot@0.4",
-        "gulp@1.3"
-      ],
-      "move": "push",
-      "say": "และให้อาหารมันอย่างสม่ำเสมอ"
-    },
-    {
-      "bg": "village_night",
-      "who": [
-        "host:shock:shrug::front",
-        "elder:worry:idle::side"
-      ],
-      "talk": "host",
-      "big": "เรื่องที่ชวนกลัว",
-      "bigColor": "red",
-      "mark": "!",
-      "music": "scary",
-      "say": "สิ่งที่ทำให้คนหวาดกลัวคือเรื่องเล่าที่ว่า"
-    },
-    {
-      "bg": "forest_night",
-      "who": [
-        "spirit:scream:fly_in::q"
-      ],
-      "big": "ออกหากินกลางคืน",
-      "bigColor": "red",
-      "fx": "speed",
-      "sfx": [
-        "wind",
-        "steps@0.8"
-      ],
-      "move": "left",
-      "say": "ผีกะอาจออกหากินในเวลากลางคืน"
-    },
-    {
-      "bg": "th_stilt_night",
-      "who": [
-        "host:shock:shock::front",
-        "spirit:weak:idle::q"
+        "host:shock:point::front"
       ],
       "talk": "host",
       "view": "mid",
-      "big": [
-        "ของสด",
-        "ของคาว"
-      ],
-      "bigColor": "red",
-      "fx": "shake",
-      "sfx": [
-        "sting",
-        "shiver@0.8"
-      ],
-      "say": "และบางตำนานก็เชื่อว่ามันชอบกินของสดหรือของคาว"
-    },
-    {
-      "bg": "village_night",
-      "who": [
-        "host:worry:point::front",
-        "elder:shock:idle::side"
-      ],
-      "talk": "host",
-      "big": "ชาวบ้านเล่ากันว่า",
-      "bigColor": "white",
-      "mark": "!",
-      "music": "tense",
-      "move": "push",
-      "say": "ชาวบ้านบางพื้นที่ยังเล่ากันว่า"
-    },
-    {
-      "bg": "th_stilt_night",
-      "who": [
-        "host:worry:point::front",
-        "spirit:weak:idle::q"
-      ],
-      "talk": "host",
-      "big": "ถูกผีเข้าสิง?",
-      "bigColor": "red",
-      "mark": "!",
-      "music": "tense",
-      "move": "push",
-      "say": "คนที่ถูกผีกะเข้าสิงหรือถูกมันเล่นงาน"
-    },
-    {
-      "bg": "haunted",
-      "who": [
-        "host:shock:shrug::front",
-        "spirit:scream:idle::q"
-      ],
-      "talk": "host",
-      "big": [
-        "อาการผิดปกติ",
-        "อย่างน่าประหลาด"
-      ],
-      "bigColor": "red",
-      "fx": "flash",
-      "sfx": [
-        "boom",
-        "echo@0.7"
-      ],
-      "move": "crash",
-      "say": "อาจมีอาการผิดปกติอย่างน่าประหลาด"
-    },
-    {
-      "bg": "th_yard",
-      "who": [
-        "host:calm:think::front",
-        "elder:calm:idle::side"
-      ],
-      "talk": "host",
-      "big": "ความเชื่อพื้นบ้าน",
-      "bigColor": "yellow",
-      "check": false,
-      "music": "calm",
-      "label": "ข้อควรรู้",
-      "say": "แต่เรื่องนี้เป็นความเชื่อและตำนานพื้นบ้าน"
-    },
-    {
-      "bg": "temple",
-      "who": [
-        "host:calm:point::front"
-      ],
-      "talk": "host",
-      "big": [
-        "ยังไม่มีหลักฐาน",
-        "ทางวิทยาศาสตร์"
-      ],
-      "bigColor": "white",
-      "stamp": "ความเชื่อ",
-      "music": "calm",
-      "say": "ไม่ใช่สิ่งที่มีหลักฐานทางวิทยาศาสตร์ยืนยัน"
-    },
-    {
-      "bg": "forest_night",
-      "who": [
-        "host:calm:talk::front",
-        "spirit:weak:idle::q"
-      ],
-      "talk": "host",
-      "big": "ตำนานผีภาคเหนือ",
-      "bigColor": "yellow",
-      "move": "pull",
-      "music": "scary",
-      "sfx": "gong@0.8",
-      "say": "และนี่แหละคือหนึ่งในตำนานผีที่ชวนขนหัวลุก"
-    },
-    {
-      "bg": "th_house",
-      "who": [
-        "host:calm:think::front",
-        "spirit:weak:idle::side"
-      ],
-      "talk": "host",
-      "big": "แล้วคุณล่ะ?",
-      "bigColor": "yellow",
-      "mark": "?",
-      "move": "push",
-      "music": "mystery",
-      "say": "ของภาคเหนือ แล้วคุณล่ะ"
-    },
-    {
-      "bg": "th_stilt_night",
-      "who": [
-        "host:calm:think::front",
-        "spirit:weak:idle::side"
-      ],
-      "talk": "host",
-      "big": "แลกกับโชคลาภ",
+      "big": "ปริศนาที่ยังถูกเล่าขาน",
       "bigColor": "yellow",
       "move": "push",
       "music": "mystery",
-      "sfx": "whoosh@0.7",
-      "say": "ถ้ามีคนเสนอให้เลี้ยงผีกะเพื่อแลกกับโชคลาภ"
-    },
-    {
-      "bg": "th_stilt_night",
-      "who": [
-        "host:shock:shrug::front",
-        "spirit:weak:idle::side"
-      ],
-      "talk": "host",
-      "big": [
-        "จะรับเลี้ยงผีกะ",
-        "เพื่อโชคลาภไหม?"
-      ],
-      "bigColor": "red",
-      "mark": "?",
-      "fx": "shake",
-      "music": "scary",
-      "sfx": "sting",
-      "say": "คุณจะกล้ารับมันมาไว้ในบ้านไหม"
+      "say": "จนถึงวันนี้ คดีแมรีเซเลสต์ยังเป็นหนึ่งในปริศนาการเดินเรือที่โด่งดัง และไม่มีคำอธิบายใดได้รับการพิสูจน์เด็ดขาด"
     }
   ]
 }
