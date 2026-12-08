@@ -43,6 +43,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Mask temporary TTS job credential
+        env:
+          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
+        run: echo "::add-mask::$TTS_TOKEN"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
