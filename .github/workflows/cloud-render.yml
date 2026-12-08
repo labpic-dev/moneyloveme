@@ -62,6 +62,20 @@ jobs:
             cp "$STORY_FILE" runtime/project/story.json
           fi
           printf '{"id":"%s","name":"Money Love Me Studio"}' "$PROJECT_ID" > runtime/project/project.json
+      - name: Validate story and render cover/contact sheets
+        run: |
+          python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
+          python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
+      - name: Upload cover and scene previews to private R2
+        env:
+          R2_WORKER_URL: https://money-love-me-storage.labpic555.workers.dev
+          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
+        run: |
+          TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          upload() { FILE="$1"; KEY="$2"; TYPE="$3"; curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" --data-binary "@$FILE" "$R2_WORKER_URL/upload?key=$KEY"; }
+          upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/output/ปก.jpg" image/jpeg
+          for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$(basename "$FILE")" image/jpeg; done
       - name: Download Thai narration from Studio TTS proxy
         if: ${{ github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
@@ -81,10 +95,6 @@ jobs:
           story=json.loads((project/'story.json').read_text(encoding='utf-8'))
           synthesize_story(project, story, print)
           PY
-      - name: Validate story and render cover/contact sheets
-        run: |
-          python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
-          python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
       - name: Render final MP4
         run: |
           python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 60 --project runtime/project
@@ -104,17 +114,14 @@ jobs:
             runtime/project/story.json
           if-no-files-found: error
           retention-days: 14
-      - name: Upload MP4, cover and contact sheets to private Cloudflare R2
+      - name: Upload final MP4 to private Cloudflare R2
         env:
           R2_WORKER_URL: https://money-love-me-storage.labpic555.workers.dev
           PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
           OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
         run: |
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
-          upload() { FILE="$1"; KEY="$2"; TYPE="$3"; curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" --data-binary "@$FILE" "$R2_WORKER_URL/upload?key=$KEY"; }
-          upload runtime/project/output/คลิป.mp4 "studio/projects/$PROJECT_ID/output/คลิป.mp4" video/mp4
-          upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/output/ปก.jpg" image/jpeg
-          for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$(basename "$FILE")" image/jpeg; done
+          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: video/mp4" --data-binary "@runtime/project/output/คลิป.mp4" "$R2_WORKER_URL/upload?key=studio/projects/$PROJECT_ID/output/คลิป.mp4"
       - name: Clean temporary TTS cache from private R2
         continue-on-error: true
         if: ${{ success() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
