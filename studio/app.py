@@ -485,8 +485,14 @@ def assistant_chat(message: str, project_id: str | None = None, record_user: boo
         reply = "ปรับหมวดเนื้อหาเป็น " + " · ".join(payload["categories"]) + " แล้วครับ"
     elif intent == "edit_story":
         available_projects = list_projects()
-        latest = next((x for x in available_projects if x["id"] == project_id and (project_path(x["id"]) / "story.json").exists()), None) if project_id else None
-        if latest is None:
+        if project_id:
+            selected = next((x for x in available_projects if x["id"] == project_id), None)
+            latest = selected if selected and (project_path(selected["id"]) / "story.json").exists() else None
+            if selected and latest is None:
+                reply = f"โปรเจกต์ ‘{selected['name']}’ ยังไม่มีบทให้แก้ครับ กรุณาสร้างหรือเลือกโปรเจกต์ที่มีบทก่อน"
+                assistant_message(state, "assistant", reply); save_assistant_state(state)
+                return {"reply": reply, "state": state}
+        else:
             latest = next((x for x in available_projects if (project_path(x["id"]) / "story.json").exists()), None)
         if not latest:
             reply = "ยังไม่พบเรื่องที่มีบทให้แก้ครับ ลองสั่ง ‘สร้างเรื่อง ตำนานผีกะ’ ก่อน"
