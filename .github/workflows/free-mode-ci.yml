@@ -29,7 +29,14 @@ jobs:
           python -m pip install numpy requests
       - name: Check JavaScript and Python syntax
         run: |
-          node --check cloudflare-main/worker.js
+          python - <<'PY'
+          import subprocess, sys
+          result = subprocess.run(["node", "--check", "cloudflare-main/worker.js"], capture_output=True, text=True)
+          if result.returncode:
+              print((result.stderr or result.stdout)[-7000:])
+              raise SystemExit(result.returncode)
+          print("JavaScript syntax OK")
+          PY
           python -m py_compile studio/prefetch_tts.py studio/voice_studio.py
       - name: Test WAV processing and timeline without external API calls
         run: |
