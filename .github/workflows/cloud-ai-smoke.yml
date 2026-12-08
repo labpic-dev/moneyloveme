@@ -1,4 +1,4 @@
-name: Studio Cloudflare AI Story Smoke Test # parser validation
+name: Studio Cloudflare AI Story Smoke Test # parser validation 2
 on:
   push:
     branches:
