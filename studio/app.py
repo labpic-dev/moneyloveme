@@ -692,7 +692,7 @@ def assistant_chat(message: str, project_id: str | None = None, record_user: boo
                 "ห้ามคิดคำสั่งใหม่ที่ไม่อยู่ในรายการ และห้ามส่ง project_id ที่ไม่มีในรายการ. "
                 f"โปรเจกต์ที่เลือกอยู่: {json.dumps(project_context, ensure_ascii=False)}\n"
                 f"โปรเจกต์ที่มี: {json.dumps(projects[:30], ensure_ascii=False)}\n"
-                f"คำสั่งผู้ใช้: {text}\\nส่ง JSON เท่านั้น."
+                f"คำสั่งผู้ใช้: {text}\nส่ง JSON เท่านั้น."
             )
             answer = ask(planner_prompt, profile, log, timeout=240)
             plan = parse_assistant_plan(answer)
