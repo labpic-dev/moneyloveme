@@ -1,4 +1,4 @@
-name: Studio Cloudflare AI Story Smoke Test # diagnostics
+name: Studio Cloudflare AI Story Smoke Test # diagnostics 2
 on:
   push:
     branches:
