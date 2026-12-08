@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - main
+      - studio-release-candidate-20261208
     paths:
       - '.github/workflows/cloud-ai-smoke.yml'
 permissions:
