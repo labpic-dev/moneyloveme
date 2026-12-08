@@ -1,0 +1,45 @@
+name: Studio R2 OIDC Upload Smoke Test
+on:
+  push:
+    branches:
+      - studio-release-candidate-20261208
+    paths:
+      - '.github/workflows/cloud-storage-smoke.yml'
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  r2-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Create tiny MP4 and cover fixtures
+        run: |
+          ffmpeg -y -hide_banner -loglevel error -f lavfi -i color=c=navy:s=320x240:d=1 -c:v libx264 -pix_fmt yuv420p test.mp4
+          ffmpeg -y -hide_banner -loglevel error -f lavfi -i color=c=purple:s=320x240 -frames:v 1 cover.jpg
+      - name: Get OIDC token and upload to staging R2 Worker
+        env:
+          R2_URL: https://staging-money-love-me-storage.labpic555.workers.dev
+          OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
+        run: |
+          TOKEN=$(curl --fail-with-body -sS -H "User-Agent: MoneyLoveMeStudio/1.0" -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          echo "::add-mask::$TOKEN"
+          echo "R2_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          curl --fail-with-body -sS -X PUT -H "User-Agent: MoneyLoveMeStudio/1.0" -H "Authorization: Bearer $TOKEN" -H "Content-Type: video/mp4" --data-binary @test.mp4 "$R2_URL/upload?key=studio/projects/smoke-e2e/output/test.mp4"
+          curl --fail-with-body -sS -X PUT -H "User-Agent: MoneyLoveMeStudio/1.0" -H "Authorization: Bearer $TOKEN" -H "Content-Type: image/jpeg" --data-binary @cover.jpg "$R2_URL/upload?key=studio/projects/smoke-e2e/output/cover.jpg"
+      - name: Download and verify stored objects
+        env:
+          R2_URL: https://staging-money-love-me-storage.labpic555.workers.dev
+        run: |
+          curl --fail-with-body -sS -H "User-Agent: MoneyLoveMeStudio/1.0" -H "Authorization: Bearer $R2_TOKEN" "$R2_URL/object?key=studio/projects/smoke-e2e/output/test.mp4" -o roundtrip.mp4
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 roundtrip.mp4
+          test -s roundtrip.mp4
+      - name: Clean test objects from R2
+        if: always()
+        continue-on-error: true
+        env:
+          R2_URL: https://staging-money-love-me-storage.labpic555.workers.dev
+        run: |
+          [ -n "$R2_TOKEN" ] && curl --fail-with-body -sS -X DELETE -H "User-Agent: MoneyLoveMeStudio/1.0" -H "Authorization: Bearer $R2_TOKEN" "$R2_URL/object?key=studio/projects/smoke-e2e/output/test.mp4"
+          [ -n "$R2_TOKEN" ] && curl --fail-with-body -sS -X DELETE -H "User-Agent: MoneyLoveMeStudio/1.0" -H "Authorization: Bearer $R2_TOKEN" "$R2_URL/object?key=studio/projects/smoke-e2e/output/cover.jpg"
