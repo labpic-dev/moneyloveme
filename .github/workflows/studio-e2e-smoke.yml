@@ -48,6 +48,8 @@ jobs:
           print("Agent preflight HTTP",agent_code,agent_raw[:700].decode("utf-8","replace"))
           studio_code, studio_type, studio_raw = request(base + "/api/status")
           print("Studio status HTTP",studio_code,studio_raw[:900].decode("utf-8","replace"))
+          probe_code, probe_type, probe_raw = request(base + "/api/agent/probe")
+          print("Agent probe HTTP",probe_code,probe_raw[:1800].decode("utf-8","replace"))
           project = call("/api/new-project", {"name":"E2E Private Render Smoke"})
           pid = project["id"]
           cast = {
