@@ -109,7 +109,7 @@ jobs:
           python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
       - name: Upload cover and scene previews to private R2
         env:
-          R2_WORKER_URL: https://staging-money-love-me-storage.labpic555.workers.dev
+          R2_WORKER_URL: https://money-love-me-storage.labpic555.workers.dev
           PROJECT_ID: ${{ github.event.inputs.project_id }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
           VARIANT: ${{ github.event.inputs.variant }}
@@ -123,7 +123,7 @@ jobs:
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
         run: |
           python studio/prefetch_tts.py --project runtime/project --url "$STUDIO_URL" --job "$TTS_JOB_ID" --token "$TTS_TOKEN"
       - name: Build narration timeline
@@ -169,7 +169,7 @@ jobs:
           retention-days: 14
       - name: Upload the selected MP4 to private Cloudflare R2
         env:
-          R2_WORKER_URL: https://staging-money-love-me-storage.labpic555.workers.dev
+          R2_WORKER_URL: https://money-love-me-storage.labpic555.workers.dev
           PROJECT_ID: ${{ github.event.inputs.project_id }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
           VARIANT: ${{ github.event.inputs.variant }}
@@ -183,36 +183,12 @@ jobs:
           KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
           ENCODED_KEY=$(python -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$KEY")
           curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: video/mp4" --data-binary "@runtime/project/output/$OUTPUT_NAME.mp4" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
-      - name: Notify Studio that the MP4 passed validation
-        env:
-          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          VARIANT: ${{ github.event.inputs.variant }}
-        run: |
-          test -n "$TTS_JOB_ID" && test -n "$TTS_TOKEN"
-          echo "::add-mask::$TTS_TOKEN"
-          PAYLOAD=$(python -c 'import json,os; print(json.dumps({"project_id":os.environ["PROJECT_ID"],"tts_job_id":os.environ["TTS_JOB_ID"],"tts_token":os.environ["TTS_TOKEN"],"variant":os.environ["VARIANT"],"status":"ready"}))')
-          curl --fail-with-body --retry 3 -X POST -H "Content-Type: application/json" --data-binary "$PAYLOAD" "$STUDIO_URL/api/production/status"
-      - name: Notify Studio when the render fails
-        if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
-        env:
-          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          VARIANT: ${{ github.event.inputs.variant }}
-        run: |
-          echo "::add-mask::$TTS_TOKEN"
-          PAYLOAD=$(python -c 'import json,os; print(json.dumps({"project_id":os.environ["PROJECT_ID"],"tts_job_id":os.environ["TTS_JOB_ID"],"tts_token":os.environ["TTS_TOKEN"],"variant":os.environ["VARIANT"],"status":"failed","error":"GitHub Actions render failed; inspect the workflow run logs."}))')
-          curl --fail-with-body --retry 2 -X POST -H "Content-Type: application/json" --data-binary "$PAYLOAD" "$STUDIO_URL/api/production/status"
       - name: Clean temporary TTS cache from private R2
         continue-on-error: true
         if: ${{ always() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
         run: |
           curl --fail-with-body -sS -X POST -H "Content-Type: application/json" -d "{\"job\":\"$TTS_JOB_ID\",\"token\":\"$TTS_TOKEN\"}" "$STUDIO_URL/api/tts/cleanup"
