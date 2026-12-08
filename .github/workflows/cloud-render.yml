@@ -22,9 +22,6 @@ on:
         description: One-time TTS job token
         required: false
         default: ''
-  push:
-    paths:
-      - 'queue/*.json'
 permissions:
   contents: read
   actions: read
