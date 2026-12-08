@@ -22,12 +22,20 @@ on:
         description: One-time TTS job token
         required: false
         default: ''
+      variant:
+        description: Output format for this independent render job
+        type: choice
+        options:
+          - shorts
+          - long
+        required: true
+        default: long
 permissions:
   contents: read
   actions: read
   id-token: write
 concurrency:
-  group: money-love-me-render-${{ github.event.inputs.project_id || github.run_id }}
+  group: money-love-me-render-${{ github.event.inputs.project_id || github.run_id }}-${{ github.event.inputs.variant || 'long' }}
   cancel-in-progress: false
 jobs:
   render:
@@ -71,17 +79,19 @@ jobs:
           R2_WORKER_URL: https://staging-money-love-me-storage.labpic555.workers.dev
           PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
+          VARIANT: ${{ github.event.inputs.variant || 'long' }}
         run: |
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
           upload() { FILE="$1"; KEY="$2"; TYPE="$3"; ENCODED_KEY=$(python -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$KEY"); curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" --data-binary "@$FILE" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"; }
-          upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/output/ปก.jpg" image/jpeg
-          for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$(basename "$FILE")" image/jpeg; done
-      - name: Download one expressive Thai narration track from Gemini Free TTS
+          mkdir -p "studio/projects/$PROJECT_ID/work/$VARIANT"
+          upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/work/$VARIANT/ปก.jpg" image/jpeg
+          for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$VARIANT/$(basename "$FILE")" image/jpeg; done
+      - name: Download one expressive Thai narration track from ElevenLabs v4
         if: ${{ github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          STUDIO_URL: https://staging-moneyloveme.labpic555.workers.dev
+          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
         run: |
           python studio/prefetch_tts.py --project runtime/project --url "$STUDIO_URL" --job "$TTS_JOB_ID" --token "$TTS_TOKEN"
       - name: Build narration timeline
@@ -98,15 +108,26 @@ jobs:
       - name: Render final MP4
         run: |
           python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 60 --project runtime/project
-      - name: Validate rendered outputs
+      - name: Name and validate the selected video variant
+        env:
+          VARIANT: ${{ github.event.inputs.variant || 'long' }}
         run: |
+          case "$VARIANT" in
+            shorts) OUTPUT_NAME="Shorts" ;;
+            long) OUTPUT_NAME="Long" ;;
+            *) echo "Unsupported variant: $VARIANT"; exit 2 ;;
+          esac
           test -s runtime/project/output/คลิป.mp4
           test -s runtime/project/output/ปก.jpg
-          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 runtime/project/output/คลิป.mp4 | grep -q '[0-9]'
+          mv runtime/project/output/คลิป.mp4 "runtime/project/output/$OUTPUT_NAME.mp4"
+          test -s "runtime/project/output/$OUTPUT_NAME.mp4"
+          DURATION=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "runtime/project/output/$OUTPUT_NAME.mp4")
+          python -c 'import sys; d=float(sys.argv[1]); assert d>1, f"Invalid video duration: {d}"' "$DURATION"
+          echo "validated $OUTPUT_NAME.mp4 · ${DURATION}s"
       - name: Upload rendered files as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: money-love-me-${{ github.event.inputs.project_id || github.run_number }}
+          name: money-love-me-${{ github.event.inputs.project_id || github.run_number }}-${{ github.event.inputs.variant || 'long' }}
           path: |
             runtime/project/output/*.mp4
             runtime/project/output/ปก.jpg
@@ -114,15 +135,46 @@ jobs:
             runtime/project/story.json
           if-no-files-found: error
           retention-days: 14
-      - name: Upload final MP4 to private Cloudflare R2
+      - name: Upload the selected MP4 to private Cloudflare R2
         env:
           R2_WORKER_URL: https://staging-money-love-me-storage.labpic555.workers.dev
           PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
+          VARIANT: ${{ github.event.inputs.variant || 'long' }}
         run: |
+          case "$VARIANT" in
+            shorts) OUTPUT_NAME="Shorts" ;;
+            long) OUTPUT_NAME="Long" ;;
+            *) echo "Unsupported variant: $VARIANT"; exit 2 ;;
+          esac
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
-          ENCODED_KEY=$(python -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1],safe="/"))' "studio/projects/$PROJECT_ID/output/คลิป.mp4")
-          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: video/mp4" --data-binary "@runtime/project/output/คลิป.mp4" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
+          KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
+          ENCODED_KEY=$(python -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$KEY")
+          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: video/mp4" --data-binary "@runtime/project/output/$OUTPUT_NAME.mp4" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
+      - name: Notify Studio that the MP4 passed validation
+        env:
+          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
+          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
+          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
+          VARIANT: ${{ github.event.inputs.variant || 'long' }}
+        run: |
+          test -n "$TTS_JOB_ID" && test -n "$TTS_TOKEN"
+          echo "::add-mask::$TTS_TOKEN"
+          PAYLOAD=$(python -c 'import json,os; print(json.dumps({"project_id":os.environ["PROJECT_ID"],"tts_job_id":os.environ["TTS_JOB_ID"],"tts_token":os.environ["TTS_TOKEN"],"variant":os.environ["VARIANT"],"status":"ready"}))')
+          curl --fail-with-body --retry 3 -X POST -H "Content-Type: application/json" --data-binary "$PAYLOAD" "$STUDIO_URL/api/production/status"
+      - name: Notify Studio when the render fails
+        if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
+        env:
+          STUDIO_URL: https://moneyloveme.labpic555.workers.dev
+          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
+          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
+          VARIANT: ${{ github.event.inputs.variant || 'long' }}
+        run: |
+          echo "::add-mask::$TTS_TOKEN"
+          PAYLOAD=$(python -c 'import json,os; print(json.dumps({"project_id":os.environ["PROJECT_ID"],"tts_job_id":os.environ["TTS_JOB_ID"],"tts_token":os.environ["TTS_TOKEN"],"variant":os.environ["VARIANT"],"status":"failed","error":"GitHub Actions render failed; inspect the workflow run logs."}))')
+          curl --fail-with-body --retry 2 -X POST -H "Content-Type: application/json" --data-binary "$PAYLOAD" "$STUDIO_URL/api/production/status"
       - name: Clean temporary TTS cache from private R2
         continue-on-error: true
         if: ${{ always() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
