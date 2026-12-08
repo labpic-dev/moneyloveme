@@ -119,10 +119,10 @@ jobs:
           upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/output/ปก.jpg" image/jpeg
           for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$(basename "$FILE")" image/jpeg; done
       - name: Clean temporary TTS cache from private R2
-        if: \${{ success() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
+        if: ${{ success() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
-          TTS_JOB_ID: \${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: \${{ github.event.inputs.tts_token }}
+          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
+          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
           STUDIO_URL: https://moneyloveme.labpic555.workers.dev
         run: |
-          curl --fail-with-body -sS -X POST -H "Content-Type: application/json" -d "{\\\"job\\\":\\\"$TTS_JOB_ID\\\",\\\"token\\\":\\\"$TTS_TOKEN\\\"}" "$STUDIO_URL/api/tts/cleanup"
+          curl --fail-with-body -sS -X POST -H "Content-Type: application/json" -d "{\"job\":\"$TTS_JOB_ID\",\"token\":\"$TTS_TOKEN\"}" "$STUDIO_URL/api/tts/cleanup"
