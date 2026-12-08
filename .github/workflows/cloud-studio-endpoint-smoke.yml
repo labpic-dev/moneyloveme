@@ -1,0 +1,27 @@
+name: Money Love Me Studio Endpoint Smoke
+on:
+  push:
+    branches:
+      - studio-release-candidate-20261208
+    paths:
+      - '.github/workflows/cloud-studio-endpoint-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  endpoint-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify live Studio health endpoint
+        run: |
+          set -euo pipefail
+          HEALTH="$(curl --fail-with-body -sS https://moneyloveme.labpic555.workers.dev/health)"
+          echo "$HEALTH" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True and d.get("service") == "Money Love Me Studio", d; print("Studio health OK:", d["service"])'
+      - name: Verify ElevenLabs full-track route exists without spending TTS quota
+        run: |
+          set -euo pipefail
+          STATUS="$(curl -sS -o /tmp/tts-response.txt -w "%{http_code}" "https://moneyloveme.labpic555.workers.dev/api/tts/full")"
+          test "$STATUS" = "401" || { cat /tmp/tts-response.txt; echo "Expected 401 from route validation, got $STATUS"; exit 1; }
+          grep -q "Unauthorized or expired TTS job" /tmp/tts-response.txt
+          echo "ElevenLabs full-track endpoint exists and validates job credentials before synthesis."
