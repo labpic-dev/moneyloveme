@@ -6,6 +6,10 @@ on:
         description: Story JSON path in repository
         required: false
         default: queue/daily.json
+      story_json:
+        description: Story JSON content from Studio
+        required: false
+        default: ''
   push:
     paths:
       - 'queue/*.json'
@@ -37,11 +41,12 @@ jobs:
       - name: Prepare project and Cartoon Story Pack
         env:
           STORY_FILE: ${{ github.event.inputs.story_file || 'samples/ผีกะ_story.json' }}
+          STORY_JSON: ${{ github.event.inputs.story_json }}
         run: |
           test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
           mkdir -p runtime/project/{work,output}
           unzip -q resources/cartoon-story-pack.zip -d runtime/pack
-          cp "$STORY_FILE" runtime/project/story.json
+          if [ -n "$STORY_JSON" ]; then printf '%s' "$STORY_JSON" > runtime/project/story.json; else cp "$STORY_FILE" runtime/project/story.json; fi
           printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
       - name: Synthesize narration and render MP4
         env:
