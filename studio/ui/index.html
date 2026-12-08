@@ -92,8 +92,8 @@
   <div class="chatbox">
     <div class="project-context"><label for="activeProjectSelect">โปรเจกต์ที่กำลังควบคุม</label><select id="activeProjectSelect"><option value="">ยังไม่มีโปรเจกต์</option></select><span class="connection-state" id="aiConnectionState">AI พร้อมรับคำสั่ง</span></div>
     <div class="chatmessages" id="chatMessages"><div class="bubble assistant">สวัสดีครับ วันนี้อยากให้ Studio ช่วยอะไรดี? พิมพ์ “สร้างคลิปเรื่องตำนานผีกะ” แล้วระบบจะเขียนบท สร้างเสียง และ Render ให้อัตโนมัติ</div></div>
-    <div class="chips"><button class="chip" type="button" data-chat="วันละ 3 คลิป">วันละ 3 คลิป</button><button class="chip" type="button" data-chat="เพิ่มหัวข้อ ตำนานแอตแลนติส">เพิ่มหัวข้อ</button><button class="chip" type="button" data-chat="สร้างคลิปเรื่อง ตำนานผีกะ">สร้างคลิปตัวอย่าง</button><button class="chip" type="button" data-chat="หยุดตารางอัตโนมัติ">หยุดตาราง</button></div>
-    <div class="chatentry"><input id="chatInput" placeholder="พิมพ์สิ่งที่อยากให้ Studio ทำ…"><button id="sendChat" type="button">ส่งคำสั่ง</button></div>
+    <div class="chips"><button class="chip" type="button" data-chat="วันละ 3 คลิป">วันละ 3 คลิป</button><button class="chip" type="button" data-chat="เพิ่มหัวข้อ ตำนานแอตแลนติส">เพิ่มหัวข้อ</button><button class="chip" type="button" data-chat="สร้างคลิปเรื่อง ตำนานผีกะ">สร้างคลิปตัวอย่าง</button><button class="chip" type="button" data-chat="แก้บทให้เปิดเรื่องน่าติดตามขึ้นและคงเนื้อหาเดิม">แก้บท</button><button class="chip" type="button" data-chat="สร้างเสียงใหม่จากบทของโปรเจกต์นี้">ทำเสียงใหม่</button><button class="chip" type="button" data-chat="เรนเดอร์โปรเจกต์นี้เป็น MP4">เรนเดอร์</button><button class="chip" type="button" data-chat="หยุดตารางอัตโนมัติ">หยุดตาราง</button></div>
+    <div class="chatentry"><input id="chatInput" placeholder="เช่น แก้บทให้หลอนขึ้น / ทำเสียงใหม่ / เรนเดอร์คลิป…"><button id="sendChat" type="button">ส่งคำสั่ง</button></div>
     <div id="chatState" class="tiny">พิมพ์หัวข้อหรือคำสั่งได้ตามปกติ ไม่ต้องเข้าเมนูผลิตทีละขั้น</div><div class="row" style="margin-top:8px"><button class="ghost" id="connectAssistant" type="button">เชื่อมต่อผู้ช่วยครั้งแรก (ทำครั้งเดียว)</button><span class="mini">หลังเชื่อมต่อแล้วจะไม่เปิดหน้าต่างเว็บระหว่างใช้งาน</span></div>
   </div>
   <aside class="live-status" id="liveStatus" aria-live="polite">
@@ -330,7 +330,7 @@ async function pollAssistantJob(id,thinking=null){
      addBubble("assistant",`${j.result.edited?"แก้บท":"สร้างบท"} “${j.result.story.title}” เสร็จแล้วครับ`);
      $("chatState").textContent="พร้อมแล้ว · บทเดิมถูกสำรองและต้องสร้างเสียงใหม่ก่อน Render";
     }
-   }else if(j.result?.reply){addBubble("assistant",j.result.reply);$("chatState").textContent="พร้อมแล้ว"}
+   }else if(j.kind==="render"){const url="/api/download?project="+encodeURIComponent(currentProject)+"&path="+encodeURIComponent("output/คลิป.mp4");const a=document.createElement("a");a.href=url;a.download="คลิป.mp4";a.textContent="ดาวน์โหลด MP4";a.className="download-pill";addBubble("assistant","เรนเดอร์ MP4 เสร็จแล้วครับ");const box=document.createElement("div");box.className="bubble assistant";box.append(a);$("chatMessages").append(box);$("chatState").textContent="MP4 พร้อมดาวน์โหลด";setLiveStatus("review","คลิป MP4 พร้อมแล้ว","done")}else if(j.kind==="voice-align"){addBubble("assistant","สร้างเสียงบรรยายและ Timeline ใหม่เสร็จแล้วครับ");$("chatState").textContent="เสียงพร้อม · สั่งเรนเดอร์ต่อได้"}else if(j.result?.reply){addBubble("assistant",j.result.reply);$("chatState").textContent="พร้อมแล้ว"}
    await loadAssistant();return;
   }
   if(j.status==="failed"){
