@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-PROFILE_NAME = "ElevenLabs v4 · Expressive Thai"
+PROFILE_NAME = "ElevenLabs v4 · Expressive Thai + Character Dialogue"
 VOICE_NAME = "Expressive Thai"
 LANGUAGE_CODE = "th"
 SR = 48000
@@ -49,7 +49,10 @@ def _write_wav(path: Path, samples: np.ndarray) -> None:
 
 
 def _spoken_text(shot: dict) -> str:
-    return " ".join(str(shot.get("tts") or shot.get("say") or "").replace("|", "").split()).strip()
+    parts = [str(shot.get("tts") or shot.get("say") or "")]
+    for line in shot.get("dialogue") or []:
+        parts.append(str(line.get("text") or ""))
+    return " ".join(" ".join(parts).replace("|", "").split()).strip()
 
 
 def synthesize_story(project: Path, story: dict, log) -> dict:
@@ -57,7 +60,7 @@ def synthesize_story(project: Path, story: dict, log) -> dict:
     shots = story.get("shots") or []
     if not shots:
         raise RuntimeError("บทนี้ยังไม่มีฉากให้สร้างเสียง")
-    full_audio = project / "work" / "gemini_tts_full.wav"
+    full_audio = project / "work" / "narration_source.wav"
     if not full_audio.exists() or full_audio.stat().st_size < 1200:
         raise RuntimeError("ไม่พบเสียง ElevenLabs v4 ที่ดาวน์โหลดไว้ · หยุดโดยไม่เรียก API ซ้ำ")
     texts = [_spoken_text(shot) for shot in shots]
@@ -65,7 +68,7 @@ def synthesize_story(project: Path, story: dict, log) -> dict:
         raise RuntimeError("มีฉากที่ไม่มีข้อความพากย์")
 
     work = project / "work"
-    converted = work / "gemini_tts_full_48k.wav"
+    converted = work / "narration_source_48k.wav"
     if not converted.exists() or converted.stat().st_mtime < full_audio.stat().st_mtime:
         log("กำลังแปลงเสียงบรรยายรวมเป็น 48kHz")
         _convert_wav(full_audio, converted)
