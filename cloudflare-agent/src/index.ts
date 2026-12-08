@@ -1,69 +1,33 @@
-type Env = {
-  GITHUB_TOKEN: string;
-  GITHUB_OWNER: string;
-  GITHUB_REPO: string;
-  GITHUB_WORKFLOW: string;
-  GITHUB_REF: string;
-  CONTROL_TOKEN: string;
-};
-
-async function dispatch(env: Env, inputs: Record<string, string> = {}) {
-  if (!env.GITHUB_TOKEN || !env.GITHUB_OWNER || !env.GITHUB_REPO || !env.GITHUB_WORKFLOW) {
-    throw new Error("GitHub Actions ยังตั้งค่า Secrets/Variables ไม่ครบ");
+async function dispatch(env, inputs = {}) {
+  if (!env.GITHUB_TOKEN || !env.GITHUB_OWNER || !env.GITHUB_REPO || !env.GITHUB_WORKFLOW) throw new Error("GitHub Actions ยังตั้งค่าไม่ครบ");
+  const started = new Date().toISOString();
+  const workflowInputs = {};
+  for (const key of ["project_id", "tts_job_id", "tts_token"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
+  if (inputs.story_json) workflowInputs.story_json = JSON.stringify(inputs.story_json);
+  if (inputs.mode === "daily") workflowInputs.story_file = "queue/daily.json";
+  const url = "https://api.github.com/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/actions/workflows/" + env.GITHUB_WORKFLOW + "/dispatches";
+  const response = await fetch(url, {method:"POST",headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"Money-Love-Me-Studio"},body:JSON.stringify({ref:env.GITHUB_REF||"main",inputs:workflowInputs})});
+  if (response.status !== 204) throw new Error("GitHub workflow dispatch failed ("+response.status+"): "+(await response.text()).slice(0,500));
+  let run_id = null;
+  for (let i=0;i<8&&!run_id;i++) {
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    const q=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/workflows/"+env.GITHUB_WORKFLOW+"/runs?event=workflow_dispatch&per_page=5",{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});
+    if(q.ok){const d=await q.json();const found=(d.workflow_runs||[]).find(x=>x.created_at>=started);if(found)run_id=found.id;}
   }
-  if (inputs.mode === "daily") {
-    const queueUrl = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/queue/daily.json?ref=${encodeURIComponent(env.GITHUB_REF || "main")}`;
-    const queueCheck = await fetch(queueUrl, { headers: { "Authorization": `Bearer ${env.GITHUB_TOKEN}`, "Accept": "application/vnd.github+json", "User-Agent": "Money-Love-Me-Studio" } });
-    if (queueCheck.status === 404) return { dispatched: false, skipped: true, reason: "ยังไม่มี queue/daily.json ใน repository จึงข้ามรอบนี้" };
-    if (!queueCheck.ok) throw new Error(`ตรวจ daily queue ไม่สำเร็จ (${queueCheck.status})`);
-  }
-  const url = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/workflows/${env.GITHUB_WORKFLOW}/dispatches`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
-      "Accept": "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      "User-Agent": "Money-Love-Me-Studio"
-    },
-    body: JSON.stringify({
-      ref: env.GITHUB_REF || "main",
-      inputs: inputs.mode === "daily"
-        ? { story_file: "queue/daily.json" }
-        : (inputs.story_file ? { story_file: inputs.story_file } : {})
-    })
-  });
-  if (response.status !== 204) {
-    const detail = await response.text();
-    throw new Error(`GitHub workflow dispatch failed (${response.status}): ${detail.slice(0, 500)}`);
-  }
-  return { dispatched: true, workflow: env.GITHUB_WORKFLOW, ref: env.GITHUB_REF || "main" };
+  return {dispatched:true,workflow:env.GITHUB_WORKFLOW,ref:env.GITHUB_REF||"main",run_id};
 }
-
 export default {
-  async fetch(request: Request, env: Env) {
-    const url = new URL(request.url);
-    if (url.pathname === "/health") {
-      return Response.json({ ok: true, service: "Money Love Me Studio Cloud Scheduler", renderer: "GitHub Actions" });
-    }
-    if (url.pathname === "/run" && request.method === "POST") {
-      if (!env.CONTROL_TOKEN || request.headers.get("Authorization") !== `Bearer ${env.CONTROL_TOKEN}`) {
-        return Response.json({ error: "unauthorized" }, { status: 401 });
-      }
-      try {
-        const body = await request.json().catch(() => ({})) as Record<string, string>;
-        const result = await dispatch(env, body);
-        return Response.json({ ok: true, ...result }, { status: 202 });
-      } catch (error) {
-        return Response.json({ ok: false, error: error instanceof Error ? error.message : "dispatch_failed" }, { status: 502 });
-      }
-    }
-    return new Response("Not found", { status: 404 });
-  },
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(dispatch(env, { mode: "daily" }).catch((error) => {
-      console.error("Daily render dispatch failed", error);
-    }));
+ async fetch(request,env) {
+  const url=new URL(request.url);
+  if(url.pathname==="/health")return Response.json({ok:true,service:"Money Love Me Studio Cloud Scheduler",renderer:"GitHub Actions"});
+  if(!env.CONTROL_TOKEN||request.headers.get("Authorization")!=="Bearer "+env.CONTROL_TOKEN)return Response.json({error:"unauthorized"},{status:401});
+  if(url.pathname==="/status"&&request.method==="GET"){
+   const id=url.searchParams.get("run_id");if(!id)return Response.json({error:"run_id_required"},{status:400});
+   const r=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/runs/"+id,{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});
+   if(!r.ok)return Response.json({error:"github_status_failed",status:r.status},{status:502});
+   const x=await r.json();return Response.json({ok:true,run:{id:x.id,status:x.status,conclusion:x.conclusion,url:x.html_url,created_at:x.created_at}});
   }
+  if(url.pathname==="/run"&&request.method==="POST"){try{const body=await request.json().catch(()=>({}));const result=await dispatch(env,body);return Response.json({ok:true,...result},{status:202});}catch(error){return Response.json({ok:false,error:error instanceof Error?error.message:"dispatch_failed"},{status:502});}}
+  return new Response("Not found",{status:404});
+ }
 };

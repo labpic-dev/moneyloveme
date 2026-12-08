@@ -51,9 +51,9 @@
 .idea-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.idea{border:1px solid var(--line);border-radius:15px;padding:13px;background:linear-gradient(145deg,#fff,#fcf9ff);display:flex;flex-direction:column;gap:8px;min-width:0}.idea h3{font-size:14px;line-height:1.4;margin:0}.idea p{font-size:12px;line-height:1.55;color:var(--muted);margin:0}.idea .tag{font-size:10px;color:#735aa0;background:#f1ebfb;border-radius:999px;padding:5px 8px;align-self:flex-start}.idea-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.idea-actions button{font-size:11px;padding:8px 10px}.typing{display:flex;align-items:center;gap:9px;align-self:flex-start;background:#fff0f5;color:#614557;padding:11px 14px;border-radius:15px;border-bottom-left-radius:5px;font-size:13px}.typing-dots{display:inline-flex;gap:4px}.typing-dots i{width:6px;height:6px;border-radius:50%;background:#9b7bc8;animation:typingPulse 1.15s infinite ease-in-out}.typing-dots i:nth-child(2){animation-delay:.16s}.typing-dots i:nth-child(3){animation-delay:.32s}@keyframes typingPulse{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}.quick-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:780px){.idea-list{grid-template-columns:1fr}}
 /* 0.9 simplified production surface */
-.advanced{display:none!important}
+.advanced{display:block!important}
 #logs,.logs{display:none!important}
-#autoVoiceAlign,#alignAudio,#uploadAudio,#renderVideo,#makeSheet{display:none!important}
+#autoVoiceAlign,#alignAudio,#uploadAudio,#makeSheet{display:none!important}
 #sheetState{font-size:13px}
 
 .assistant-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(255px,.82fr);gap:15px;align-items:start}
@@ -90,10 +90,10 @@
   <div class="head"><div class="heading"><div class="step">✦</div><div><h2>ผู้ช่วยประจำช่อง</h2><div class="hint">พิมพ์สิ่งที่ต้องการได้เลย เช่น “สร้างคลิปเรื่องตำนานผีกะ”</div></div></div><span class="pill">AI Assistant</span></div>
   <div class="assistant-layout">
   <div class="chatbox">
-    <div class="chatmessages" id="chatMessages"><div class="bubble assistant">สวัสดีครับ วันนี้อยากให้ Studio ช่วยอะไรดี? พิมพ์ “สร้างคลิปเรื่องตำนานผีกะ” แล้วระบบจะเขียนบท สร้างเสียง และ Render ให้อัตโนมัติ</div></div>
+    <div class="chatmessages" id="chatMessages"><div class="bubble assistant">สวัสดีครับ วันนี้อยากให้ Studio ช่วยอะไรดี? พิมพ์ “สร้างคลิปเรื่องตำนานผีกะ” แล้วระบบจะสร้าง Story JSON ให้ตรวจแก้ก่อนกด Render</div></div>
     <div class="chips"><button class="chip" type="button" data-chat="วันละ 3 คลิป">วันละ 3 คลิป</button><button class="chip" type="button" data-chat="เพิ่มหัวข้อ ตำนานแอตแลนติส">เพิ่มหัวข้อ</button><button class="chip" type="button" data-chat="สร้างคลิปเรื่อง ตำนานผีกะ">สร้างคลิปตัวอย่าง</button><button class="chip" type="button" data-chat="หยุดตารางอัตโนมัติ">หยุดตาราง</button></div>
     <div class="chatentry"><input id="chatInput" placeholder="พิมพ์สิ่งที่อยากให้ Studio ทำ…"><button id="sendChat" type="button">ส่งคำสั่ง</button></div>
-    <div id="chatState" class="tiny">พิมพ์หัวข้อหรือคำสั่งได้ตามปกติ ไม่ต้องเข้าเมนูผลิตทีละขั้น</div><div class="row" style="margin-top:8px"><button class="ghost" id="connectAssistant" type="button">เชื่อมต่อผู้ช่วยครั้งแรก (ทำครั้งเดียว)</button><span class="mini">หลังเชื่อมต่อแล้วจะไม่เปิดหน้าต่างเว็บระหว่างใช้งาน</span></div>
+    <div id="chatState" class="tiny">พิมพ์หัวข้อหรือคำสั่งได้ตามปกติ ไม่ต้องเข้าเมนูผลิตทีละขั้น</div><div class="mini">สร้างบทแล้วตรวจแก้ Story JSON ก่อนกด Render ได้จากส่วน Story Workspace ด้านล่าง</div>
   </div>
   <aside class="live-status" id="liveStatus" aria-live="polite">
     <div class="live-head"><div><strong>สถานะการทำงาน</strong><div class="tiny">อัปเดตจากงานที่ระบบกำลังทำจริง</div></div><span class="live-indicator" id="liveIndicator">● พร้อม</span></div>
@@ -102,7 +102,7 @@
     <ol class="live-steps" id="liveSteps">
       <li data-stage="writing"><span>1</span><div><b>เขียนบท</b><small>เตรียมเรื่องเล่าและฉาก</small></div><em>รอ</em></li>
       <li data-stage="preview"><span>2</span><div><b>สร้างภาพตัวอย่าง</b><small>จัดฉากจาก Cartoon Story Pack</small></div><em>รอ</em></li>
-      <li data-stage="voice"><span>3</span><div><b>สร้างเสียงบรรยาย</b><small>ใช้เสียง Google Cloud TTS</small></div><em>รอ</em></li>
+      <li data-stage="voice"><span>3</span><div><b>สร้างเสียงบรรยาย</b><small>ใช้ Google Cloud TTS ผ่าน Cloudflare Worker</small></div><em>รอ</em></li>
       <li data-stage="render"><span>4</span><div><b>ตัดต่อและเรนเดอร์</b><small>ประกอบเป็นวิดีโอ MP4</small></div><em>รอ</em></li>
       <li data-stage="review"><span>5</span><div><b>พร้อมตรวจสอบ</b><small>รอการตรวจและเผยแพร่</small></div><em>รอ</em></li>
     </ol>
@@ -155,7 +155,7 @@
 <div class="row" style="margin-top:9px"><button class="secondary" id="connectYoutube">บันทึกไฟล์และเชื่อมบัญชี YouTube</button><button id="uploadYoutube">อัปโหลดคลิปไป YouTube</button></div>
 <div class="note">ต้องสร้าง OAuth Desktop Client และเปิด YouTube Data API v3 ใน Google Cloud Console ก่อน ระบบจะขอสิทธิ์เฉพาะอัปโหลดวิดีโอ และแสดงชื่อช่องที่เชื่อมต่อก่อนอัปโหลด</div>
 </section></div>
-<details class="advanced">
+<details class="advanced" open>
 <summary>ตั้งค่าเพิ่มเติม · ไม่ต้องใช้ในงานประจำวัน</summary>
 <div class="grid">
 <section class="card"><div class="head"><div class="heading"><div class="step">1</div><div><h2>ตั้งค่าเรื่องใหม่</h2><div class="hint">กำหนดโจทย์ แล้วให้ผู้ช่วยสร้างเรื่องให้อัตโนมัติ</div></div></div></div>
@@ -219,7 +219,7 @@ if(s.youtube.connected){$("youtubeStatus").innerHTML=`<strong class="success">�
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("projectSelect").addEventListener("change",e=>{currentProject=e.target.value;toast("เลือกโปรเจกต์ "+(e.target.selectedOptions[0]?.textContent||""));loadStory();loadPreviews()});
 $("newProject").onclick=async()=>{try{const p=await api("/api/new-project",{name:$("projectName").value});setProject(p.id,p.name);$("storyJson").value="";toast("สร้างโปรเจกต์แล้ว: "+p.name);$("storyState").textContent="พร้อมสร้างบท";await refresh()}catch(e){alert(e.message)}};
-$("connectAssistant").onclick=async()=>{try{const d=await api("/api/assistant/connect",{});showJob(d.job_id,"sheetProgress","chatState")}catch(e){alert(e.message)}};
+
 $("autoGemini").onclick=async()=>{try{let p=currentProject;if(!p){const n=await api("/api/new-project",{name:$("projectName").value});p=n.id;setProject(p,n.name)}const d=await api("/api/gemini/generate",{project:p,title:$("projectName").value,topic:$("topic").value,genre:$("genre").value,orient:$("orient").value,minutes:Number($("minutes").value),tone:$("tone").value,cast_ids:$("castIds").value});showJob(d.job_id,"sheetProgress","storyState")}catch(e){alert(e.message)}};
 $("pickChars").onclick=()=>window.open("/characters","_blank");
 $("pasteFile").onclick=()=>$("storyFile").click();$("storyFile").onchange=async e=>{const f=e.target.files[0];if(f){$("storyJson").value=await f.text();toast("อ่านไฟล์ "+f.name+" แล้ว")}};
@@ -293,7 +293,7 @@ $("createVoiceProfile").onclick=async()=>{try{const d=await api("/api/voice/setu
 $("connectYoutube").onclick=async()=>{try{const f=$("oauthFile").files[0];if(f){const r=await fetch("/api/youtube/client-secrets",{method:"POST",headers:{"Content-Type":"application/json"},body:await f.arrayBuffer()});const d=await r.json();if(!r.ok)throw new Error(d.error);toast("บันทึก OAuth Client JSON แล้ว")}const d=await api("/api/youtube/connect",{});showJob(d.job_id,"renderProgress","youtubeStatus")}catch(e){alert(e.message)}};
 $("uploadYoutube").onclick=async()=>{try{const p=active();const st=JSON.parse($("storyJson").value);const title=st.caption?.titles?.[0]||st.title||"Podcastology – The World of Stories";const ok=confirm(`ยืนยันอัปโหลดไปยังช่องที่เชื่อมต่อ\nชื่อคลิป: ${title}\nสถานะ: ${$("privacy").value}\n\nระบบจะอัปโหลดคลิปจริงไปยัง YouTube`);if(!ok)return;const d=await api("/api/youtube/upload",{project:p,title,privacy:$("privacy").value,category:$("category").value,made_for_kids:$("madeForKids").checked});showJob(d.job_id,"renderProgress","youtubeStatus")}catch(e){alert(e.message)}};
 $("refreshStatus").onclick=async()=>{await refresh();await loadPreviews();toast("รีเฟรชสถานะแล้ว")};
-async function loadPreviews(){if(!currentProject)return;let html="";try{let r=await fetch("/api/media/list?project="+encodeURIComponent(currentProject));const d=await r.json();for(const f of d.files){html+=`<div class="preview"><img loading="lazy" src="/api/media?project=${encodeURIComponent(currentProject)}&path=${encodeURIComponent(f.path)}"><small>${escapeHtml(f.name)}</small></div>`}}catch(e){}$("previews").innerHTML=html||'<div class="empty" style="grid-column:1/-1">ภาพปกและแผ่นรวมฉากจะแสดงที่นี่หลังสร้างตัวอย่าง</div>'}
+async function loadPreviews(){if(!currentProject)return;let html="";try{let r=await fetch("/api/media/list?project="+encodeURIComponent(currentProject));const d=await r.json();for(const f of d.files){const src="/api/media?project="+encodeURIComponent(currentProject)+"&path="+encodeURIComponent(f.path);if(/\.mp4$/i.test(f.name)){html+=`<div class="preview" style="grid-column:1/-1"><video controls playsinline preload="metadata" style="width:100%;max-height:520px;border-radius:9px;background:#171421" src="${src}"></video><small>${escapeHtml(f.name)} · วิดีโอ MP4</small><a class="download-pill" href="/api/download?project=${encodeURIComponent(currentProject)}&path=${encodeURIComponent(f.path)}" download>ดาวน์โหลดคลิป</a></div>`}else if(/\.(jpg|jpeg|png|webp)$/i.test(f.name)){html+=`<div class="preview"><img loading="lazy" src="${src}"><small>${escapeHtml(f.name)}</small></div>`}}}catch(e){}$("previews").innerHTML=html||'<div class="empty" style="grid-column:1/-1">ภาพปกและแผ่นรวมฉากจะแสดงที่นี่หลังสร้างตัวอย่าง</div>'}
 
 function addBubble(role,text){const box=$("chatMessages"),el=document.createElement("div");el.className="bubble "+(role==="user"?"user":"assistant");el.textContent=text;box.append(el);box.scrollTop=box.scrollHeight;return el}
 function showThinking(label="กำลังคิด…"){const box=$("chatMessages"),el=document.createElement("div");el.className="typing";el.innerHTML=`<strong>${escapeHtml(label)}</strong><span class="typing-dots"><i></i><i></i><i></i></span>`;box.append(el);box.scrollTop=box.scrollHeight;return el}

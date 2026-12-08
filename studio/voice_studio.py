@@ -95,8 +95,8 @@ def synthesize_story(project: Path, story: dict, log) -> dict:
     """Synthesize each shot, reuse cached lines, then create Cartoon Story Pack timeline."""
     if not shutil_which("ffmpeg"):
         raise RuntimeError("ไม่พบ FFmpeg ในระบบ Render")
-    if not API_KEY:
-        raise RuntimeError("ยังไม่ได้ตั้งค่า GOOGLE_CLOUD_TTS_API_KEY")
+    # A remote Cloudflare TTS proxy may pre-populate the raw WAV cache.
+    # Only call the direct Google API when a cache line is missing.
     shots = story.get("shots") or []
     if not shots:
         raise RuntimeError("บทนี้ยังไม่มีฉากให้สร้างเสียง")
