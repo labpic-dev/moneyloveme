@@ -92,14 +92,20 @@ class AssistantActionTests(unittest.TestCase):
             run.assert_called_once_with("render", "project_123")
 
     def test_edit_does_not_fall_back_to_another_project(self):
-        with patch.object(studio_app, "list_projects", return_value=[
-            {"id": "project_empty", "name": "งานที่เลือก", "story": False, "video": False}
-        ]), patch.object(studio_app, "load_assistant_state", return_value={
-            "messages": [], "topics": [], "topic_status": {}, "schedule": {}
-        }), patch.object(studio_app, "save_assistant_state"):
-            result = studio_app.assistant_chat(
-                "แก้บทให้สั้นลง", project_id="project_empty"
-            )
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "project_empty").mkdir()
+            with patch.object(studio_app, "PROJECTS", root), \
+                 patch.object(studio_app, "list_projects", return_value=[
+                    {"id": "project_empty", "name": "งานที่เลือก", "story": False, "video": False}
+                 ]), patch.object(studio_app, "load_assistant_state", return_value={
+                    "messages": [], "topics": [], "topic_status": {}, "schedule": {}
+                 }), patch.object(studio_app, "save_assistant_state"):
+                result = studio_app.assistant_chat(
+                    "แก้บทให้สั้นลง", project_id="project_empty"
+                )
         self.assertIn("ยังไม่มีบท", result["reply"])
 
     def test_chat_plan_is_only_a_reply_not_a_fake_action(self):
