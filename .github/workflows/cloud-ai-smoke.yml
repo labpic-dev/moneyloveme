@@ -1,4 +1,4 @@
-name: Studio Cloudflare AI Story Smoke Test # parser validation 2
+name: Studio Cloudflare AI Story Smoke Test # Gemma 4 strict JSON validation
 on:
   push:
     branches:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Generate one test Story JSON through the Worker AI binding
         run: |
-          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/smoke3" -o story-result.json
+          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/smoke4" -o story-result.json
           cat story-result.json
           python - <<'PY'
           import json,re
