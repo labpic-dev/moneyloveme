@@ -11,6 +11,8 @@ jobs:
   tts-smoke:
     runs-on: ubuntu-latest
     steps:
+      - name: Install FFprobe
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Request one fixed Thai TTS sample from staging Worker
         run: |
           curl --fail-with-body -sS "https://moneyloveme-staging.labpic555.workers.dev/api/tts/smoke" -o smoke.wav
