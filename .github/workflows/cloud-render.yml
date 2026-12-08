@@ -76,7 +76,7 @@ jobs:
           upload() { FILE="$1"; KEY="$2"; TYPE="$3"; ENCODED_KEY=$(python -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$KEY"); curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" --data-binary "@$FILE" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"; }
           upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/output/ปก.jpg" image/jpeg
           for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$(basename "$FILE")" image/jpeg; done
-      - name: Download Thai narration from Studio TTS proxy
+      - name: Download one expressive Thai narration track from Gemini Free TTS
         if: ${{ github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}

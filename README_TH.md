@@ -1,15 +1,15 @@
-# Money Love Me Studio · Preview 1.5
+# Money Love Me Studio · Free Mode Release Candidate
 
-โปรแกรม Local-first สำหรับผลิตคลิปเล่าเรื่องให้ช่อง **Podcastology – The World of Stories** บน Mac Apple Silicon โดยใช้ Cartoon Story Pack ที่ผู้ใช้ให้มาเป็น Animation Engine หลัก ไม่ใช้ Gemini API และไม่สร้างภาพ AI มาแทน assets ของแพ็ก
+ระบบผลิตคลิปเล่าเรื่องสำหรับ **Podcastology – The World of Stories** ใช้ Cartoon Story Pack เป็น Animation Engine หลัก ไม่สร้างภาพ AI แทน assets ของแพ็ก และใช้เฉพาะ API Free Tier ที่มี hard cap ฝั่งแอป
 
 ## ใน Preview 1.5 ทำอะไรได้
 
 - แชตภาษาไทยกับ Money Love Me Assistant; คำสั่ง “สร้างคลิปเรื่อง...” จะเริ่มงานผลิตครบวงจร
-- Gemini Web ทำงานผ่าน Chromium แบบ headless ระหว่างใช้งานประจำ ไม่เปิดหน้าต่างเบราว์เซอร์ทุกครั้ง; การเชื่อมบัญชีครั้งแรกต้องกดปุ่มเองและลงชื่อเข้าใช้ครั้งเดียว
+- สร้างบทด้วย Gemini Flash-Lite Free เป็นหลัก และ Groq Free เป็นตัวสำรอง โดยจำกัดคำขอต่อวันและ cache บทเดิม
 - เพิ่มหัวข้อและลบหัวข้อจากคลังได้ โดยไม่ลบโปรเจกต์/ไฟล์วิดีโอที่สร้างไว้แล้ว
 - แสดงสถานะรายหัวข้อ: 📝 รอผลิต → ✍️ เขียนบท → 🎨 บทพร้อม → 🎙️ สร้างเสียง → 🔊 เสียงพร้อม → 🎬 เรนเดอร์ → ✅ คลิปพร้อม → 📤 เผยแพร่ / ⚠️ แจ้งข้อผิดพลาด
 - สร้าง Story JSON, สร้างเสียง VoiceStudio, จัด Timeline และ Render MP4 ต่อเนื่องในงานเดียวโดยไม่ต้องกด Contact Sheet / Voice / Render แยก
-- ใช้ Google Cloud Text-to-Speech รุ่น Thai Standard-A สร้างเสียงจากข้อความทุกช็อต พร้อมเขียน `work/narration.wav` และ `work/timeline.json` ให้ Cartoon Story Pack โดยตรง ไม่ต้องเปิด VoiceStudio หรืออัปโหลดเสียงอ้างอิง
+- ใช้ Gemini TTS Free สร้างเสียงเล่าเรื่องแบบมีอารมณ์หนึ่งคำขอต่อคลิป จากนั้นสร้าง `work/narration.wav` และ `work/timeline.json` ให้ Cartoon Story Pack
 - เชื่อม YouTube ด้วย OAuth Desktop Client และอัปโหลดได้หลังผู้ใช้กดยืนยัน โดยเก็บสถานะอัปโหลดรายหัวข้อ
 - จำกัดงานหนักครั้งละหนึ่งงานเพื่อลดการใช้ RAM บน MacBook M2 8GB
 
