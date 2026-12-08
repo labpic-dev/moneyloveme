@@ -43,7 +43,7 @@ function validateStory(s){
  const minDialogue=s.duration_type==="long"?4:s.duration_type==="short"?2:0;if(dialogueCount<minDialogue)errors.push("บทสนทนาตัวละครน้อยเกินไป");
  if(!Array.isArray(s.caption?.titles)||s.caption.titles.length!==1||String(s.caption.titles[0]||"").length>70)errors.push("Caption ต้องมีชื่อคลิปสั้นชัดเจน 1 ชื่อ ไม่เกิน 70 ตัวอักษร");
  if(!String(s.caption?.description||"").trim())errors.push("Caption ไม่มีคำอธิบาย");if(String(s.caption?.description||"").length>140)errors.push("คำอธิบาย Caption ยาวเกินไป");
- if(!String(s.caption?.question||"").trim()||String(s.caption.question).length>100)errors.push("Caption ไม่มีคำถามชวนคุยหรือยาวเกินไป");
+ if(!String(s.caption?.question||"").trim()||String(s.caption.question).length>70)errors.push("Caption ไม่มีคำถามชวนคุยหรือยาวเกินไป");
  if(!Array.isArray(s.caption?.hashtags)||s.caption.hashtags.length<3||s.caption.hashtags.length>5)errors.push("Caption ต้องมี hashtag เฉพาะเรื่อง 3-5 คำ");
  return errors.slice(0,20);
 }
