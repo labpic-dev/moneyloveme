@@ -80,6 +80,9 @@ class AssistantActionTests(unittest.TestCase):
                 encoding="utf-8"
             )
             (project_dir / "story.json").write_text('{"shots":[]}', encoding="utf-8")
+            (project_dir / "work").mkdir()
+            (project_dir / "work" / "timeline.json").write_text("{}", encoding="utf-8")
+            (project_dir / "work" / "narration.wav").write_bytes(b"audio")
             with patch.object(studio_app, "PROJECTS", root), \
                  patch.object(studio_app, "list_projects", return_value=[
                      {"id": "project_123", "name": "งาน", "topic": "งาน", "story": True, "video": False}
