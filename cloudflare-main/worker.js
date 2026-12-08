@@ -17,6 +17,36 @@ function parseStoryResponse(value){
  }
  throw Error("AI ไม่ได้ส่ง Story JSON ที่ถูกต้อง: "+raw.slice(0,220))
 }
+function normalizeStory(s,topic,orient="portrait"){
+ if(!s||typeof s!=="object")throw Error("AI ไม่ได้ส่ง Story object");
+ const baseFor=k=>k==="spirit"?"ghost_f":k==="elder"?"villager_old_f":"man_young";
+ const nameFor=k=>k==="spirit"?"ผี":k==="elder"?"ชาวบ้าน":"ผู้เล่า";
+ const classify=(base,name,key)=>/ghost|ผี/i.test(String(key||"")+" "+String(name||""))?"spirit":/villager|grandma|elder|ชาวบ้าน/i.test(String(base||"")+" "+String(key||"")+" "+String(name||""))?"elder":"host";
+ let cast={};
+ if(Array.isArray(s.cast)){for(const item of s.cast){const v=item&&typeof item==="object"?item:{name:String(item||"")};const k=classify(v.base,v.name,v.key);cast[k]={...v,base:basesForKey(k),name:v.name||nameFor(k)}}}
+ else if(s.cast&&typeof s.cast==="object"){for(const [key,value] of Object.entries(s.cast)){const v=value&&typeof value==="object"?value:{name:String(value||"")};const k=["host","spirit","elder"].includes(key)?key:classify(v.base,v.name,key);cast[k]={...v,base:basesForKey(k,v.base),name:v.name||nameFor(k)}}}
+ const basesForKey=(k,base)=>({host:["man_young","woman_young"].includes(base)?base:"man_young",spirit:"ghost_f",elder:["villager_old_f","grandma"].includes(base)?base:"villager_old_f"});
+ for(const k of ["host","spirit","elder"])if(!cast[k])cast[k]={base:baseFor(k),name:nameFor(k)};
+ s.cast=cast;s.title=String(s.title||topic||"เรื่องเล่าลี้ลับ");s.orient=["portrait","landscape"].includes(s.orient)?s.orient:orient;
+ if(!s.cover||typeof s.cover!=="object"||Array.isArray(s.cover))s.cover={};
+ if(!Object.keys(cast).includes(s.cover.who))s.cover.who="host";
+ if(s.cover.who2&&!Object.keys(cast).includes(s.cover.who2))s.cover.who2="spirit";
+ s.cover.mood=s.cover.mood||"shock";s.cover.tag=s.cover.tag||s.title;s.cover.big=Array.isArray(s.cover.big)?s.cover.big:[s.cover.big||s.title];s.cover.bg="purple";
+ if(!s.end||typeof s.end!=="object"||Array.isArray(s.end))s.end={};
+ s.end.who=Array.isArray(s.end.who)?s.end.who.filter(k=>Object.keys(cast).includes(k)):["host","spirit"];if(!s.end.who.length)s.end.who=["host"];
+ s.end.text=String(s.end.text||"แล้วคุณล่ะ เชื่อเรื่องนี้ไหม?");
+ if(!s.caption||typeof s.caption!=="object"||Array.isArray(s.caption))s.caption={};
+ s.caption.titles=Array.isArray(s.caption.titles)&&s.caption.titles.length?s.caption.titles:[s.title];
+ s.caption.description=String(s.caption.description||"เรื่องเล่าจากตำนานและความเชื่อพื้นบ้าน");
+ s.caption.question=String(s.caption.question||"คุณคิดอย่างไรกับเรื่องนี้?");
+ s.caption.disclosure=String(s.caption.disclosure||"เนื้อหาเกี่ยวกับตำนานและความเชื่อ ไม่ใช่ข้อเท็จจริงที่ยืนยันแล้ว");
+ s.caption.hashtags=Array.isArray(s.caption.hashtags)?s.caption.hashtags:["ตำนานไทย","เรื่องเล่าลี้ลับ"];
+ const bgs=["village_night","forest_night","th_house","th_stilt_night","th_room","haunted","graveyard","forest","village","temple","market","street_night","th_kitchen"],moves=["push","pull","left","right","up","down","crash","dutch"],views=["full","mid","close"],music=["mystery","scary","tense","calm","warm","happy","funny","sad","hype","title","none"];
+ if(!Array.isArray(s.shots))throw Error("AI ไม่ได้ส่ง shots เป็น array");
+ s.shots=s.shots.map((shot,i)=>{const x=shot&&typeof shot==="object"?shot:{say:String(shot||"")};x.say=String(x.say||"").trim();if(!bgs.includes(x.bg))x.bg=["village_night","forest_night","th_house","th_stilt_night","th_kitchen"][i%5];if(!views.includes(x.view))x.view=["mid","close","full"][i%3];if(!moves.includes(x.move))x.move=["push","left","pull","right","crash"][i%5];if(!music.includes(x.music))x.music=i%4===0?"scary":"mystery";
+ let who=Array.isArray(x.who)?x.who:(x.who==null?[]:[x.who]);who=who.map(v=>{const raw=String(v||"").trim();if(!raw)return "";const first=raw.split(":")[0].trim();const key=Object.keys(cast).includes(first)?first:/spirit|ghost|ผี/i.test(raw)?"spirit":/elder|villager|old|ชาวบ้าน/i.test(raw)?"elder":"host";if(raw.includes(":"))return key+":"+raw.split(":").slice(1).join(":");return key+(key==="spirit"?":weak:idle::q":key==="elder"?":calm:idle::side":":calm:think::front")}).filter(Boolean);x.who=who.length?who:["host:calm:think::front"];if(x.talk&&!Object.keys(cast).includes(x.talk))x.talk="host";if(!(typeof x.big==="string"||(Array.isArray(x.big)&&x.big.every(v=>typeof v==="string"))))x.big=x.say.slice(0,16)||s.title;return x});
+ return s;
+}
 function validateStory(s){const errors=[],bases=["man_young","woman_young","ghost_f","villager_old_f","grandma"],bgs=["village_night","forest_night","th_house","th_stilt_night","th_room","haunted","graveyard","forest","village","temple","market","street_night"],moves=["push","pull","left","right","up","down","crash","dutch"],views=["full","mid","close"],music=["mystery","scary","tense","calm","warm","happy","funny","sad","hype","title","none"];if(!s||typeof s!=="object"||!s.title||!["portrait","landscape"].includes(s.orient)||!s.cast||!Array.isArray(s.shots)||s.shots.length<12||s.shots.length>18)errors.push("โครงสร้าง Story JSON ไม่ครบ");const keys=Object.keys(s?.cast||{});if(s?.cover?.who&&!keys.includes(s.cover.who))errors.push("ปกอ้างตัวละครที่ไม่มี");for(const who of s?.end?.who||[])if(!keys.includes(who))errors.push("ฉากจบอ้างตัวละครที่ไม่มี");for(const [k,v] of Object.entries(s?.cast||{}))if(!bases.includes(v.base))errors.push("cast "+k+" ใช้ตัวละครที่ไม่มีในชุด");let totalChars=0;for(let i=0;i<(s?.shots||[]).length;i++){const x=s.shots[i],say=String(x.say||"").trim();totalChars+=say.length;if(!say)errors.push("ช็อต "+(i+1)+" ไม่มี say");if(i===0&&!/(ไหม|ทำไม|เคยได้ยิน|รู้ไหม|หรือไม่|\?)/.test(say))errors.push("ช็อตแรกต้องเป็น Hook เปิดด้วยคำถามหรือปมที่ชวนสงสัย");if(say.length<12||say.length>120)errors.push("ช็อต "+(i+1)+" ความยาวบทพูดไม่เหมาะสม");if(/[A-Za-z0-9๐-๙]/.test(say))errors.push("ช็อต "+(i+1)+" บทพูดต้องเป็นภาษาไทย ไม่มีอักษรอังกฤษหรือตัวเลข");if(x.bg&&!bgs.includes(x.bg))errors.push("ช็อต "+(i+1)+" ใช้ฉากที่ไม่มีใน Story Pack");if(!views.includes(x.view))errors.push("ช็อต "+(i+1)+" ใช้ view ที่ไม่มี");if(!moves.includes(x.move))errors.push("ช็อต "+(i+1)+" ใช้การเคลื่อนกล้องที่ไม่มี");if(!music.includes(x.music))errors.push("ช็อต "+(i+1)+" ใช้เพลงที่ไม่มี");if(!Array.isArray(x.who))errors.push("ช็อต "+(i+1)+" ต้องมี who เป็น array");for(const who of x.who||[])if(!keys.includes(String(who).split(":")[0]))errors.push("ช็อต "+(i+1)+" อ้าง cast ที่ไม่มี")}if(totalChars<400)errors.push("บทสั้นเกินไป ต้องเล่ารายละเอียดให้ครบ ไม่ยืดด้วยคำซ้ำ");return errors.slice(0,15)}
 async function generateStory(e,topic,opts={}){
  const orient=opts.orient==="landscape"?"landscape":"portrait";
@@ -32,7 +62,7 @@ who ต้องอ้าง cast key ที่มีอยู่เท่าน
 ห้ามสร้าง field เพิ่ม ห้ามส่ง prose หรือ Markdown นอก JSON. หากเป็นตำนาน/ความเชื่อ ให้ระบุเป็นเรื่องเล่าหรือความเชื่อ ไม่กล่าวอ้างว่าเป็นข้อเท็จจริง.`;
  let raw=await ai(e,prompt),story=null,last="";
  for(let n=0;n<2;n++){
-  try{story=parseStoryResponse(raw);const errs=validateStory(story);if(errs.length)throw Error(errs.join("; "));return story}
+  try{story=normalizeStory(parseStoryResponse(raw),topic,orient);const errs=validateStory(story);if(errs.length)throw Error(errs.join("; "));return story}
   catch(err){last=String(err);if(n===1)throw Error("Story JSON ไม่ผ่านการตรวจ: "+last);raw=await ai(e,"แก้ Story JSON นี้ให้ผ่านกฎทั้งหมด โดยคงเนื้อเรื่องไว้ ห้ามเปลี่ยน schema, cast, scene IDs, camera moves, views หรือ music enums. ส่ง JSON สมบูรณ์เท่านั้น. ปัญหา: "+last+". JSON: "+String(raw))}
  }
  throw Error("Story JSON ไม่ผ่านการตรวจ");
