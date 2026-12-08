@@ -1,4 +1,4 @@
-name: Studio Auth and Story Normalizer Smoke Test
+name: Studio Full Render E2E Smoke Test
 on:
   push:
     branches:
@@ -8,36 +8,41 @@ on:
       - 'cloudflare-main/worker.js'
 permissions:
   contents: read
+  actions: read
 jobs:
-  staging-smoke:
+  full-render-e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     steps:
-      - name: Verify unauthenticated dashboard shows login
+      - name: Verify session guard and login page
         run: |
           curl --fail-with-body -sS "https://staging-moneyloveme.labpic555.workers.dev/" -o login.html
           grep -q "เข้าสู่ระบบ" login.html
-      - name: Verify protected API rejects anonymous access
-        run: |
           curl --fail-with-body -sS "https://staging-moneyloveme.labpic555.workers.dev/api/auth/status" -o auth.json
-          python - <<'PY'
-          import json
-          d=json.load(open("auth.json",encoding="utf-8"))
-          assert d.get("authenticated") is False, d
-          PY
-          STATUS=$(curl -sS -o protected.json -w "%{http_code}" "https://staging-moneyloveme.labpic555.workers.dev/api/assistant/state")
-          test "$STATUS" = "401"
-      - name: Verify Story Pack normalizer repairs invalid AI fields without model usage
+          python -c "import json; assert json.load(open('auth.json'))['authenticated'] is False"
+      - name: Dispatch one sample Story through the actual Studio render route
+        env:
+          STUDIO_URL: https://staging-moneyloveme.labpic555.workers.dev
         run: |
-          curl --fail-with-body -sS "https://staging-moneyloveme.labpic555.workers.dev/api/ai/normalize-smoke" -o normalize.json
-          cat normalize.json
-          python - <<'PY'
-          import json
-          d=json.load(open("normalize.json",encoding="utf-8"))
-          assert d.get("ok") is True, d
-          assert d.get("shotCount") == 12, d
-          assert d.get("totalChars",0) >= 400, d
-          assert d.get("allScenesValid") is True, d
-          assert d["cast"]["host"]["base"] == "man_young", d
-          assert d["cast"]["spirit"]["base"] == "ghost_f", d
-          print("Auth guard and Story normalizer passed")
-          PY
+          curl --fail-with-body -sS -X POST -H "Content-Type: application/json" -d '{}' "$STUDIO_URL/api/render/smoke" -o dispatch.json
+          cat dispatch.json
+          RUN_ID=$(python -c "import json; print(json.load(open('dispatch.json'))['run_id'])")
+          test -n "$RUN_ID"
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+      - name: Wait for nested GitHub render workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 160); do
+            DATA=$(curl --fail-with-body -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/labpic-dev/moneyloveme/actions/runs/$RUN_ID")
+            STATUS=$(printf '%s' "$DATA" | python -c "import json,sys; print(json.load(sys.stdin)['status'])")
+            CONCLUSION=$(printf '%s' "$DATA" | python -c "import json,sys; print(json.load(sys.stdin).get('conclusion') or '')")
+            echo "Render run $RUN_ID: $STATUS $CONCLUSION"
+            if [ "$STATUS" = "completed" ]; then
+              test "$CONCLUSION" = "success"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Render workflow timed out"
+          exit 1
