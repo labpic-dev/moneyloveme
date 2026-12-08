@@ -1,4 +1,4 @@
-name: Studio R2 OIDC Upload Smoke Test
+name: Studio R2 OIDC Upload Smoke Test # candidate validation
 on:
   push:
     branches:
