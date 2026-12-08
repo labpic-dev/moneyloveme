@@ -326,12 +326,97 @@ def local_assistant_command(message: str) -> tuple[str | None, dict | None]:
     return None, None
 
 
-def assistant_chat(message: str) -> dict:
+
+
+
+def parse_assistant_plan(answer: str) -> dict:
+    """Parse and strictly validate the structured command returned by Gemini."""
+    raw = re.sub(r"```(?:json)?", "", str(answer or ""), flags=re.I).replace("```", "").strip()
+    decoder = json.JSONDecoder()
+    plan = None
+    for index, char in enumerate(raw):
+        if char == "{":
+            try:
+                value, _ = decoder.raw_decode(raw[index:])
+                if isinstance(value, dict) and value.get("action"):
+                    plan = value
+                    break
+            except json.JSONDecodeError:
+                continue
+    if not plan:
+        raise ValueError("AI ไม่ได้ส่งแผนคำสั่งที่อ่านได้ กรุณาลองพิมพ์ใหม่ให้ชัดเจน")
+    allowed = {"edit_story", "create_clip", "daily_count", "pause", "resume", "add_topic", "delete_topic", "categories", "select_project", "chat"}
+    action = str(plan.get("action") or "").strip()
+    if action not in allowed:
+        raise ValueError("AI เสนอคำสั่งที่ระบบไม่อนุญาต จึงไม่ได้ดำเนินการ")
+    result = {"action": action}
+    for key in ("instruction", "topic", "project_id", "reply"):
+        value = plan.get(key)
+        if value is not None:
+            result[key] = str(value).strip()[:1000]
+    if action == "daily_count":
+        result["daily_count"] = max(1, min(10, int(plan.get("daily_count") or 1)))
+    if action == "categories":
+        values = plan.get("categories") or []
+        if not isinstance(values, list):
+            raise ValueError("รายการหมวดหมู่ไม่ถูกต้อง")
+        result["categories"] = [str(x).strip()[:80] for x in values[:12] if str(x).strip()]
+        if not result["categories"]:
+            raise ValueError("ไม่พบหมวดหมู่ที่ต้องการตั้งค่า")
+    if action in ("edit_story",) and not result.get("instruction"):
+        raise ValueError("AI ไม่สามารถสรุปคำสั่งแก้บทได้")
+    if action in ("create_clip", "add_topic", "delete_topic") and not result.get("topic"):
+        raise ValueError("AI ไม่พบชื่อหัวข้อที่ต้องการ")
+    return result
+
+
+def execute_assistant_plan(plan: dict, project_id: str | None = None) -> dict:
+    """Execute only allowlisted actions; Gemini output is never executed as code."""
+    if not isinstance(plan, dict):
+        raise ValueError("ไม่พบแผนคำสั่งจาก AI")
+    plan = parse_assistant_plan(json.dumps(plan, ensure_ascii=False))
+    action = plan["action"]
+    projects = list_projects()
+    if action == "select_project":
+        target = plan.get("project_id") or ""
+        selected = next((x for x in projects if x["id"] == target), None)
+        if not selected:
+            raise ValueError("AI เลือกโปรเจกต์ที่ไม่มีอยู่ จึงไม่ได้เปลี่ยนโปรเจกต์")
+        return {"reply": f"เลือกโปรเจกต์ ‘{selected['name']}’ แล้วครับ", "project": selected}
+    if action == "chat":
+        reply = plan.get("reply") or "พร้อมช่วยจัดการงานใน Studio ครับ ระบุสิ่งที่ต้องการแก้หรือโปรเจกต์ที่ต้องการได้เลย"
+        state = load_assistant_state()
+        assistant_message(state, "assistant", reply)
+        save_assistant_state(state)
+        return {"reply": reply}
+    if action == "edit_story":
+        command = "แก้บท " + plan["instruction"]
+    elif action == "create_clip":
+        command = "สร้างคลิปเรื่อง " + plan["topic"]
+    elif action == "daily_count":
+        command = f"วันละ {plan['daily_count']} คลิป"
+    elif action == "pause":
+        command = "หยุดตารางอัตโนมัติ"
+    elif action == "resume":
+        command = "เปิดตารางอัตโนมัติ"
+    elif action == "add_topic":
+        command = "เพิ่มหัวข้อ " + plan["topic"]
+    elif action == "delete_topic":
+        command = "ลบหัวข้อ " + plan["topic"]
+    elif action == "categories":
+        command = "เปลี่ยนแนวเป็น " + ", ".join(plan["categories"])
+    else:
+        raise ValueError("คำสั่งนี้ยังไม่รองรับ")
+    return assistant_chat(command, project_id=project_id, record_user=False)
+
+
+def assistant_chat(message: str, project_id: str | None = None, record_user: bool = True) -> dict:
     text = str(message or "").strip()
     if not text or len(text) > 2000:
         raise ValueError("พิมพ์ข้อความ 1–2,000 ตัวอักษรได้เลย")
     state = load_assistant_state()
-    assistant_message(state, "user", text)
+    if record_user:
+        assistant_message(state, "user", text)
     intent, payload = local_assistant_command(text)
     if intent == "daily_count":
         state["schedule"]["daily_count"] = payload["daily_count"]
@@ -363,7 +448,10 @@ def assistant_chat(message: str) -> dict:
         state["categories"] = payload["categories"]
         reply = "ปรับหมวดเนื้อหาเป็น " + " · ".join(payload["categories"]) + " แล้วครับ"
     elif intent == "edit_story":
-        latest = next((x for x in list_projects() if (project_path(x["id"]) / "story.json").exists()), None)
+        available_projects = list_projects()
+        latest = next((x for x in available_projects if x["id"] == project_id and (project_path(x["id"]) / "story.json").exists()), None) if project_id else None
+        if latest is None:
+            latest = next((x for x in available_projects if (project_path(x["id"]) / "story.json").exists()), None)
         if not latest:
             reply = "ยังไม่พบเรื่องที่มีบทให้แก้ครับ ลองสั่ง ‘สร้างเรื่อง ตำนานผีกะ’ ก่อน"
             assistant_message(state, "assistant", reply)
@@ -390,6 +478,9 @@ def assistant_chat(message: str) -> dict:
             backup = p / "work" / ("story_backup_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".json")
             backup.write_text(json.dumps(original, ensure_ascii=False, indent=2), encoding="utf-8")
             story_file.write_text(json.dumps(revised, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            # Editing spoken text invalidates generated narration and timing; force a fresh voice pass.
+            (p / "work" / "timeline.json").unlink(missing_ok=True)
+            (p / "work" / "narration.wav").unlink(missing_ok=True)
             saved = load_assistant_state()
             assistant_message(saved, "assistant", f"แก้บท ‘{revised.get('title', latest['name'])}’ ตามคำสั่งแล้ว และเก็บสำรองบทเดิมไว้")
             save_assistant_state(saved)
@@ -546,12 +637,25 @@ def assistant_chat(message: str) -> dict:
                   "ห้ามอ้างว่าคุณได้เปลี่ยนการตั้งค่าหรือทำงานในเครื่องแล้ว; Studio จะเป็นผู้ดำเนินการคำสั่งที่รองรับเท่านั้น. "
                   f"คำสั่งจากผู้ใช้: {text}\nตอบกลับโดยตรง ไม่เกิน 180 คำ")
         def work(log):
-            answer = ask(prompt, profile, log, timeout=360)
-            saved = load_assistant_state()
-            assistant_message(saved, "assistant", answer)
-            save_assistant_state(saved)
-            return {"reply": answer}
-        jid = _start_callable_job("assistant-chat", work)
+            projects = list_projects()
+            project_context = next((x for x in projects if x["id"] == project_id), None) if project_id else None
+            planner_prompt = (
+                "คุณเป็นตัวแปลงคำสั่งสำหรับ Money Love Me Studio ไม่ใช่แชตบอตทั่วไป. "
+                "อ่านคำสั่งภาษาไทยแล้วเลือกการกระทำที่ระบบรองรับเท่านั้น. ตอบเป็น JSON object เดียว ห้าม Markdown. "
+                "Schema: {\\"action\\":\\"edit_story|create_clip|daily_count|pause|resume|add_topic|delete_topic|categories|select_project|chat\\",\\"instruction\\":\\"...\\",\\"topic\\":\\"...\\",\\"daily_count\\":1,\\"categories\\":[...],\\"project_id\\":\\"...\\",\\"reply\\":\\"...\\"}. "
+                "edit_story ใช้เมื่อผู้ใช้สั่งแก้เนื้อหาบท/ฉาก/บทพูด/โทน/ความยาว/ตัวละคร โดย instruction ต้องสรุปการแก้ให้ครบและไม่แต่งเพิ่มนอกคำสั่ง. "
+                "create_clip ใช้เมื่อผู้ใช้สั่งผลิตคลิปใหม่. daily_count ใช้เมื่อปรับจำนวนคลิปต่อวัน. pause/resume ใช้เปิดปิดตาราง. "
+                "add_topic/delete_topic ใช้จัดการคลังหัวข้อ. categories ใช้เปลี่ยนหมวด. select_project ใช้เมื่อผู้ใช้ต้องการเลือกโปรเจกต์. "
+                "ถ้าเป็นการถามทั่วไปหรือคำสั่งไม่ชัด ให้ใช้ action=chat และตอบใน reply โดยห้ามอ้างว่าดำเนินการแล้ว. "
+                "ห้ามคิดคำสั่งใหม่ที่ไม่อยู่ในรายการ และห้ามส่ง project_id ที่ไม่มีในรายการ. "
+                f"โปรเจกต์ที่เลือกอยู่: {json.dumps(project_context, ensure_ascii=False)}\\n"
+                f"โปรเจกต์ที่มี: {json.dumps(projects[:30], ensure_ascii=False)}\\n"
+                f"คำสั่งผู้ใช้: {text}\\nส่ง JSON เท่านั้น."
+            )
+            answer = ask(planner_prompt, profile, log, timeout=240)
+            plan = parse_assistant_plan(answer)
+            return {"plan": plan}
+        jid = _start_callable_job("assistant-agent-plan", work)
         save_assistant_state(state)
         return {"reply": "", "job_id": jid, "state": state}
     assistant_message(state, "assistant", reply)
@@ -1213,7 +1317,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/assistant/chat":
                 d = self._body_json()
-                self._json(assistant_chat(d.get("message", "")))
+                self._json(assistant_chat(d.get("message", ""), d.get("project_id")))
+                return
+            if u.path == "/api/assistant/execute":
+                d = self._body_json()
+                self._json(execute_assistant_plan(d.get("plan") or {}, d.get("project_id")))
                 return
             if u.path == "/api/assistant/connect":
                 profile = SETTINGS / "gemini-browser-profile"
