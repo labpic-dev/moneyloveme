@@ -166,7 +166,7 @@ jobs:
           from pathlib import Path
           story = json.loads(Path("runtime/project/story.json").read_text(encoding="utf-8"))
           script = "".join(
-              re.sub(r"[^\\w]+", "", unicodedata.normalize("NFKC", str(s.get("say") or "")).casefold())
+              re.sub(r"[^\w]+", "", unicodedata.normalize("NFKC", str(s.get("say") or "")).casefold())
               for s in (story.get("shots") or []) if isinstance(s, dict)
           )
           marker = {
