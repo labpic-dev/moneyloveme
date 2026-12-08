@@ -21,7 +21,7 @@ def main() -> None:
     if not shots:
         raise SystemExit("Story JSON ไม่มี shots")
 
-    output = args.project / "work" / "gemini_tts_full.wav"
+    output = args.project / "work" / "narration_source.wav"
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists() and output.stat().st_size > 1200:
         print("พบเสียงที่ cache ไว้แล้ว · ไม่เรียก TTS ซ้ำ")
