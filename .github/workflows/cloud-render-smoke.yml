@@ -1,0 +1,45 @@
+name: Studio Render Smoke Test
+on:
+  push:
+    branches:
+      - studio-release-candidate-20261208
+    paths:
+      - '.github/workflows/cloud-render-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  render-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+          python -m pip install --upgrade pip
+          pip install numpy scipy playwright
+          python -m playwright install --with-deps chromium
+      - name: Prepare sample project
+        run: |
+          mkdir -p runtime/project/work runtime/project/output
+          unzip -q resources/cartoon-story-pack.zip -d runtime/pack
+          cp samples/ผีกะ_story.json runtime/project/story.json
+      - name: Validate story and render cover/contact sheet
+        run: |
+          python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
+          python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
+          test -s runtime/project/output/ปก.jpg
+          test -s runtime/project/work/sheet_01.jpg
+      - name: Upload preview proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-render-smoke-preview
+          path: |
+            runtime/project/output/ปก.jpg
+            runtime/project/work/sheet_*.jpg
+          if-no-files-found: error
+          retention-days: 7
