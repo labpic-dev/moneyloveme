@@ -87,10 +87,10 @@
 <div class="status" id="systemStatus"><span class="pill">กำลังตรวจระบบ...</span></div>
 <div class="grid">
 <section class="card wide" id="assistantCard">
-  <div class="head"><div class="heading"><div class="step">✦</div><div><h2>ผู้ช่วยประจำช่อง</h2><div class="hint">พิมพ์สิ่งที่ต้องการได้เลย เช่น “สร้างคลิปเรื่องตำนานผีกะ”</div></div></div><span class="pill">AI Assistant</span></div>
+  <div class="head"><div class="heading"><div class="step">✦</div><div><h2>ผู้ช่วยประจำช่อง</h2><div class="hint">เลือกโปรเจกต์ แล้วสั่ง AI ให้สร้าง แก้บท ทำเสียง หรือเรนเดอร์ได้</div></div></div><span class="pill">AI Assistant</span></div>
   <div class="assistant-layout">
   <div class="chatbox">
-    <div class="project-context"><label for="activeProjectSelect">โปรเจกต์ที่กำลังควบคุม</label><select id="activeProjectSelect"><option value="">ยังไม่มีโปรเจกต์</option></select><span class="connection-state" id="aiConnectionState">AI พร้อมรับคำสั่ง</span></div>
+    <div class="project-context"><label for="activeProjectSelect">โปรเจกต์ที่กำลังควบคุม</label><select id="activeProjectSelect"><option value="">ยังไม่มีโปรเจกต์</option></select><span class="connection-state" id="aiConnectionState">ต้องเชื่อมต่อ AI ครั้งแรก</span></div>
     <div class="chatmessages" id="chatMessages"><div class="bubble assistant">สวัสดีครับ วันนี้อยากให้ Studio ช่วยอะไรดี? พิมพ์ “สร้างคลิปเรื่องตำนานผีกะ” แล้วระบบจะเขียนบท สร้างเสียง และ Render ให้อัตโนมัติ</div></div>
     <div class="chips"><button class="chip" type="button" data-chat="วันละ 3 คลิป">วันละ 3 คลิป</button><button class="chip" type="button" data-chat="เพิ่มหัวข้อ ตำนานแอตแลนติส">เพิ่มหัวข้อ</button><button class="chip" type="button" data-chat="สร้างคลิปเรื่อง ตำนานผีกะ">สร้างคลิปตัวอย่าง</button><button class="chip" type="button" data-chat="แก้บทให้เปิดเรื่องน่าติดตามขึ้นและคงเนื้อหาเดิม">แก้บท</button><button class="chip" type="button" data-chat="สร้างเสียงใหม่จากบทของโปรเจกต์นี้">ทำเสียงใหม่</button><button class="chip" type="button" data-chat="เรนเดอร์โปรเจกต์นี้เป็น MP4">เรนเดอร์</button><button class="chip" type="button" data-chat="หยุดตารางอัตโนมัติ">หยุดตาราง</button></div>
     <div class="chatentry"><input id="chatInput" placeholder="เช่น แก้บทให้หลอนขึ้น / ทำเสียงใหม่ / เรนเดอร์คลิป…"><button id="sendChat" type="button">ส่งคำสั่ง</button></div>
