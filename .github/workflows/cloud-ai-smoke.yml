@@ -1,8 +1,8 @@
-name: Studio Cloudflare AI Story Smoke Test # Gemma 4 strict JSON validation
+name: Studio Gemma Story Diagnostic # Gemma 4 strict JSON validation retry
 on:
   push:
     branches:
-      - studio-release-candidate-20261208
+      - main
     paths:
       - '.github/workflows/cloud-ai-smoke.yml'
 permissions:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Generate one test Story JSON through the Worker AI binding
         run: |
-          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/smoke4" -o story-result.json
+          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/debugstory" -o story-result.json
           cat story-result.json
           python - <<'PY'
           import json,re
