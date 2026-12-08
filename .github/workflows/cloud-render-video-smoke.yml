@@ -1,0 +1,63 @@
+name: Studio MP4 Render Smoke Test
+on:
+  push:
+    branches:
+      - studio-release-candidate-20261208
+    paths:
+      - '.github/workflows/cloud-render-video-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  render-video-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+          python -m pip install --upgrade pip
+          pip install numpy scipy playwright
+          python -m playwright install --with-deps chromium
+      - name: Prepare sample project and silent narration test fixture
+        run: |
+          mkdir -p runtime/project/work runtime/project/output
+          unzip -q resources/cartoon-story-pack.zip -d runtime/pack
+          cp samples/ผีกะ_story.json runtime/project/story.json
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          project=Path("runtime/project")
+          shots=json.loads((project/"story.json").read_text(encoding="utf-8"))["shots"]
+          lead,gap,duration,tail=0.25,0.35,0.8,2.0
+          lines=[]
+          cursor=lead
+          for _ in shots:
+              lines.append({"t0":round(cursor,3),"t1":round(cursor+duration,3),"spans":[[round(cursor,3),round(cursor+duration,3)]]})
+              cursor+=duration+gap
+          total=cursor-gap+tail
+          subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i","anullsrc=r=48000:cl=mono","-t",str(total),"-c:a","pcm_s16le",str(project/"work"/"narration.wav")],check=True)
+          (project/"work"/"timeline.json").write_text(json.dumps({"lines":lines,"end":lines[-1]["t1"],"total":round(total,3)},ensure_ascii=False),encoding="utf-8")
+          PY
+      - name: Validate story and render cover/contact sheets
+        run: |
+          python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
+          python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
+      - name: Render MP4 smoke test
+        run: |
+          python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 60 --project runtime/project
+          test -s runtime/project/output/คลิป.mp4
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 runtime/project/output/คลิป.mp4
+      - name: Upload MP4 render proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-mp4-render-smoke
+          path: |
+            runtime/project/output/*.mp4
+            runtime/project/output/ปก.jpg
+          if-no-files-found: error
+          retention-days: 7
