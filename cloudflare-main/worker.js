@@ -122,6 +122,14 @@ if(u.pathname==="/api/youtube/callback"&&req.method==="GET"){
 }
 if(u.pathname==="/api/youtube/finish"){ctx?.waitUntil(publishPending(e,u.origin));return Response.redirect(u.origin+"/",302)}
 if(u.pathname==="/api/youtube/status")return json(await youtubeStatus(e,u.origin));
+if(u.pathname==="/api/youtube/upload"&&req.method==="POST"){
+ const b=await req.json().catch(()=>({})),project=String(b.project||""),variant=b.variant==="shorts"?"shorts":"long";
+ if(!/^[a-zA-Z0-9_-]{8,80}$/.test(project))return json({error:"ไม่พบโปรเจกต์"},400);
+ const job={job_id:crypto.randomUUID(),kind:"youtube-upload",status:"running",project,variant,started_at:Date.now(),log:["เริ่มเผยแพร่ "+variant+" ไปยัง YouTube"]};
+ await writeJson(e,key("jobs/"+job.job_id+".json"),job);
+ ctx?.waitUntil((async()=>{try{const result=await publishVariant(e,u.origin,project,variant);job.status=result.publish_status==="published"?"done":"waiting";job.log.push(result.publish_status==="published"?"เผยแพร่ YouTube สำเร็จ":result.publish_status==="awaiting_youtube_auth"?"รอเชื่อม YouTube OAuth":"สถานะ: "+result.publish_status);job.result=result;await writeJson(e,key("jobs/"+job.job_id+".json"),job)}catch(err){job.status="failed";job.log.push(String(err.message||err));await writeJson(e,key("jobs/"+job.job_id+".json"),job)}})());
+ return json({job_id:job.job_id});
+}
 if(u.pathname==="/api/production/status"&&req.method==="POST"){
  const b=await req.json().catch(()=>({})),task=await readJson(e,key("tts-jobs/"+String(b.tts_job_id||"")+".json"),null);if(!task||!b.tts_token||b.tts_token!==task.token||Date.now()-task.created_at>14400000)return json({error:"unauthorized"},401);
  const project=String(b.project_id||task.project||""),variant=b.variant==="shorts"?"shorts":b.variant==="long"?"long":null;if(!project||!variant||!["ready","failed"].includes(b.status))return json({error:"invalid_status"},400);
@@ -161,14 +169,14 @@ function shotEmotion(shot,index,total){
 async function synthesizeEleven(e,task){
  if(!e.ELEVENLABS_API_KEY)throw Error("ElevenLabs API Key ไม่พร้อมใช้งาน");
  const shots=task.story?.shots||[];if(!shots.length)throw Error("Story ไม่มีฉากสำหรับเสียงพากย์");
- const script=shots.map((shot,i)=>shotEmotion(shot,i,shots.length)+" "+String(shot.tts||shot.say||"").replace(/\\s+/g," ").trim()).join("\\n\\n");
+ const script=shots.map((shot,i)=>shotEmotion(shot,i,shots.length)+" "+String(shot.tts||shot.say||"").replace(/\\s+/g," ").trim()).join("\n\n");
  if(!script.trim()||script.length>10000)throw Error("บทพากย์เกินขีดจำกัด Eleven v4 10,000 ตัวอักษร");
  let saved=await readJson(e,key("dashboard/elevenlabs-voice.json"),null),voiceId=saved?.voice_id||e.ELEVENLABS_VOICE_ID;
  if(!voiceId){
   const list=await fetch("https://api.elevenlabs.io/v2/voices?page_size=100",{headers:{"xi-api-key":e.ELEVENLABS_API_KEY}});
   const catalog=await list.json().catch(()=>({}));if(!list.ok)throw Error("อ่านเสียง ElevenLabs ไม่สำเร็จ ("+list.status+"): "+String(catalog.detail?.message||catalog.detail||""));
   const voices=catalog.voices||[];if(!voices.length)throw Error("ไม่พบเสียงในบัญชี ElevenLabs");
-  const chosen=voices.find(v=>String(v.category||"").toLowerCase().includes("cloned"))||voices.find(v=>/thai|thailand|ไทย/i.test(JSON.stringify(v.labels||{})+" "+String(v.name||"")))||voices[0];
+  const chosen=voices.find(v=>/thai|thailand|ไทย/i.test(JSON.stringify(v.labels||{})+" "+String(v.name||"")+" "+String(v.description||"")))||voices.find(v=>String(v.category||"").toLowerCase().includes("cloned"))||voices[0];
   voiceId=chosen.voice_id;saved={voice_id:voiceId,name:chosen.name,category:chosen.category,selected_at:new Date().toISOString()};await writeJson(e,key("dashboard/elevenlabs-voice.json"),saved);
  }
  const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=pcm_24000",{method:"POST",headers:{"xi-api-key":e.ELEVENLABS_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({text:script,model_id:"eleven_v4",voice_settings:{stability:0.38,similarity_boost:0.78}})});
@@ -195,6 +203,7 @@ return json({error:"Not found",path:u.pathname},404)},
 async scheduled(controller,e,ctx){
  ctx.waitUntil((async()=>{
   const state=await readJson(e,key("assistant/state.json"),{topics:[],topic_status:{},schedule:{enabled:true}});if(state.schedule?.enabled===false)return;
+  const youtube=await youtubeToken(e,"https://moneyloveme.labpic555.workers.dev");if(!youtube){console.log("Hourly production skipped: YouTube OAuth is not connected");return;}
   const lock=await readJson(e,key("scheduler/hourly-lock.json"),{at:0});if(Date.now()-Number(lock.at||0)<55*60*1000)return;
   const jobs=await e.MEDIA.list({prefix:key("jobs/")});for(const item of jobs.objects||[]){if(!item.key.endsWith(".json"))continue;const j=await readJson(e,item.key,null);if(j?.kind==="assistant-create-clip"&&j.status==="running"&&Date.now()-Number(j.started_at||0)<6*60*60*1000)return;}
   const used=Object.keys(state.topic_status||{}),ideas=["เรือแมรีเซเลสต์ ปริศนาเรือไร้ลูกเรือ","เมืองใต้ดินคัปปาโดเกียที่ซ่อนผู้คน","อาณานิคมโรอาโนกที่หายไป","ตำนานผีกะและความเชื่อล้านนา","สามเหลี่ยมเบอร์มิวดากับหลักฐานที่ตรวจสอบได้","ห้องลับในปราสาทยุโรปยุคกลาง","แอตแลนติส เมืองที่อาจเป็นเพียงตำนาน","รหัสวอยนิช หนังสือที่ยังอ่านไม่ออก","ประภาคารเอไลอันมอร์ ปริศนาผู้เฝ้าหายไป","ทะเลสาบที่เปลี่ยนสีอย่างลึกลับ","ตำนานนครใต้บาดาลของไทย","การเดินทางครั้งสุดท้ายของเรือสำรวจ"];
