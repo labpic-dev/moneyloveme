@@ -10,9 +10,6 @@ on:
   pull_request:
     branches:
       - studio-release-candidate-20261208
-  pull_request:
-    branches:
-      - studio-release-candidate-20261208
   workflow_dispatch:
 permissions:
   contents: read
