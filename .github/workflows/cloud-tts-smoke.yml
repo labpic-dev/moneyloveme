@@ -1,0 +1,24 @@
+name: Studio Google TTS Smoke Test
+on:
+  push:
+    branches:
+      - studio-release-candidate-20261208
+    paths:
+      - '.github/workflows/cloud-tts-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  tts-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request one fixed Thai TTS sample from staging Worker
+        run: |
+          curl --fail-with-body -sS "https://moneyloveme-staging.labpic555.workers.dev/api/tts/smoke" -o smoke.wav
+          test -s smoke.wav
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 smoke.wav
+      - name: Upload TTS proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-google-tts-smoke
+          path: smoke.wav
+          retention-days: 3
