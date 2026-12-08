@@ -1,4 +1,4 @@
-name: Studio Gemma normalized Story validation retry # Gemma 4 strict JSON validation retry
+name: Studio Gemma normalized Story validation retry 2 # Gemma 4 strict JSON validation retry
 on:
   push:
     branches:
