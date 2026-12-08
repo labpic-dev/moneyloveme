@@ -72,7 +72,7 @@ async function generateStoryPair(e,topic,opts={}){
  return pair;
 }
 
-function makeShortStoryfunction makeShortStory(longStory){
+function makeShortStory(longStory){
  const n=longStory.shots.length,positions=[0,1,2,.18,.27,.36,.45,.55,.64,.73,.82,n-2,n-1];
  const indexes=[...new Set(positions.map((x,i)=>typeof x==="number"&&x<1?Math.round(x*(n-1)):x))].sort((a,b)=>a-b);
  const short={...longStory,orient:"portrait",title:String(longStory.title||"เรื่องเล่า")+" · สรุปเรื่องในคลิปสั้น",
@@ -122,7 +122,7 @@ async function createStoryJob(e,topic,opts={}){
  await writeJson(e,key("jobs/"+parent.job_id+".json"),parent);return parent;
 }
 
-async function listProjectsasync function listProjects(e){const l=await e.MEDIA.list({prefix:"studio/projects/"}),out=[];for(const o of l.objects||[])if(o.key.endsWith("/project.json")){const p=await readJson(e,o.key,{});out.push({id:p.id||o.key.split("/")[2],name:p.name||"Untitled",video:!!p.video})}return out}
+async function listProjects(e){const l=await e.MEDIA.list({prefix:"studio/projects/"}),out=[];for(const o of l.objects||[])if(o.key.endsWith("/project.json")){const p=await readJson(e,o.key,{});out.push({id:p.id||o.key.split("/")[2],name:p.name||"Untitled",video:!!p.video})}return out}
 async function youtubeConfig(e,origin){
  const cfg=await readJson(e,key("dashboard/youtube-client.json"),null);
  if(!cfg?.client_id||!cfg?.client_secret)throw Error("ยังไม่ได้อัปโหลด OAuth Web Client JSON");
@@ -224,7 +224,7 @@ function dialogueDirection(line){
  return "["+direction+", "+voiceTag(line.emotion,"curious")+"]";
 }
 
-async function synthesizeElevenasync function synthesizeEleven(e,task){
+async function synthesizeEleven(e,task){
  if(!e.ELEVENLABS_API_KEY)throw Error("ElevenLabs API Key ไม่พร้อมใช้งาน");
  const shots=task.story?.shots||[];if(!shots.length)throw Error("Story ไม่มีฉากสำหรับเสียงพากย์");
  const script=shots.flatMap((shot,i)=>{
