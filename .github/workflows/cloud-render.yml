@@ -9,11 +9,11 @@ on:
       story_file:
         description: Repository story file fallback
         required: false
-        default: 'samples/ผีกะ_story.json'
+        default: ''
       project_id:
         description: Studio project ID
         required: false
-        default: 'test-project'
+        default: ''
       tts_job_id:
         description: One-time TTS job ID
         required: false
@@ -35,7 +35,7 @@ permissions:
   actions: read
   id-token: write
 concurrency:
-  group: money-love-me-render-${{ github.event.inputs.project_id || github.run_id }}-${{ github.event.inputs.variant || 'long' }}
+  group: money-love-me-render-${{ github.event.inputs.project_id || github.run_id }}-${{ github.event.inputs.variant }}
   cancel-in-progress: false
 jobs:
   render:
@@ -43,6 +43,35 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Fail fast on incomplete or unsafe production inputs
+        env:
+          STORY_FILE: ${{ github.event.inputs.story_file }}
+          STORY_JSON: ${{ github.event.inputs.story_json }}
+          PROJECT_ID: ${{ github.event.inputs.project_id }}
+          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
+          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TTS_JOB_ID" ] || [ -z "$TTS_TOKEN" ]; then
+            echo "::error::Production render requires a valid one-time TTS job ID and token. No render was started."
+            exit 2
+          fi
+          if [ -z "$PROJECT_ID" ] || [ "$PROJECT_ID" = "test-project" ]; then
+            echo "::error::A unique production project_id is required; test-project is blocked."
+            exit 2
+          fi
+          if [ -n "$STORY_JSON" ] && [ -n "$STORY_FILE" ]; then
+            echo "::error::Provide story_json OR story_file, not both."
+            exit 2
+          fi
+          if [ -z "$STORY_JSON" ] && [ -z "$STORY_FILE" ]; then
+            echo "::error::A reviewed story_json or explicit story_file is required; sample fallback is disabled."
+            exit 2
+          fi
+          if [ -n "$STORY_FILE" ] && [ ! -f "$STORY_FILE" ]; then
+            echo "::error::Requested story_file does not exist: $STORY_FILE"
+            exit 2
+          fi
       - name: Mask temporary TTS job credential
         env:
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
@@ -61,9 +90,9 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Prepare project and Cartoon Story Pack
         env:
-          STORY_FILE: ${{ github.event.inputs.story_file || 'samples/ผีกะ_story.json' }}
+          STORY_FILE: ${{ github.event.inputs.story_file }}
           STORY_JSON: ${{ github.event.inputs.story_json }}
-          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          PROJECT_ID: ${{ github.event.inputs.project_id }}
         run: |
           mkdir -p runtime/project/work runtime/project/output
           unzip -q resources/cartoon-story-pack.zip -d runtime/pack
@@ -81,9 +110,9 @@ jobs:
       - name: Upload cover and scene previews to private R2
         env:
           R2_WORKER_URL: https://staging-money-love-me-storage.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          PROJECT_ID: ${{ github.event.inputs.project_id }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
-          VARIANT: ${{ github.event.inputs.variant || 'long' }}
+          VARIANT: ${{ github.event.inputs.variant }}
         run: |
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
           upload() { FILE="$1"; KEY="$2"; TYPE="$3"; ENCODED_KEY=$(python -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$KEY"); curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" --data-binary "@$FILE" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"; }
@@ -91,7 +120,6 @@ jobs:
           upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/work/$VARIANT/ปก.jpg" image/jpeg
           for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$VARIANT/$(basename "$FILE")" image/jpeg; done
       - name: Download one expressive Thai narration track from ElevenLabs v4
-        if: ${{ github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
@@ -114,7 +142,7 @@ jobs:
           python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 60 --project runtime/project
       - name: Name and validate the selected video variant
         env:
-          VARIANT: ${{ github.event.inputs.variant || 'long' }}
+          VARIANT: ${{ github.event.inputs.variant }}
         run: |
           case "$VARIANT" in
             shorts) OUTPUT_NAME="Shorts" ;;
@@ -131,7 +159,7 @@ jobs:
       - name: Upload rendered files as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: money-love-me-${{ github.event.inputs.project_id || github.run_number }}-${{ github.event.inputs.variant || 'long' }}
+          name: money-love-me-${{ github.event.inputs.project_id || github.run_number }}-${{ github.event.inputs.variant }}
           path: |
             runtime/project/output/*.mp4
             runtime/project/output/ปก.jpg
@@ -142,9 +170,9 @@ jobs:
       - name: Upload the selected MP4 to private Cloudflare R2
         env:
           R2_WORKER_URL: https://staging-money-love-me-storage.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          PROJECT_ID: ${{ github.event.inputs.project_id }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
-          VARIANT: ${{ github.event.inputs.variant || 'long' }}
+          VARIANT: ${{ github.event.inputs.variant }}
         run: |
           case "$VARIANT" in
             shorts) OUTPUT_NAME="Shorts" ;;
@@ -158,10 +186,10 @@ jobs:
       - name: Notify Studio that the MP4 passed validation
         env:
           STUDIO_URL: https://moneyloveme.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          PROJECT_ID: ${{ github.event.inputs.project_id }}
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          VARIANT: ${{ github.event.inputs.variant || 'long' }}
+          VARIANT: ${{ github.event.inputs.variant }}
         run: |
           test -n "$TTS_JOB_ID" && test -n "$TTS_TOKEN"
           echo "::add-mask::$TTS_TOKEN"
@@ -171,10 +199,10 @@ jobs:
         if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           STUDIO_URL: https://moneyloveme.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id || 'test-project' }}
+          PROJECT_ID: ${{ github.event.inputs.project_id }}
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          VARIANT: ${{ github.event.inputs.variant || 'long' }}
+          VARIANT: ${{ github.event.inputs.variant }}
         run: |
           echo "::add-mask::$TTS_TOKEN"
           PAYLOAD=$(python -c 'import json,os; print(json.dumps({"project_id":os.environ["PROJECT_ID"],"tts_job_id":os.environ["TTS_JOB_ID"],"tts_token":os.environ["TTS_TOKEN"],"variant":os.environ["VARIANT"],"status":"failed","error":"GitHub Actions render failed; inspect the workflow run logs."}))')
