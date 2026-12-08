@@ -158,19 +158,22 @@ jobs:
         env:
           FINGERPRINT: ${{ steps.dedupe.outputs.fingerprint }}
           TOPIC_KEY: ${{ steps.dedupe.outputs.topic_key }}
-          STORY_TITLE: ${{ fromJSON('"' ) }} 
         run: |
           mkdir -p .moneyloveme/processed
           python - <<'PY'
-          import json, os
+          import json, os, re, unicodedata
           from datetime import datetime, timezone
           from pathlib import Path
           story = json.loads(Path("runtime/project/story.json").read_text(encoding="utf-8"))
+          script = "".join(
+              re.sub(r"[^\\w]+", "", unicodedata.normalize("NFKC", str(s.get("say") or "")).casefold())
+              for s in (story.get("shots") or []) if isinstance(s, dict)
+          )
           marker = {
               "fingerprint": os.environ["FINGERPRINT"],
               "topic_key": os.environ.get("TOPIC_KEY", ""),
               "title": str(story.get("title") or ""),
-              "script": "".join(str(s.get("say") or "") for s in (story.get("shots") or []) if isinstance(s, dict)),
+              "script": script,
               "completed_at": datetime.now(timezone.utc).isoformat(),
               "run_id": os.environ.get("GITHUB_RUN_ID", "")
           }
