@@ -13,20 +13,65 @@ const key=p=>"studio/"+p;
 async function readJson(e,k,f){const o=await e.MEDIA.get(k);if(!o)return f;try{return await o.json()}catch{return f}}
 async function writeJson(e,k,v){await e.MEDIA.put(k,JSON.stringify(v),{httpMetadata:{contentType:"application/json; charset=utf-8"}})}
 async function ai(e,p){if(!e.AI)throw Error("Cloudflare Workers AI ยังไม่เชื่อมต่อ");const r=await e.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast",{messages:[{role:"system",content:"คุณเป็นนักเขียนบทและผู้ช่วยผลิตการ์ตูนเล่าเรื่องภาษาไทย"},{role:"user",content:p}],max_tokens:6500,temperature:.65});return r.response||r.choices?.[0]?.message?.content||JSON.stringify(r)}
-function validateStory(s){const errors=[],bases=["man_young","woman_young","ghost_f","villager_old_f","grandma"],bgs=["village_night","forest_night","th_house","th_stilt_night","th_room","haunted","graveyard","forest","village","temple","market","street_night"],moves=["push","pull","left","right","up","down","crash","dutch"],views=["full","mid","close"],music=["mystery","scary","tense","calm","warm","happy","funny","sad","hype","title","none"];if(!s||typeof s!=="object"||!s.title||!["portrait","landscape"].includes(s.orient)||!s.cast||!Array.isArray(s.shots)||s.shots.length<12||s.shots.length>18)errors.push("โครงสร้าง Story JSON ไม่ครบ");const keys=Object.keys(s?.cast||{});if(s?.cover?.who&&!keys.includes(s.cover.who))errors.push("ปกอ้างตัวละครที่ไม่มี");for(const who of s?.end?.who||[])if(!keys.includes(who))errors.push("ฉากจบอ้างตัวละครที่ไม่มี");for(const [k,v] of Object.entries(s?.cast||{}))if(!bases.includes(v.base))errors.push("cast "+k+" ใช้ตัวละครที่ไม่มีในชุด");let totalChars=0;for(let i=0;i<(s?.shots||[]).length;i++){const x=s.shots[i],say=String(x.say||"").trim();totalChars+=say.length;if(!say)errors.push("ช็อต "+(i+1)+" ไม่มี say");if(i===0&&!/(ไหม|ทำไม|เคยได้ยิน|รู้ไหม|หรือไม่|\?)/.test(say))errors.push("ช็อตแรกต้องเป็น Hook เปิดด้วยคำถามหรือปมที่ชวนสงสัย");if(say.length<12||say.length>120)errors.push("ช็อต "+(i+1)+" ความยาวบทพูดไม่เหมาะสม");if(/[A-Za-z0-9๐-๙]/.test(say))errors.push("ช็อต "+(i+1)+" บทพูดต้องเป็นภาษาไทย ไม่มีอักษรอังกฤษหรือตัวเลข");if(x.bg&&!bgs.includes(x.bg))errors.push("ช็อต "+(i+1)+" ใช้ฉากที่ไม่มีใน Story Pack");if(!views.includes(x.view))errors.push("ช็อต "+(i+1)+" ใช้ view ที่ไม่มี");if(!moves.includes(x.move))errors.push("ช็อต "+(i+1)+" ใช้การเคลื่อนกล้องที่ไม่มี");if(!music.includes(x.music))errors.push("ช็อต "+(i+1)+" ใช้เพลงที่ไม่มี");if(!Array.isArray(x.who))errors.push("ช็อต "+(i+1)+" ต้องมี who เป็น array");for(const who of x.who||[])if(!keys.includes(String(who).split(":")[0]))errors.push("ช็อต "+(i+1)+" อ้าง cast ที่ไม่มี")}if(totalChars<400)errors.push("บทสั้นเกินไป ต้องเล่ารายละเอียดให้ครบ ไม่ยืดด้วยคำซ้ำ");return errors.slice(0,15)}
-async function generateStory(e,topic,opts={}){
- const orient=opts.orient==="landscape"?"landscape":"portrait";
- const minutes=Math.max(.5,Math.min(5,Number(opts.minutes)||5));
- const count=18
- const schema='{"title":"ชื่อเรื่อง","orient":"'+orient+'","brand":"","angles":"auto","music":"mystery","cast":{"host":{"base":"man_young","name":"ผู้เล่า"},"spirit":{"base":"ghost_f","name":"ผีกะ"}},"cover":{"who":"host","mood":"shock","tag":"คำสั้น","big":["คำดึงดูด","คำหักมุม"],"bg":"purple"},"shots":[{"say":"ประโยคภาษาไทยที่ผู้เล่าพูดจริง","bg":"village_night","who":["host:shock:walk_in::front"],"view":"mid","move":"push","music":"mystery","big":"คำสั้น"}],"caption":{"titles":["ชื่อคลิป"],"description":"คำอธิบาย","question":"คำถามชวนคุย","disclosure":"เป็นตำนานหรือความเชื่อ ไม่ใช่ข้อเท็จจริงที่ยืนยันแล้ว","hashtags":["ตำนานไทย"]},"end":{"who":["host"],"text":"ประโยคปิดเรื่อง"}}';
- const prompt="เขียนบทการ์ตูนเล่าเรื่องสำหรับช่อง Podcastology โดยใช้ Cartoon Story Pack. หัวข้อ: "+topic+". แนว: "+(opts.genre||"ตำนานและความลี้ลับ")+". ความยาวประมาณ "+minutes+" นาที จำนวน "+count+" shots. รูปแบบ "+orient+". ส่ง JSON object เท่านั้น ห้าม Markdown. ใช้ schema นี้อย่างเคร่งครัดและห้ามเปลี่ยนชนิดข้อมูลของแต่ละ field: "+schema+".\n"+
- "ข้อกำหนด: cast ต้องเป็น object ไม่ใช่ array. ทุก shot ต้องมี say,bg,who,view,move,music,big. say เป็นบทพากย์ไทยล้วน 85-120 ตัวอักษรต่อช็อต ห้ามอักษรอังกฤษและตัวเลข. เล่าเป็นเรื่องต่อเนื่อง ไม่ใช่ bullet. ช็อตแรกต้องเปิดด้วยคำถามที่ชวนสงสัย เช่น เคยได้ยินไหม หรือ รู้ไหม ห้ามเปิดด้วย เมื่อครั้งหนึ่ง หรือ กาลครั้งหนึ่ง. เนื้อหาแต่ละช็อต 85-120 ตัวอักษร และรวมบทพากย์ประมาณ 1,700-2,200 ตัวอักษร. กลางเรื่องเพิ่มหลักฐาน/ปม มีจุดพลิกที่มีเหตุผล และจบด้วย payoff. ใช้ภาพการกระทำที่ตรงกับ narration เปลี่ยนฉากและท่าทาง ไม่ให้ตัวละครยืนพูดซ้ำ. ใช้ base ตัวละครได้เฉพาะ man_young,woman_young,ghost_f,villager_old_f,grandma. ใช้ฉากได้เฉพาะ village_night,forest_night,th_house,th_stilt_night,th_room,haunted,graveyard,forest,village,temple,market,street_night. who ต้องอ้าง cast key ที่มีอยู่และใช้ท่าพื้นฐานที่ Story Pack รองรับ. move เลือก push,pull,left,right,up,down,crash,dutch. view เลือก full,mid,close. music เลือก mystery,scary,tense,calm,warm,happy,funny,sad,hype,title,none. say ห้ามมีเลขและอักษรละติน. อย่าแต่งความเชื่อให้กลายเป็นข้อเท็จจริง. สร้างเนื้อหามีสาระและน่าติดตาม ไม่ยืดด้วยคำซ้ำ.";
- const raw=await ai(e,prompt);let story;
- try{const clean=raw.replace(/^\x60\x60\x60json\s*/,"").replace(/\x60\x60\x60\s*$/,"");story=JSON.parse(clean);const errs=validateStory(story);if(errs.length)throw Error(errs.join("; "));}
- catch(err){throw Error("Story JSON ไม่ผ่านการตรวจ หลังใช้ AI เพียง 1 คำขอเพื่อประหยัดโควตา: "+String(err.message||err));}
- return story;
+function validateStory(s){
+ const errors=[],bases=["man_young","woman_young","ghost_f","villager_old_f","grandma"],bgs=["village_night","forest_night","th_house","th_stilt_night","th_room","haunted","graveyard","forest","village","temple","market","street_night"],moves=["push","pull","left","right","up","down","crash","dutch"],views=["full","mid","close"],music=["mystery","scary","tense","calm","warm","happy","funny","sad","hype","title","none"],emotions=["curious","suspense","fearful","startled","sad","playful","excited","warm","calm","angry","thoughtful","whisper","urgent","serious","relieved"];
+ if(!s||typeof s!=="object"||!s.title||!["portrait","landscape"].includes(s.orient)||!s.cast||!Array.isArray(s.shots)||s.shots.length<12||s.shots.length>18)errors.push("โครงสร้าง Story JSON ไม่ครบ");
+ const keys=Object.keys(s?.cast||{});if(s?.cover?.who&&!keys.includes(s.cover.who))errors.push("ปกอ้างตัวละครที่ไม่มี");for(const who of s?.end?.who||[])if(!keys.includes(who))errors.push("ฉากจบอ้างตัวละครที่ไม่มี");for(const [k,v] of Object.entries(s?.cast||{}))if(!bases.includes(v.base))errors.push("cast "+k+" ใช้ตัวละครที่ไม่มีในชุด");
+ let totalChars=0,dialogueCount=0;
+ for(let i=0;i<(s?.shots||[]).length;i++){
+  const x=s.shots[i],say=String(x.say||"").trim();totalChars+=say.length;
+  if(!say)errors.push("ช็อต "+(i+1)+" ไม่มี say");
+  if(i===0&&!/(ไหม|ทำไม|เคยได้ยิน|รู้ไหม|หรือไม่|\?)/.test(say))errors.push("ช็อตแรกต้องเป็น Hook เปิดด้วยคำถามหรือปมที่ชวนสงสัย");
+  if(say.length<12||say.length>120)errors.push("ช็อต "+(i+1)+" ความยาวบทบรรยายไม่เหมาะสม");
+  if(/[A-Za-z0-9๐-๙]/.test(say))errors.push("ช็อต "+(i+1)+" บทบรรยายต้องเป็นภาษาไทย ไม่มีอักษรอังกฤษหรือตัวเลข");
+  if(x.emotion&&!emotions.includes(x.emotion))errors.push("ช็อต "+(i+1)+" ใช้อารมณ์พากย์ที่ไม่รองรับ");
+  if(x.bg&&!bgs.includes(x.bg))errors.push("ช็อต "+(i+1)+" ใช้ฉากที่ไม่มีใน Story Pack");
+  if(!views.includes(x.view))errors.push("ช็อต "+(i+1)+" ใช้ view ที่ไม่มี");
+  if(!moves.includes(x.move))errors.push("ช็อต "+(i+1)+" ใช้การเคลื่อนกล้องที่ไม่มี");
+  if(!music.includes(x.music))errors.push("ช็อต "+(i+1)+" ใช้เพลงที่ไม่มี");
+  if(!Array.isArray(x.who))errors.push("ช็อต "+(i+1)+" ต้องมี who เป็น array");
+  for(const who of x.who||[])if(!keys.includes(String(who).split(":")[0]))errors.push("ช็อต "+(i+1)+" อ้างตัวละครที่ไม่มี");
+  for(const line of (Array.isArray(x.dialogue)?x.dialogue:[])){
+   const text=String(line.text||"").trim();dialogueCount++;totalChars+=text.length;
+   if(!keys.includes(String(line.speaker||"")))errors.push("ช็อต "+(i+1)+" บทสนทนาอ้าง speaker ที่ไม่มี");
+   if(text.length<5||text.length>90)errors.push("ช็อต "+(i+1)+" บทสนทนาสั้นหรือยาวเกินไป");
+   if(/[A-Za-z0-9๐-๙]/.test(text))errors.push("ช็อต "+(i+1)+" บทสนทนาต้องเป็นภาษาไทย ไม่มีอักษรอังกฤษหรือตัวเลข");
+   if(!emotions.includes(line.emotion))errors.push("ช็อต "+(i+1)+" บทสนทนาไม่มี emotion ที่รองรับ");
+  }
+ }
+ if(totalChars<400)errors.push("บทสั้นเกินไป ต้องเล่ารายละเอียดให้ครบ ไม่ยืดด้วยคำซ้ำ");
+ const minDialogue=s.duration_type==="long"?4:s.duration_type==="short"?2:0;if(dialogueCount<minDialogue)errors.push("บทสนทนาตัวละครน้อยเกินไป");
+ if(!Array.isArray(s.caption?.titles)||s.caption.titles.length!==1||String(s.caption.titles[0]||"").length>70)errors.push("Caption ต้องมีชื่อคลิปสั้นชัดเจน 1 ชื่อ ไม่เกิน 70 ตัวอักษร");
+ if(String(s.caption?.description||"").length>220)errors.push("คำอธิบาย Caption ยาวเกินไป");
+ if(!Array.isArray(s.caption?.hashtags)||s.caption.hashtags.length<3||s.caption.hashtags.length>5)errors.push("Caption ต้องมี hashtag เฉพาะเรื่อง 3-5 คำ");
+ return errors.slice(0,20);
 }
-function makeShortStory(longStory){
+async function generateStoryPair(e,topic,opts={}){
+ const longSchema='{"title":"ชื่อเรื่องยาว","topic":"หัวข้อคลิปยาว","duration_type":"long","orient":"landscape","brand":"","angles":"auto","music":"mystery","cast":{"host":{"base":"man_young","name":"ผู้เล่า"},"spirit":{"base":"ghost_f","name":"ผีกะ"},"elder":{"base":"villager_old_f","name":"ผู้เฒ่า"}},"cover":{"who":"host","mood":"shock","tag":"คำสั้น","big":["คำดึงดูด","คำหักมุม"],"bg":"purple"},"shots":[{"say":"บทบรรยายของผู้เล่า","emotion":"curious","dialogue":[{"speaker":"elder","emotion":"fearful","text":"บทพูดตัวละคร"}],"bg":"village_night","who":["host:shock:walk_in::front"],"view":"mid","move":"push","music":"mystery","big":"คำสั้น"}],"caption":{"titles":["ชื่อคลิปสั้นกระชับหนึ่งชื่อ"],"description":"คำอธิบายสั้น","question":"คำถามชวนคุย","disclosure":"คำชี้แจงสั้นเมื่อเป็นตำนานหรือข้อถกเถียง","hashtags":["ตำนานไทย","เรื่องเล่า","สารคดี"]},"end":{"who":["host"],"text":"ประโยคปิดเรื่อง"}}';
+ const shortSchema='{"title":"ชื่อเรื่องสั้น","topic":"หัวข้อคลิปสั้นซึ่งไม่เกี่ยวกับเรื่องยาว","duration_type":"short","orient":"portrait","brand":"","angles":"auto","music":"mystery","cast":{"host":{"base":"man_young","name":"ผู้เล่า"},"spirit":{"base":"ghost_f","name":"ตัวละคร"}},"cover":{"who":"host","mood":"shock","tag":"คำสั้น","big":["คำดึงดูด","คำหักมุม"],"bg":"purple"},"shots":[{"say":"บทบรรยายสั้น","emotion":"curious","dialogue":[{"speaker":"spirit","emotion":"fearful","text":"บทพูดตัวละครสั้น"}],"bg":"forest_night","who":["host:shock:walk_in::front"],"view":"mid","move":"push","music":"mystery","big":"คำสั้น"}],"caption":{"titles":["ชื่อ Shorts หนึ่งชื่อ"],"description":"คำอธิบาย Shorts สั้น","question":"คำถามสั้น","disclosure":"คำชี้แจงสั้นเมื่อจำเป็น","hashtags":["เรื่องลึกลับ","ความรู้","Shorts"]},"end":{"who":["host"],"text":"ประโยคปิด"}}';
+ const prompt="สร้างแพ็กวิดีโอ 2 เรื่องสำหรับช่อง Podcastology ในคำตอบ JSON ครั้งเดียว เพื่อประหยัดโควตา แต่เนื้อหาทั้งสองต้องเป็นคนละเรื่องจริง ๆ ไม่ใช่การย่อ ตัดตอน ภาคต่อ หรือเล่าเรื่องเดิมซ้ำ\n"+
+ "เรื่อง A LONG: หัวข้อ "+topic+" แนว "+(opts.genre||"ตำนาน ประวัติศาสตร์ และปริศนา")+" ความยาวประมาณ 5 นาที แนวนอน 16:9 จำนวน 18 shots.\n"+
+ "เรื่อง B SHORT: คุณเลือกหัวข้อใหม่จากองค์ความรู้อีกหมวดหนึ่งที่ต่างจากเรื่อง A อย่างชัดเจน เช่น ประวัติศาสตร์โลก วิทยาศาสตร์ ภูมิศาสตร์ บุคคลสำคัญ หรือปริศนา ความยาว 45-60 วินาที แนวตั้ง 9:16 จำนวน 12 shots. ห้ามใช้หัวข้อ บุคคล สถานที่ หรือเหตุการณ์หลักเดียวกับเรื่อง A.\n"+
+ "ส่ง JSON object เท่านั้นตามโครงสร้าง {\"long_story\":"+longSchema+",\"short_story\":"+shortSchema+"}. ห้าม Markdown. ใช้ schema และชนิดข้อมูลตรงตามตัวอย่าง.\n"+
+ "กฎบทเล่า: say คือเสียงบรรยายของผู้เล่า ใช้ภาษาไทยธรรมชาติ ฟังเหมือนคนเล่าให้คนฟังจริง ไม่ใช่บทความหรือรายงาน. LONG แต่ละ say ประมาณ 75-110 ตัวอักษร; SHORT แต่ละ say ประมาณ 25-55 ตัวอักษร. เปิดด้วย Hook ที่ชวนสงสัย ไม่ขึ้นต้นว่า กาลครั้งหนึ่ง หรือ วันนี้เราจะมา. มีโครงเรื่อง Hook → Setup → รายละเอียด/หลักฐาน → ความตึงเครียด → จุดพลิกที่มีเหตุผล → Payoff → คำถามปิด. ห้ามประโยคซ้ำและคำฟุ่มเฟือย.\n"+
+ "กฎบทสนทนา: เพิ่ม dialogue จริงของตัวละคร ไม่ใช่ให้ผู้เล่าพูดแทนทั้งหมด. LONG ต้องมีบทสนทนาอย่างน้อย 4 บรรทัดกระจายตามฉาก; SHORT อย่างน้อย 2 บรรทัด. แต่ละบรรทัดสั้น เป็นภาษาพูดจริง มี speaker ตรงกับ key ใน cast และ text 5-90 ตัวอักษร. บทพูดต้องช่วยขับเรื่องหรือเปิดอารมณ์ ไม่ใช่ประโยคตกแต่ง.\n"+
+ "กฎอารมณ์: ทุก shot เลือก emotion ให้ตรงกับการแสดงจริงจาก curious,suspense,fearful,startled,sad,playful,excited,warm,calm,angry,thoughtful,whisper,urgent,serious,relieved. ทุก dialogue ระบุ emotion ด้วย. กระจายอารมณ์ อย่าให้ curious ทุกฉาก; ผี/ความลับใช้ whisper หรือ suspense, ตกใจใช้ startled, เร่งด่วนใช้ urgent, เศร้าใช้ sad, มุกใช้ playful, เฉลยใช้ excited หรือ relieved. ใส่เครื่องหมายวรรคตอนเพื่อกำกับจังหวะหยุดและเน้นคำ.\n"+
+ "กฎ Caption: captions.titles มีชื่อเดียว สั้น ชัด มี Hook ไม่เกิน 70 ตัวอักษร ห้าม hashtag ในชื่อ. description เพียง 1-2 ประโยคไทย ไม่เกิน 220 ตัวอักษร ไม่เขียนยาวเหมือนบทความและไม่พูดซ้ำชื่อเรื่อง. question เป็นคำถามชวนคอมเมนต์สั้น ๆ. disclosure สั้นและตรงไปตรงมาเมื่อเป็นตำนาน/ความเชื่อ/ข้อถกเถียง; ถ้าเป็นความรู้ที่ยืนยันได้ให้ระบุที่มาหรือไม่ต้องสร้างคำเตือนปลอม. hashtags 3-5 คำที่ตรงกับเรื่อง ห้ามแท็กกว้างที่ไม่เกี่ยว.\n"+
+ "กฎ Story Pack: cast ต้องเป็น object; base ตัวละครใช้เฉพาะ man_young,woman_young,ghost_f,villager_old_f,grandma. ฉากใช้เฉพาะ village_night,forest_night,th_house,th_stilt_night,th_room,haunted,graveyard,forest,village,temple,market,street_night. who ต้องอ้าง cast key ที่มีจริง. move ใช้ push,pull,left,right,up,down,crash,dutch. view ใช้ full,mid,close. music ใช้ mystery,scary,tense,calm,warm,happy,funny,sad,hype,title,none. say และ dialogue.text ห้ามมีอักษรอังกฤษหรือตัวเลข. อย่าสร้างตำนานหรือข้อมูลให้กลายเป็นข้อเท็จจริง; แยกให้ชัดว่าอะไรคือหลักฐาน อะไรคือเรื่องเล่า. ให้ภาพและการกระทำตรงกับคำพูด มีการเปลี่ยนฉากและท่าทาง ไม่ให้ตัวละครยืนพูดซ้ำ.";
+ const raw=await ai(e,prompt);let pair;
+ try{const clean=raw.replace(/^\x60\x60\x60json\s*/,"").replace(/\x60\x60\x60\s*$/,"");pair=JSON.parse(clean);
+  const longStory=pair.long_story,shortStory=pair.short_story;
+  if(!longStory||!shortStory)throw Error("ต้องมี long_story และ short_story");
+  longStory.orient="landscape";longStory.duration_type="long";shortStory.orient="portrait";shortStory.duration_type="short";
+  if(String(longStory.title||"").trim().toLowerCase()===String(shortStory.title||"").trim().toLowerCase())throw Error("หัวข้อ Long และ Shorts ซ้ำกัน");
+  const longErrors=validateStory(longStory),shortErrors=validateStory(shortStory);
+  if(longErrors.length)throw Error("LONG: "+longErrors.join("; "));
+  if(shortErrors.length)throw Error("SHORT: "+shortErrors.join("; "));
+ }catch(err){throw Error("Story Pair JSON ไม่ผ่านการตรวจ จาก AI 1 คำขอ: "+String(err.message||err))}
+ return pair;
+}
+
+function makeShortStoryfunction makeShortStory(longStory){
  const n=longStory.shots.length,positions=[0,1,2,.18,.27,.36,.45,.55,.64,.73,.82,n-2,n-1];
  const indexes=[...new Set(positions.map((x,i)=>typeof x==="number"&&x<1?Math.round(x*(n-1)):x))].sort((a,b)=>a-b);
  const short={...longStory,orient:"portrait",title:String(longStory.title||"เรื่องเล่า")+" · สรุปเรื่องในคลิปสั้น",
@@ -50,19 +95,22 @@ async function createStoryJob(e,topic,opts={}){
  if(!e.AI)throw Error("Cloudflare Workers AI ยังไม่พร้อมใช้งาน");
  if(!e.ELEVENLABS_API_KEY)throw Error("ยังไม่ได้ตั้งค่า ElevenLabs API Key ใน Worker");
  if(!e.AGENT_CONTROL_TOKEN)throw Error("ยังไม่ได้เชื่อม GitHub Agent");
- const story=await generateStory(e,topic,{...opts,minutes:5,orient:"landscape"});
- const storyErrors=validateStory(story);if(storyErrors.length)throw Error("บทคลิปยาวไม่ผ่านการตรวจ: "+storyErrors.join("; "));
- story.orient="landscape";
- const shortStory=makeShortStory(story),shortErrors=validateStory(shortStory);
- if(shortErrors.length)throw Error("บท Shorts ที่ย่อจากเรื่องหลักไม่ผ่านการตรวจ: "+shortErrors.join("; "));
- const id=crypto.randomUUID(),project={id,name:story.title||topic,topic,created_at:new Date().toISOString(),format:"dual"};
+ const pair=await generateStoryPair(e,topic,{...opts,minutes:5,orient:"landscape"});
+ const story=pair.long_story,shortStory=pair.short_story;
+ const storyErrors=validateStory(story),shortErrors=validateStory(shortStory);
+ if(storyErrors.length)throw Error("บทคลิปยาวไม่ผ่านการตรวจ: "+storyErrors.join("; "));
+ if(shortErrors.length)throw Error("บท Shorts ไม่ผ่านการตรวจ: "+shortErrors.join("; "));
+ const id=crypto.randomUUID(),project={id,name:story.title||topic,topic,short_topic:shortStory.topic||shortStory.title,created_at:new Date().toISOString(),format:"dual-independent-topics"};
  await writeJson(e,key("projects/"+id+"/story.json"),story);await writeJson(e,key("projects/"+id+"/story-short.json"),shortStory);
- const parent={job_id:crypto.randomUUID(),kind:"assistant-create-clip",status:"running",project:id,topic,started_at:Date.now(),variant_jobs:{},outputs:{shorts:{status:"queued"},long:{status:"queued"}},log:["สร้างบทคลิปยาวด้วย Cloudflare Workers AI 1 คำขอ","ย่อเรื่องเป็น Shorts โดยไม่เรียก AI ซ้ำ","Eleven v4 แยกอารมณ์ตามฉาก · Render สองงานพร้อมกัน"]};
+ const parent={job_id:crypto.randomUUID(),kind:"assistant-create-clip",status:"running",project:id,topic,short_topic:project.short_topic,started_at:Date.now(),variant_jobs:{},outputs:{shorts:{status:"queued"},long:{status:"queued"}},log:["สร้างบท LONG และ SHORT คนละหัวข้อด้วย AI 1 คำขอ","เพิ่มบทสนทนาตัวละครและอารมณ์แยกตามฉาก","Eleven v4 สร้างเสียงแสดงอารมณ์แยกต่อคลิป · Render สองงานพร้อมกัน"]};
  project.parent_job=parent.job_id;await writeJson(e,key("projects/"+id+"/project.json"),project);
  await writeJson(e,key("projects/"+id+"/production.json"),{shorts:{status:"queued"},long:{status:"queued"}});
  const state=await readJson(e,key("assistant/state.json"),{topics:[],categories:["ตำนานและความลี้ลับ","เรื่องเล่า","ประวัติศาสตร์"],messages:[],topic_status:{}});
- state.topics=[...new Set([...(state.topics||[]),topic])];state.topic_status={...(state.topic_status||{}),[topic]:{stage:"rendering",project:id,updated:new Date().toISOString(),outputs:{shorts:{status:"queued"},long:{status:"queued"}}}};
- state.messages=[...(state.messages||[]),{role:"user",content:"ผลิตคลิปคู่เรื่อง "+topic},{role:"assistant",content:"สร้างบทแนวนอนและย่อเป็น Shorts แล้ว · กำลังผลิตเสียงและเรนเดอร์ทั้งสองไฟล์แยกกัน"}].slice(-60);await writeJson(e,key("assistant/state.json"),state);
+ const shortTopic=String(project.short_topic||"").trim();
+ state.topics=[...new Set([...(state.topics||[]),topic,...(shortTopic?[shortTopic]:[])])];
+ state.topic_status={...(state.topic_status||{}),[topic]:{stage:"rendering",project:id,format:"long",updated:new Date().toISOString(),outputs:{long:{status:"queued"},shorts:{status:"queued"}}}};
+ if(shortTopic)state.topic_status[shortTopic]={stage:"rendering",project:id,format:"shorts",updated:new Date().toISOString()};
+ state.messages=[...(state.messages||[]),{role:"user",content:"ผลิตคลิปคู่ LONG: "+topic+" / SHORT: "+shortTopic},{role:"assistant",content:"ได้บทสองเรื่องคนละหัวข้อแล้ว · มีบทบรรยาย บทสนทนาตัวละคร และอารมณ์พากย์รายฉาก · กำลังผลิตเสียงและเรนเดอร์"}].slice(-60);await writeJson(e,key("assistant/state.json"),state);
  await writeJson(e,key("jobs/"+parent.job_id+".json"),parent);
  for(const [variant,clip] of [["shorts",shortStory],["long",story]]){
   try{parent.variant_jobs[variant]=await dispatchStoryVariant(e,parent,clip,variant);parent.outputs[variant]={status:"rendering",job_id:parent.variant_jobs[variant].job_id};}
@@ -72,7 +120,8 @@ async function createStoryJob(e,topic,opts={}){
  if(Object.values(parent.outputs).every(x=>x.status==="failed"))parent.status="failed";
  await writeJson(e,key("jobs/"+parent.job_id+".json"),parent);return parent;
 }
-async function listProjects(e){const l=await e.MEDIA.list({prefix:"studio/projects/"}),out=[];for(const o of l.objects||[])if(o.key.endsWith("/project.json")){const p=await readJson(e,o.key,{});out.push({id:p.id||o.key.split("/")[2],name:p.name||"Untitled",video:!!p.video})}return out}
+
+async function listProjectsasync function listProjects(e){const l=await e.MEDIA.list({prefix:"studio/projects/"}),out=[];for(const o of l.objects||[])if(o.key.endsWith("/project.json")){const p=await readJson(e,o.key,{});out.push({id:p.id||o.key.split("/")[2],name:p.name||"Untitled",video:!!p.video})}return out}
 async function youtubeConfig(e,origin){
  const cfg=await readJson(e,key("dashboard/youtube-client.json"),null);
  if(!cfg?.client_id||!cfg?.client_secret)throw Error("ยังไม่ได้อัปโหลด OAuth Web Client JSON");
@@ -162,21 +211,28 @@ function pcmToWav(pcmBytes,sampleRate=24000){
  write(0,"RIFF");v.setUint32(4,36+pcmBytes.length,true);write(8,"WAVE");write(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);write(36,"data");v.setUint32(40,pcmBytes.length,true);
  const wav=new Uint8Array(44+pcmBytes.length);wav.set(header);wav.set(pcmBytes,44);return wav;
 }
+const VOICE_EMOTIONS={curious:"curious",suspense:"suspiciously",fearful:"nervously",startled:"shouts",sad:"sad",playful:"mischievously",excited:"excited",warm:"softly",calm:"softly",angry:"angrily",thoughtful:"thoughtful",whisper:"whispers",urgent:"nervously",serious:"seriously",relieved:"relieved"};
+function voiceTag(emotion,fallback="curious"){const key=String(emotion||fallback).toLowerCase().trim();return VOICE_EMOTIONS[key]||VOICE_EMOTIONS[fallback]||"curious"}
 function shotEmotion(shot,index,total){
- const m=String(shot.music||"").toLowerCase(),text=String(shot.say||"");
- if(index===0)return "[curious]";
- if(index===total-1)return "[thoughtful]";
- if(m==="scary"||/ผี|หลอน|กระซิบ|เงียบ|มืด/i.test(text))return "[whispers]";
- if(m==="tense"||/หนี|อันตราย|ทันใด|ตกใจ/i.test(text))return "[nervously]";
- if(["funny","happy","hype"].includes(m))return "[mischievously]";
- if(m==="sad")return "[sad]";
- if(["warm","calm"].includes(m))return "[softly]";
- return "[curious]";
+ const fallback=index===0?"curious":index===total-1?"thoughtful":String(shot.music||"").toLowerCase()==="scary"?"whisper":String(shot.music||"").toLowerCase()==="tense"?"fearful":["funny","happy","hype"].includes(String(shot.music||"").toLowerCase())?"playful":String(shot.music||"").toLowerCase()==="sad"?"sad":["warm","calm"].includes(String(shot.music||"").toLowerCase())?"warm":"curious";
+ return "["+voiceTag(shot.emotion,fallback)+"]";
 }
-async function synthesizeEleven(e,task){
+function dialogueDirection(line){
+ const speaker=String(line.speaker||"host").toLowerCase();
+ const direction=speaker==="spirit"?"low, eerie whisper":speaker==="elder"?"older, trembling voice":speaker==="host"?"clear, natural speaking voice":"natural character voice";
+ return "["+direction+", "+voiceTag(line.emotion,"curious")+"]";
+}
+
+async function synthesizeElevenasync function synthesizeEleven(e,task){
  if(!e.ELEVENLABS_API_KEY)throw Error("ElevenLabs API Key ไม่พร้อมใช้งาน");
  const shots=task.story?.shots||[];if(!shots.length)throw Error("Story ไม่มีฉากสำหรับเสียงพากย์");
- const script=shots.map((shot,i)=>shotEmotion(shot,i,shots.length)+" "+String(shot.tts||shot.say||"").replace(/\\s+/g," ").trim()).join("\n\n");
+ const script=shots.flatMap((shot,i)=>{
+  const lines=[shotEmotion(shot,i,shots.length)+" "+String(shot.tts||shot.say||"").replace(/\\s+/g," ").trim()];
+  for(const line of (Array.isArray(shot.dialogue)?shot.dialogue:[])){
+   const text=String(line.text||"").replace(/\\s+/g," ").trim();if(text)lines.push(dialogueDirection(line)+" "+text);
+  }
+  return lines;
+ }).filter(x=>x.trim()).join("\n\n");
  if(!script.trim()||script.length>10000)throw Error("บทพากย์เกินขีดจำกัด Eleven v4 10,000 ตัวอักษร");
  let saved=await readJson(e,key("dashboard/elevenlabs-voice.json"),null),voiceId=saved?.voice_id||e.ELEVENLABS_VOICE_ID;
  if(!voiceId){
@@ -186,7 +242,7 @@ async function synthesizeEleven(e,task){
   const chosen=voices.find(v=>/thai|thailand|ไทย/i.test(JSON.stringify(v)))||voices.find(v=>String(v.category||"").toLowerCase().includes("cloned"))||voices[0];
   voiceId=chosen.voice_id;saved={voice_id:voiceId,name:chosen.name,category:chosen.category,selected_at:new Date().toISOString()};await writeJson(e,key("dashboard/elevenlabs-voice.json"),saved);
  }
- const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=pcm_24000",{method:"POST",headers:{"xi-api-key":e.ELEVENLABS_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({text:script,model_id:"eleven_v4",language_code:"th",voice_settings:{stability:0.38,similarity_boost:0.78}})});
+ const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=pcm_24000",{method:"POST",headers:{"xi-api-key":e.ELEVENLABS_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({text:script,model_id:"eleven_v4",language_code:"th",voice_settings:{stability:0.30,similarity_boost:0.78}})});
  if(!response.ok)throw Error("ElevenLabs TTS ไม่สำเร็จ ("+response.status+"): "+(await response.text()).slice(0,500));
  const pcm=new Uint8Array(await response.arrayBuffer());if(pcm.length<24000)throw Error("ElevenLabs ส่งเสียงว่างหรือสั้นผิดปกติ");return pcmToWav(pcm,24000);
 }
