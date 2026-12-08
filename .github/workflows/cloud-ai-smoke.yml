@@ -1,4 +1,4 @@
-name: Studio Cloudflare AI Story Smoke Test # Gemma 4 strict JSON validation retry
+name: Studio Cloudflare AI Binding Smoke Test # Gemma 4 strict JSON validation retry
 on:
   push:
     branches:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Generate one test Story JSON through the Worker AI binding
         run: |
-          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/smoke4" -o story-result.json
+          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/bindingsmoke" -o story-result.json
           cat story-result.json
           python - <<'PY'
           import json,re
