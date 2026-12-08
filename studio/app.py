@@ -968,7 +968,15 @@ def run_job(kind: str, project_id: str, extra: dict | None = None) -> str:
         except Exception as e:
             with JOB_LOCK:
                 JOBS[jid]["status"] = "failed"
+                JOBS[jid]["user_error"] = str(e)[:1800]
                 JOBS[jid]["log"].append(f"เกิดข้อผิดพลาด: {e}")
+                JOBS[jid]["finished"] = time.time()
+            try:
+                saved = load_assistant_state()
+                assistant_message(saved, "assistant", "งานไม่สำเร็จ: " + str(e)[:1200])
+                save_assistant_state(saved)
+            except Exception:
+                pass
     threading.Thread(target=worker, daemon=True).start()
     return jid
 
@@ -1014,6 +1022,12 @@ def _start_callable_job(kind: str, fn):
                 JOBS[jid]["user_error"] = message[:1800]
                 JOBS[jid]["log"].append(f"ข้อผิดพลาด: {message}")
                 JOBS[jid]["finished"] = time.time()
+            try:
+                saved = load_assistant_state()
+                assistant_message(saved, "assistant", "งานไม่สำเร็จ: " + message[:1200])
+                save_assistant_state(saved)
+            except Exception:
+                pass
     threading.Thread(target=worker, daemon=True).start()
     return jid
 
