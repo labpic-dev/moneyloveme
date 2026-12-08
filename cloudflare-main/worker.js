@@ -58,7 +58,7 @@ async function generateStoryPair(e,topic,opts={}){
  "กฎบทสนทนา: เพิ่ม dialogue จริงของตัวละคร ไม่ใช่ให้ผู้เล่าพูดแทนทั้งหมด. LONG ต้องมีบทสนทนาอย่างน้อย 4 บรรทัดกระจายตามฉาก; SHORT อย่างน้อย 2 บรรทัด. แต่ละบรรทัดสั้น เป็นภาษาพูดจริง มี speaker ตรงกับ key ใน cast และ text 5-90 ตัวอักษร. บทพูดต้องช่วยขับเรื่องหรือเปิดอารมณ์ ไม่ใช่ประโยคตกแต่ง.\n"+
  "กฎอารมณ์: ทุก shot เลือก emotion ให้ตรงกับการแสดงจริงจาก curious,suspense,fearful,startled,sad,playful,excited,warm,calm,angry,thoughtful,whisper,urgent,serious,relieved. ทุก dialogue ระบุ emotion ด้วย. กระจายอารมณ์ อย่าให้ curious ทุกฉาก; ผี/ความลับใช้ whisper หรือ suspense, ตกใจใช้ startled, เร่งด่วนใช้ urgent, เศร้าใช้ sad, มุกใช้ playful, เฉลยใช้ excited หรือ relieved. ใส่เครื่องหมายวรรคตอนเพื่อกำกับจังหวะหยุดและเน้นคำ.\n"+
  "กฎ Caption: captions.titles มีชื่อเดียว สั้น ชัด มี Hook ไม่เกิน 70 ตัวอักษร ห้าม hashtag ในชื่อ. description เพียง 1-2 ประโยคไทย ไม่เกิน 220 ตัวอักษร ไม่เขียนยาวเหมือนบทความและไม่พูดซ้ำชื่อเรื่อง. question เป็นคำถามชวนคอมเมนต์สั้น ๆ. disclosure สั้นและตรงไปตรงมาเมื่อเป็นตำนาน/ความเชื่อ/ข้อถกเถียง; ถ้าเป็นความรู้ที่ยืนยันได้ให้ระบุที่มาหรือไม่ต้องสร้างคำเตือนปลอม. hashtags 3-5 คำที่ตรงกับเรื่อง ห้ามแท็กกว้างที่ไม่เกี่ยว.\n"+
- "กฎ Story Pack: cast ต้องเป็น object; base ตัวละครใช้เฉพาะ man_young,woman_young,ghost_f,villager_old_f,grandma. ฉากใช้เฉพาะ village_night,forest_night,th_house,th_stilt_night,th_room,haunted,graveyard,forest,village,temple,market,street_night. who ต้องอ้าง cast key ที่มีจริง. move ใช้ push,pull,left,right,up,down,crash,dutch. view ใช้ full,mid,close. music ใช้ mystery,scary,tense,calm,warm,happy,funny,sad,hype,title,none. say และ dialogue.text ห้ามมีอักษรอังกฤษหรือตัวเลข. อย่าสร้างตำนานหรือข้อมูลให้กลายเป็นข้อเท็จจริง; แยกให้ชัดว่าอะไรคือหลักฐาน อะไรคือเรื่องเล่า. ให้ภาพและการกระทำตรงกับคำพูด มีการเปลี่ยนฉากและท่าทาง ไม่ให้ตัวละครยืนพูดซ้ำ.";
+ "กฎ Story Pack และ Character Casting: cast ต้องเป็น object. ทุกตัวละครต้องมี base,name,gender,age_group,voice_style,pronouns. gender ใช้ male,female,unknown; age_group ใช้ child,teen,adult,elder,unknown. ตรวจจากรูปลักษณ์ตัวละคร/บทบาท/คำบรรยายในฉากอย่างระมัดระวัง ห้ามเดาจากชื่อเพียงอย่างเดียว; ถ้าไม่ชัดให้ unknown และใช้เสียงกลาง. base ที่มีให้ใช้เฉพาะ man_young (ชายวัยผู้ใหญ่ตอนต้น),woman_young (หญิงวัยผู้ใหญ่ตอนต้น),ghost_f (เพศหญิงตามดีไซน์ผี),villager_old_f (หญิงสูงวัย),grandma (หญิงสูงวัย). ห้ามเลือก base ที่ไม่ตรงเพศหรือวัยของตัวละคร; หาก Story Pack ไม่มี asset ที่ตรงกับเด็กหรือวัยรุ่น ให้ใช้ตัวละครกลาง/ตัวประกอบที่เหมาะสมและระบุ visual_mismatch=true ห้ามทำให้เสียงเด็กแต่ภาพเป็นผู้ใหญ่โดยไม่แจ้ง. voice_style ต้องสอดคล้องกับ gender และ age_group เช่น young male, young female, childlike, mature male, mature female, elderly female, neutral; ห้ามระบุอายุเสียงเกินหลักฐาน. pronouns และคำลงท้ายต้องสอดคล้องกับตัวละครและบริบทไทย; unknown ใช้ถ้อยคำกลาง. ทุก dialogue speaker ต้องมี character profile ใน cast และใช้เสียง/สรรพนามเดิมตลอดเรื่อง. ฉากใช้เฉพาะ village_night,forest_night,th_house,th_stilt_night,th_room,haunted,graveyard,forest,village,temple,market,street_night. who ต้องอ้าง cast key ที่มีจริง. move ใช้ push,pull,left,right,up,down,crash,dutch. view ใช้ full,mid,close. music ใช้ mystery,scary,tense,calm,warm,happy,funny,sad,hype,title,none. say และ dialogue.text ห้ามมีอักษรอังกฤษหรือตัวเลข. อย่าสร้างตำนานหรือข้อมูลให้กลายเป็นข้อเท็จจริง; แยกให้ชัดว่าอะไรคือหลักฐาน อะไรคือเรื่องเล่า. ให้ภาพและการกระทำตรงกับคำพูด มีการเปลี่ยนฉากและท่าทาง ไม่ให้ตัวละครยืนพูดซ้ำ.";
  const raw=await ai(e,prompt);let pair;
  try{const clean=raw.replace(/^\x60\x60\x60json\s*/,"").replace(/\x60\x60\x60\s*$/,"");pair=JSON.parse(clean);
   const longStory=pair.long_story,shortStory=pair.short_story;
@@ -218,9 +218,34 @@ function shotEmotion(shot,index,total){
  const fallback=index===0?"curious":index===total-1?"thoughtful":String(shot.music||"").toLowerCase()==="scary"?"whisper":String(shot.music||"").toLowerCase()==="tense"?"fearful":["funny","happy","hype"].includes(String(shot.music||"").toLowerCase())?"playful":String(shot.music||"").toLowerCase()==="sad"?"sad":["warm","calm"].includes(String(shot.music||"").toLowerCase())?"warm":"curious";
  return "["+voiceTag(shot.emotion,fallback)+"]";
 }
-function dialogueDirection(line){
+function characterVoiceProfile(speaker,cast={}){
+ const profile=cast?.[speaker]||{};
+ const base=String(profile.base||"").toLowerCase();
+ const gender=String(profile.gender||"").toLowerCase();
+ const age=String(profile.age_group||"").toLowerCase();
+ const fallback={
+  man_young:["male","adult","young male voice"],
+  woman_young:["female","adult","young female voice"],
+  ghost_f:["female","unknown","feminine eerie voice"],
+  villager_old_f:["female","elder","elderly female voice"],
+  grandma:["female","elder","elderly female voice"]
+ }[base]||["unknown","unknown","neutral character voice"];
+ const g=gender==="male"||gender==="female"?gender:fallback[0];
+ const a=["child","teen","adult","elder"].includes(age)?age:fallback[1];
+ let direction=String(profile.voice_style||"").trim();
+ if(!direction){
+  if(a==="child")direction=g==="male"?"young boy voice":"young girl voice";
+  else if(a==="teen")direction=g==="male"?"teenage boy voice":"teenage girl voice";
+  else if(a==="elder")direction=g==="male"?"elderly male voice":"elderly female voice";
+  else if(a==="adult")direction=g==="male"?"mature male voice":"mature female voice";
+  else direction=fallback[2];
+ }
+ if(speaker==="spirit")direction+=", eerie and breathy";
+ return direction;
+}
+function dialogueDirection(line,cast={}){
  const speaker=String(line.speaker||"host").toLowerCase();
- const direction=speaker==="spirit"?"low, eerie whisper":speaker==="elder"?"older, trembling voice":speaker==="host"?"clear, natural speaking voice":"natural character voice";
+ const direction=characterVoiceProfile(speaker,cast);
  return "["+direction+", "+voiceTag(line.emotion,"curious")+"]";
 }
 
@@ -230,7 +255,7 @@ async function synthesizeEleven(e,task){
  const script=shots.flatMap((shot,i)=>{
   const lines=[shotEmotion(shot,i,shots.length)+" "+String(shot.tts||shot.say||"").replace(/\\s+/g," ").trim()];
   for(const line of (Array.isArray(shot.dialogue)?shot.dialogue:[])){
-   const text=String(line.text||"").replace(/\\s+/g," ").trim();if(text)lines.push(dialogueDirection(line)+" "+text);
+   const text=String(line.text||"").replace(/\\s+/g," ").trim();if(text)lines.push(dialogueDirection(line,task.story?.cast||{})+" "+text);
   }
   return lines;
  }).filter(x=>x.trim()).join("\n\n");
