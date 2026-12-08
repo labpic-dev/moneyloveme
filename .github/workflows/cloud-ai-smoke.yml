@@ -20,6 +20,9 @@ jobs:
           grep -q "เข้าสู่ระบบ" login.html
           curl --fail-with-body -sS "https://staging-moneyloveme.labpic555.workers.dev/api/auth/status" -o auth.json
           python -c "import json; assert json.load(open('auth.json'))['authenticated'] is False"
+      - name: Verify isolated Agent preview is live
+        run: |
+          curl --fail-with-body -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-money-love-me-agent.labpic555.workers.dev/health"
       - name: Dispatch one sample Story through the actual Studio render route
         env:
           STUDIO_URL: https://staging-moneyloveme.labpic555.workers.dev
