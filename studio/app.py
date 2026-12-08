@@ -642,7 +642,7 @@ def assistant_chat(message: str, project_id: str | None = None, record_user: boo
             planner_prompt = (
                 "คุณเป็นตัวแปลงคำสั่งสำหรับ Money Love Me Studio ไม่ใช่แชตบอตทั่วไป. "
                 "อ่านคำสั่งภาษาไทยแล้วเลือกการกระทำที่ระบบรองรับเท่านั้น. ตอบเป็น JSON object เดียว ห้าม Markdown. "
-                "Schema: {\\"action\\":\\"edit_story|create_clip|daily_count|pause|resume|add_topic|delete_topic|categories|select_project|chat\\",\\"instruction\\":\\"...\\",\\"topic\\":\\"...\\",\\"daily_count\\":1,\\"categories\\":[...],\\"project_id\\":\\"...\\",\\"reply\\":\\"...\\"}. "
+                'Schema: {"action":"edit_story|create_clip|daily_count|pause|resume|add_topic|delete_topic|categories|select_project|chat","instruction":"...","topic":"...","daily_count":1,"categories":[...],"project_id":"...","reply":"..."}. '
                 "edit_story ใช้เมื่อผู้ใช้สั่งแก้เนื้อหาบท/ฉาก/บทพูด/โทน/ความยาว/ตัวละคร โดย instruction ต้องสรุปการแก้ให้ครบและไม่แต่งเพิ่มนอกคำสั่ง. "
                 "create_clip ใช้เมื่อผู้ใช้สั่งผลิตคลิปใหม่. daily_count ใช้เมื่อปรับจำนวนคลิปต่อวัน. pause/resume ใช้เปิดปิดตาราง. "
                 "add_topic/delete_topic ใช้จัดการคลังหัวข้อ. categories ใช้เปลี่ยนหมวด. select_project ใช้เมื่อผู้ใช้ต้องการเลือกโปรเจกต์. "
