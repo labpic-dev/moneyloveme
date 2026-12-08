@@ -2,7 +2,7 @@ async function dispatch(env, inputs = {}) {
   if (!env.GITHUB_TOKEN || !env.GITHUB_OWNER || !env.GITHUB_REPO || !env.GITHUB_WORKFLOW) throw new Error("GitHub Actions ยังตั้งค่าไม่ครบ");
   const started = new Date().toISOString();
   const workflowInputs = {};
-  for (const key of ["project_id", "tts_job_id", "tts_token"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
+  for (const key of ["project_id", "tts_job_id", "tts_token", "variant"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
   if (inputs.story_json) workflowInputs.story_json = JSON.stringify(inputs.story_json);
   const url = "https://api.github.com/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/actions/workflows/" + env.GITHUB_WORKFLOW + "/dispatches";
   const response = await fetch(url, {method:"POST",headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"Money-Love-Me-Studio"},body:JSON.stringify({ref:env.GITHUB_REF||"main",inputs:workflowInputs})});
@@ -19,7 +19,8 @@ export default {
  async fetch(request,env) {
   const url=new URL(request.url);
   if(url.pathname==="/health")return Response.json({ok:true,service:"Money Love Me Studio Cloud Scheduler",renderer:"GitHub Actions"});
-  if(!env.CONTROL_TOKEN||request.headers.get("Authorization")!=="Bearer "+env.CONTROL_TOKEN)return Response.json({error:"unauthorized"},{status:401});
+  const studioToken=env.STUDIO_AGENT_TOKEN||env.CONTROL_TOKEN;
+  if(!studioToken||request.headers.get("Authorization")!=="Bearer "+studioToken)return Response.json({error:"unauthorized"},{status:401});
   if(url.pathname==="/status"&&request.method==="GET"){
    const id=url.searchParams.get("run_id");let x;
    if(id){const r=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/runs/"+id,{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});if(!r.ok)return Response.json({error:"github_status_failed",status:r.status},{status:502});x=await r.json();}
