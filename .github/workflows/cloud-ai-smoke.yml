@@ -24,7 +24,7 @@ jobs:
         env:
           STUDIO_URL: https://staging-moneyloveme.labpic555.workers.dev
         run: |
-          curl --fail-with-body -sS -X POST -H "Content-Type: application/json" -d '{}' "$STUDIO_URL/api/render/smoke" -o dispatch.json
+          curl -sS -X POST -H "Content-Type: application/json" -d '{}' "$STUDIO_URL/api/render/smoke" -o dispatch.json
           cat dispatch.json
           RUN_ID=$(python -c "import json; print(json.load(open('dispatch.json'))['run_id'])")
           test -n "$RUN_ID"
