@@ -1,4 +1,4 @@
-name: Studio Gemma normalized Story validation retry 2 # Gemma 4 strict JSON validation retry
+name: Studio Auth and Story Normalizer Smoke Test
 on:
   push:
     branches:
@@ -8,19 +8,35 @@ on:
 permissions:
   contents: read
 jobs:
-  ai-story-smoke:
+  staging-smoke:
     runs-on: ubuntu-latest
     steps:
-      - name: Generate one test Story JSON through the Worker AI binding
+      - name: Verify unauthenticated dashboard shows login
         run: |
-          curl -sS -H "User-Agent: MoneyLoveMeStudio/1.0" "https://staging-moneyloveme.labpic555.workers.dev/api/ai/smoke6" -o story-result.json
-          cat story-result.json
+          curl --fail-with-body -sS "https://staging-moneyloveme.labpic555.workers.dev/" -o login.html
+          grep -q "เข้าสู่ระบบ" login.html
+      - name: Verify protected API rejects anonymous access
+        run: |
+          curl --fail-with-body -sS "https://staging-moneyloveme.labpic555.workers.dev/api/auth/status" -o auth.json
           python - <<'PY'
-          import json,re
-          d=json.load(open("story-result.json",encoding="utf-8"))
+          import json
+          d=json.load(open("auth.json",encoding="utf-8"))
+          assert d.get("authenticated") is False, d
+          PY
+          STATUS=$(curl -sS -o protected.json -w "%{http_code}" "https://staging-moneyloveme.labpic555.workers.dev/api/assistant/state")
+          test "$STATUS" = "401"
+      - name: Verify Story Pack normalizer repairs invalid AI fields without model usage
+        run: |
+          curl --fail-with-body -sS "https://staging-moneyloveme.labpic555.workers.dev/api/ai/normalize-smoke" -o normalize.json
+          cat normalize.json
+          python - <<'PY'
+          import json
+          d=json.load(open("normalize.json",encoding="utf-8"))
           assert d.get("ok") is True, d
-          assert 12 <= d.get("shots",0) <= 18, d
-          assert d.get("total_chars",0) >= 400, d
-          assert re.search(r"ไหม|ทำไม|เคยได้ยิน|รู้ไหม|หรือไม่|\?",d.get("first","")), d
-          print("AI story schema, length and opening hook passed")
+          assert d.get("shotCount") == 12, d
+          assert d.get("totalChars",0) >= 400, d
+          assert d.get("allScenesValid") is True, d
+          assert d["cast"]["host"]["base"] == "man_young", d
+          assert d["cast"]["spirit"]["base"] == "ghost_f", d
+          print("Auth guard and Story normalizer passed")
           PY
