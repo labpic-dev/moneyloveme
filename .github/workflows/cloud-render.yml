@@ -40,7 +40,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Prepare project and Cartoon Story Pack
         env:
-          STORY_FILE: ${{ github.event.inputs.story_file || 'samples/ผีกะ_story.json' }}
+          STORY_FILE: ${{ github.event.inputs.story_file || 'queue/daily.json' }}
           STORY_JSON: ${{ github.event.inputs.story_json }}
         run: |
           mkdir -p runtime/project/{work,output}
@@ -48,7 +48,6 @@ jobs:
           if [ -n "$STORY_JSON" ]; then
             printf '%s' "$STORY_JSON" > runtime/project/story.json
           else
-            if [ ! -f "$STORY_FILE" ]; then STORY_FILE="samples/ผีกะ_story.json"; fi
             test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
             cp "$STORY_FILE" runtime/project/story.json
           fi
