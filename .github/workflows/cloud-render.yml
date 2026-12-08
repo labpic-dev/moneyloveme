@@ -125,7 +125,7 @@ jobs:
           curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: video/mp4" --data-binary "@runtime/project/output/คลิป.mp4" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
       - name: Clean temporary TTS cache from private R2
         continue-on-error: true
-        if: ${{ success() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
+        if: ${{ always() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
