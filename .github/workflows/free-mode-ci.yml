@@ -10,6 +10,7 @@ on:
   pull_request:
     branches:
       - studio-release-candidate-20261208
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
