@@ -43,10 +43,15 @@ jobs:
           STORY_FILE: ${{ github.event.inputs.story_file || 'samples/ผีกะ_story.json' }}
           STORY_JSON: ${{ github.event.inputs.story_json }}
         run: |
-          test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
           mkdir -p runtime/project/{work,output}
           unzip -q resources/cartoon-story-pack.zip -d runtime/pack
-          if [ -n "$STORY_JSON" ]; then printf '%s' "$STORY_JSON" > runtime/project/story.json; else cp "$STORY_FILE" runtime/project/story.json; fi
+          if [ -n "$STORY_JSON" ]; then
+            printf '%s' "$STORY_JSON" > runtime/project/story.json
+          else
+            if [ ! -f "$STORY_FILE" ]; then STORY_FILE="samples/ผีกะ_story.json"; fi
+            test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
+            cp "$STORY_FILE" runtime/project/story.json
+          fi
           printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
       - name: Synthesize narration and render MP4
         env:
