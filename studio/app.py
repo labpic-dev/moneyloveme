@@ -394,6 +394,9 @@ def execute_assistant_plan(plan: dict, project_id: str | None = None) -> dict:
         story_file = p / "story.json"
         if action in ("render", "voice") and not story_file.exists():
             raise ValueError("โปรเจกต์นี้ยังไม่มีบท กรุณาสร้างหรือบันทึกบทก่อน")
+        if action == "render":
+            if not (p / "work" / "timeline.json").exists() or not (p / "work" / "narration.wav").exists():
+                raise ValueError("โปรเจกต์นี้ยังไม่มีเสียงบรรยายและ Timeline ที่ตรงกับบท กรุณาสั่ง ‘สร้างเสียงใหม่’ ก่อนเรนเดอร์")
         if action == "rename_project":
             meta_file = p / "project.json"
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
