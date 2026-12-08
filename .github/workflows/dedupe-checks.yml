@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'studio/app.py'
+      - 'studio/ui/index.html'
       - 'tests/**'
       - '.github/workflows/dedupe-checks.yml'
   pull_request:
@@ -26,5 +27,17 @@ jobs:
           python-version: '3.12'
       - name: Compile Studio Python
         run: python -m py_compile studio/app.py
-      - name: Test duplicate prevention
-        run: python -m unittest discover -s tests -p 'test_deduplication.py' -v
+      - name: Check Studio UI JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("studio/ui/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if not scripts:
+              raise SystemExit("No inline Studio script found")
+          Path("/tmp/studio-ui.js").write_text(scripts[-1], encoding="utf-8")
+          PY
+          node --check /tmp/studio-ui.js
+      - name: Test duplicate prevention and AI actions
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
