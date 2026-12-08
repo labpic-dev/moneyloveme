@@ -27,7 +27,7 @@ function normalizeStory(s,topic,orient="portrait"){
  if(!s||typeof s!=="object")throw Error("AI ไม่ได้ส่ง Story object");
  const baseFor=k=>k==="spirit"?"ghost_f":k==="elder"?"villager_old_f":"man_young";
  const nameFor=k=>k==="spirit"?"ผี":k==="elder"?"ชาวบ้าน":"ผู้เล่า";
- const basesForKey=(k,base)=>({host:["man_young","woman_young"].includes(base)?base:"man_young",spirit:"ghost_f",elder:["villager_old_f","grandma"].includes(base)?base:"villager_old_f"});
+ const basesForKey=(k,base)=>k==="host"?(["man_young","woman_young"].includes(base)?base:"man_young"):k==="spirit"?"ghost_f":(["villager_old_f","grandma"].includes(base)?base:"villager_old_f");
  const classify=(base,name,key)=>/ghost|ผี/i.test(String(key||"")+" "+String(name||""))?"spirit":/villager|grandma|elder|ชาวบ้าน/i.test(String(base||"")+" "+String(key||"")+" "+String(name||""))?"elder":"host";
  let cast={};
  if(Array.isArray(s.cast)){for(const item of s.cast){const v=item&&typeof item==="object"?item:{name:String(item||"")};const k=classify(v.base,v.name,v.key);cast[k]={...v,base:basesForKey(k),name:v.name||nameFor(k)}}}
