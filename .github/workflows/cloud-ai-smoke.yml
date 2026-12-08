@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/cloud-ai-smoke.yml'
       - 'cloudflare-main/worker.js'
+      - '.github/workflows/cloud-render.yml'
 permissions:
   contents: read
   actions: read
