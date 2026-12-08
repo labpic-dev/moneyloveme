@@ -1,0 +1,115 @@
+name: Money Love Me Studio End-to-End Smoke
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/studio-e2e-smoke.yml
+permissions:
+  contents: read
+jobs:
+  studio-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Create a fresh private render job through the live Studio API
+        id: start
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, urllib.request, uuid
+          base = "https://moneyloveme-staging.labpic555.workers.dev"
+          def call(path, payload=None):
+              data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode()
+              req = urllib.request.Request(base + path, data=data, headers={"Content-Type":"application/json"} if data else {})
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  raw = resp.read()
+                  ctype = resp.headers.get("Content-Type","")
+                  return json.loads(raw) if "json" in ctype else raw
+          project = call("/api/new-project", {"name":"E2E Private Render Smoke"})
+          pid = project["id"]
+          cast = {
+              "host":{"base":"man_young","name":"ผู้เล่า","gender":"male","age_group":"adult","voice_style":"mature male"},
+              "spirit":{"base":"ghost_f","name":"เงาปริศนา","gender":"female","age_group":"adult","voice_style":"eerie feminine"}
+          }
+          lines = [
+              "เคยได้ยินไหมว่าห้องพักบางห้องมีเสียงเคาะ ทั้งที่ไม่มีใครยืนอยู่หน้าประตู",
+              "เรื่องทดสอบนี้เริ่มจากผู้เล่าที่เข้าพักในห้องเก่าแห่งหนึ่งเพียงลำพัง",
+              "คืนแรกทุกอย่างดูปกติ มีเพียงเสียงลมพัดผ่านหน้าต่างเป็นระยะ",
+              "แต่เมื่อเวลาผ่านไป เสียงเคาะเบาเบาก็ดังขึ้นจากประตูด้านนอก",
+              "เขาเดินไปมองช่องตาแมว กลับไม่พบเงาของใครอยู่ตรงทางเดิน",
+              "เสียงนั้นหยุดไปครู่หนึ่ง ก่อนจะดังขึ้นอีกครั้งในจังหวะที่เท่ากัน",
+              "ผู้เล่าจึงเปิดไฟและวางโทรศัพท์บันทึกเสียงไว้ใกล้กับประตู",
+              "ในคลิปมีเสียงเคาะชัดเจน แต่ไม่มีเสียงฝีเท้าหรือเสียงคนเดินจากไป",
+              "เมื่อเปิดประตูตรวจดู ทางเดินกลับว่างเปล่าและเงียบสนิทเหมือนเดิม",
+              "เขาสังเกตว่าบานประตูสั่นเล็กน้อยทุกครั้งที่ลมพัดผ่านช่องระบายอากาศ",
+              "ความลึกลับจึงอาจมีคำอธิบายจากโครงสร้างอาคาร ไม่ใช่สิ่งเหนือธรรมชาติ",
+              "นี่เป็นเพียงเรื่องทดสอบการเล่าเรื่องและเสียง ไม่ใช่เหตุการณ์ที่ยืนยันว่าเกิดขึ้นจริง"
+          ]
+          bgs = ["th_room","th_room","village_night","th_room","th_room","th_room","th_room","haunted","th_room","th_room","th_room","th_room"]
+          who = [
+              ["host:shock:talk::front"],["host:walk_in:walk_in::front"],["host:look:look::front"],
+              ["spirit:whisper:stand::back"],["host:look:look::front"],["spirit:whisper:stand::back"],
+              ["host:walk_in:walk_in::front"],["host:shock:look::front"],["host:walk_in:walk_in::front"],
+              ["host:look:look::front"],["host:think:think::front"],["host:talk:talk::front"]
+          ]
+          emotions = ["curious","calm","calm","suspense","fearful","suspense","serious","startled","fearful","thoughtful","relieved","warm"]
+          music = ["mystery","calm","calm","scary","tense","scary","tense","scary","tense","mystery","warm","warm"]
+          shots = []
+          for i, line in enumerate(lines):
+              shots.append({
+                  "say":line,"bg":bgs[i],"who":who[i],"view":"mid" if i%3 else "close",
+                  "move":["push","left","right","pull"][i%4],"music":music[i],"big":["คืนแรก","ห้องเก่า","ลมเงียบ","เสียงเคาะ","ไม่มีใคร","ดังอีกครั้ง","เปิดไฟ","เสียงในคลิป","ทางเดิน","บานประตู","คำอธิบาย","จบการทดสอบ"][i],
+                  "emotion":emotions[i]
+              })
+          story = {
+              "title":"เสียงเคาะหลังเที่ยงคืน · E2E Smoke",
+              "orient":"landscape","brand":"Money Love Me Studio","angles":"auto","music":"mystery",
+              "cast":cast,
+              "cover":{"who":"host","mood":"shock","tag":"เสียงปริศนา","big":["เสียงเคาะ","ใครอยู่ข้างนอก"],"bg":"purple"},
+              "shots":shots,
+              "caption":{"titles":["เสียงเคาะหลังเที่ยงคืน"],"description":"ทดสอบการสร้างเสียงและเรนเดอร์แบบส่วนตัว","question":"คุณคิดว่าเสียงนี้มาจากอะไร?","disclosure":"เรื่องสมมติสำหรับทดสอบระบบ ไม่ใช่เหตุการณ์จริง","hashtags":["ทดสอบระบบ","เรื่องเล่า"]},
+              "end":{"who":["host"],"text":"จบการทดสอบระบบ"}
+          }
+          result = call("/api/story/save", {"project":pid,"story":story})
+          if not result.get("ok"): raise RuntimeError("story save failed: "+repr(result))
+          job = call("/api/job/start", {"kind":"render","project":pid})
+          if not job.get("job_id"): raise RuntimeError("render start failed: "+repr(job))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("project_id="+pid+"\n")
+              f.write("job_id="+job["job_id"]+"\n")
+          print("Created private render job",job["job_id"],"for project",pid)
+          PY
+      - name: Wait for render and R2 upload to finish
+        env:
+          PROJECT_ID: ${{ steps.start.outputs.project_id }}
+          JOB_ID: ${{ steps.start.outputs.job_id }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, time, urllib.request
+          base = "https://moneyloveme-staging.labpic555.workers.dev"
+          job_id = os.environ["JOB_ID"]
+          project_id = os.environ["PROJECT_ID"]
+          deadline = time.time() + 45*60
+          while time.time() < deadline:
+              with urllib.request.urlopen(base + "/api/job?id=" + job_id, timeout=60) as r:
+                  job = json.loads(r.read())
+              status = job.get("status")
+              print("Render status:",status,"|", " · ".join(job.get("log",[])[-3:]))
+              if status == "done":
+                  with urllib.request.urlopen(base + "/api/media/list?project=" + project_id, timeout=60) as r:
+                      media = json.loads(r.read()).get("files",[])
+                  names = {x.get("name") for x in media}
+                  required = {"Long.mp4","ปก.jpg"}
+                  if not required.issubset(names):
+                      raise RuntimeError("Render said done but R2 objects are missing: "+repr(required-names))
+                  print("PASS: Long.mp4 and cover exist in R2; render job completed.")
+                  break
+              if status == "failed":
+                  raise RuntimeError("Render failed: "+json.dumps(job,ensure_ascii=False))
+              time.sleep(20)
+          else:
+              raise TimeoutError("Render did not finish within 45 minutes")
+          PY
