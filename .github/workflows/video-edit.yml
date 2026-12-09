@@ -66,7 +66,7 @@ jobs:
           ffprobe -version | head -n 1
       - name: Download source video from R2
         env:
-          SOURCE_KEY: ${{ inputs.source_key }}
+          SOURCE_KEY: ${{ inputs.source_key || 'studio/projects/smoke-b07fbf4f8f9b465fae/output/Long.mp4' }}
           STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
         run: |
@@ -90,8 +90,8 @@ jobs:
           test -s work/narration-duration.txt
       - name: Interpret supported editing instructions and preserve source voices
         env:
-          INSTRUCTION: ${{ inputs.instruction }}
-          PLAN_JSON: ${{ inputs.plan_json }}
+          INSTRUCTION: ${{ inputs.instruction || 'FFmpeg smoke test: trim 0.1 seconds from the start' }}
+          PLAN_JSON: ${{ inputs.plan_json || '{"supported":true,"trim_start":0.1,"trim_end":0,"speed":1,"volume":1,"remove_silence":false,"regenerate_voice":false}' }}
         run: |
           python - <<'PY'
           import os, re, subprocess, json
@@ -192,8 +192,8 @@ jobs:
         env:
           STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
-          PROJECT_ID: ${{ inputs.project_id }}
-          EDIT_ID: ${{ inputs.edit_id }}
+          PROJECT_ID: ${{ inputs.project_id || 'smoke-b07fbf4f8f9b465fae' }}
+          EDIT_ID: ${{ inputs.edit_id || format('ffmpeg-smoke-{0}', github.run_id) }}
         run: |
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
           curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=studio%2Fprojects%2F$PROJECT_ID%2Fedits%2F$EDIT_ID.mp4"
