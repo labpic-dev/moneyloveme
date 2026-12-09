@@ -80,6 +80,9 @@ jobs:
           ai_block = worker[ai_start:ai_end]
           assert "e.AI.run(" in ai_block
           assert "@cf/meta/" in ai_block
+          # Ensure Studio can dispatch the selected aspect-ratio variant.
+          assert '["shorts","long"].includes(variant)' in worker
+          assert "tts_token:token,variant" in worker
           assert "ElevenLabs v4" in voice
           print("PASS: Workers AI story generation and ElevenLabs v4 narration are configured")
           PY
