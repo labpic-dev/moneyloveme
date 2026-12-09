@@ -100,7 +100,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               f.write("project_id="+pid+"\n")
               f.write("job_id="+job["job_id"]+"\n")
-  f.write("run_id="+str(job.get("run_id") or "")+"\n")
+              f.write("run_id="+str(job.get("run_id") or "")+"\n")
           print("Created private render job",job["job_id"],"for project",pid)
           PY
       - name: Wait for render and R2 upload to finish
