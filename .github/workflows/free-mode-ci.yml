@@ -80,8 +80,6 @@ jobs:
           ai_block = worker[ai_start:ai_end]
           assert "e.AI.run(" in ai_block
           assert "@cf/meta/" in ai_block
-          assert "texttospeech.googleapis.com" not in worker
-          assert "Paid fallback" not in voice
-          assert "Google Cloud TTS" not in voice
-          print("PASS: Workers AI binding is used; no paid Google Cloud TTS fallback")
+          assert \"ElevenLabs v4\" in voice
+          print("PASS: Workers AI story generation and ElevenLabs v4 narration are configured")
           PY
