@@ -167,8 +167,11 @@ jobs:
       - name: Replace flat original narration with selected character voices
         if: ${{ inputs.tts_job_id != '' && inputs.tts_token != '' }}
         run: |
+          VIDEO_DURATION=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/edited.mp4)
+          AUDIO_DURATION=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/narration.wav)
+          TEMPO=$(python -c 'import sys; v=float(sys.argv[1]); a=float(sys.argv[2]); ratio=a/v; assert ratio <= 2.0, "เสียงพากย์ใหม่ยาวเกินคลิปมากกว่า 2 เท่า ระบบหยุดเพื่อไม่ตัดบทพูดทิ้ง"; print(max(1.0, ratio))' "$VIDEO_DURATION" "$AUDIO_DURATION")
           ffmpeg -y -i work/edited.mp4 -i work/narration.wav \
-            -filter_complex "[1:a:0]apad[a]" -map 0:v:0 -map "[a]" \
+            -filter_complex "[1:a:0]atempo=$TEMPO,apad[a]" -map 0:v:0 -map "[a]" \
             -c:v copy -c:a aac -b:a 160k -shortest -movflags +faststart \
             work/edited-with-voice.mp4
           mv work/edited-with-voice.mp4 work/edited.mp4
