@@ -74,14 +74,14 @@ jobs:
           from pathlib import Path
           worker = Path("cloudflare-main/worker.js").read_text(encoding="utf-8")
           voice = Path("studio/voice_studio.py").read_text(encoding="utf-8")
-          # Cloudflare Workers AI is used through the configured AI binding.
-          # Gemini/Groq free-key support must remain present; paid Google Cloud
-          # Text-to-Speech fallback must not be introduced.
-          assert "GEMINI_FREE_API_KEY" in worker
-          assert "GROQ_FREE_API_KEY" in worker
+          # Verify the provider actually used by production code.
+          ai_start = worker.index("async function ai(e,p)")
+          ai_end = worker.index("\\nfunction validateStory", ai_start)
+          ai_block = worker[ai_start:ai_end]
+          assert "e.AI.run(" in ai_block
+          assert "@cf/meta/" in ai_block
           assert "texttospeech.googleapis.com" not in worker
           assert "Paid fallback" not in voice
           assert "Google Cloud TTS" not in voice
-          print("PASS: free-tier provider configuration present; no paid Google Cloud TTS fallback")
-          PY
+          print("PASS: Workers AI binding is used; no paid Google Cloud TTS fallback")
           PY
