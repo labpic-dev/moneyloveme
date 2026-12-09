@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch one narration track with a no-key fallback chain.
 
-Primary: Money Love Me Studio's Google Chirp 3 HD endpoint.
+Primary: Money Love Me Studio Voice Lab (Google, Gemini, or VoxCPM2 per character).
 Fallback 1: Microsoft Edge Thai neural voice (fixed single speaker).
 Fallback 2: local eSpeak NG Thai voice (offline).
 The renderer always receives mono 24kHz PCM16 WAV at narration_source.wav.
@@ -126,8 +126,9 @@ def main() -> None:
         if not _valid_wav(output):
             output.unlink(missing_ok=True)
             raise RuntimeError("Google Chirp 3 HD WAV ไม่ผ่านการตรวจสอบ")
-        provider_file.write_text("Google Cloud TTS · Chirp 3 HD", encoding="utf-8")
-        print(f"เสียงพร้อมจาก Google Chirp 3 HD · {len(shots)} ฉาก · 1 track")
+        provider = response.headers.get("X-TTS-Provider", "Studio Voice Lab")
+        provider_file.write_text(f"Studio Voice Lab · {provider}", encoding="utf-8")
+        print(f"เสียงพร้อมจาก {provider} · {len(shots)} ฉาก · 1 track")
         return
     except Exception as exc:
         failures.append("Google Chirp 3 HD: " + str(exc)[:350])
