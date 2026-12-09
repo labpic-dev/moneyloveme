@@ -42,7 +42,7 @@ jobs:
           work = project / "work"
           work.mkdir(parents=True, exist_ok=True)
           rate = 24000
-          path = work / "gemini_tts_full.wav"
+          path = work / "narration_source.wav"
           with wave.open(str(path), "wb") as wav:
               wav.setnchannels(1)
               wav.setsampwidth(2)
