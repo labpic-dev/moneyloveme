@@ -33,7 +33,6 @@
 <p class="privacy-note">My Voice เป็นเสียงประจำตัวที่บันทึกไว้แล้ว สามารถกดสร้างเสียงได้ทันที</p>
 <p class="privacy-note">My Voice จัดเก็บใน R2 ส่วนตัวและเรียกใช้อัตโนมัติ ไฟล์ไม่เปิดเป็นสาธารณะ</p>
 </section>
-<div class="speed-control"><label for="speedRate">ความเร็วเสียง <strong id="speedLabel">1.00×</strong></label><input id="speedRate" type="range" min="0.75" max="1.25" step="0.05" value="1"><div class="speed-scale"><span>ช้าลง 0.75×</span><span>ปกติ 1.00×</span><span>เร็วขึ้น 1.25×</span></div></div>
 <button id="generate" class="primary"><span>♫</span> สร้างเสียงพูด</button><p id="message" class="message" role="status" aria-live="polite">เลือกโหมด แล้วกดสร้างเสียง</p>
 <section id="result" class="result hidden"><h2>เสียงที่สร้างแล้ว</h2><audio id="audio" controls></audio><a id="download" class="download" download="voxcpm-thai-audio.wav">ดาวน์โหลดเสียง</a></section>
 </section><footer>VoxCPM2 · คุณภาพการโคลนขึ้นอยู่กับความชัดเจนของเสียงต้นฉบับและข้อความถอดเสียง</footer></main>
@@ -50,11 +49,11 @@ fetch("https://voxcpm-chat-tts.labpic555.workers.dev/style-bank-status")
  }).catch(()=>{$("styleBankStatus").textContent="ตรวจสอบคลังสไตล์เสียงไม่ได้ — ใช้ My Voice ต้นฉบับได้";});
 
 const $=id=>document.getElementById(id), textBox=$("spokenText"),button=$("generate"),message=$("message"),result=$("result"),audio=$("audio"),download=$("download"),referenceAudio=$("referenceAudio"),referenceDetails=$("referenceDetails"),referencePreview=$("referencePreview"),MAX_REFERENCE_BYTES=12*1024*1024;
-let currentMode="clone",referenceFile=null,referenceObjectUrl=null,generatedObjectUrl=null,lastGeneratedBlob=null,lastGeneratedMime="audio/wav",activeFavoriteId=null;const speedRate=$("speedRate");
+let currentMode="clone",referenceFile=null,referenceObjectUrl=null,generatedObjectUrl=null,lastGeneratedBlob=null,lastGeneratedMime="audio/wav",activeFavoriteId=null;
 const PRESETS_API="https://voxcpm-chat-tts.labpic555.workers.dev/presets";
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function readSettings(){return {mode:currentMode,cloneQuality:$("cloneQuality").value,referenceStyle:$("referenceStyle").value,designVoice:$("voice").value,designEmotion:$("emotion").value,cloneEmotion:$("cloneEmotion").value,speed:Number(speedRate.value)}}
-function applySettings(s){if(s.mode)setMode(s.mode);if(s.cloneQuality)setCloneQuality(s.cloneQuality);if(s.referenceStyle!==undefined)$("referenceStyle").value=s.referenceStyle;if(s.designVoice)$("voice").value=s.designVoice;if(s.designEmotion)$("emotion").value=s.designEmotion;if(s.cloneEmotion!==undefined)$("cloneEmotion").value=s.cloneEmotion;if(s.speed!==undefined){speedRate.value=String(s.speed);$("speedLabel").textContent=Number(s.speed).toFixed(2)+"×"}}
+function readSettings(){return {mode:currentMode,cloneQuality:$("cloneQuality").value,referenceStyle:$("referenceStyle").value,designVoice:$("voice").value,designEmotion:$("emotion").value,cloneEmotion:$("cloneEmotion").value}}
+function applySettings(s){if(s.mode)setMode(s.mode);if(s.cloneQuality)setCloneQuality(s.cloneQuality);if(s.referenceStyle!==undefined)$("referenceStyle").value=s.referenceStyle;if(s.designVoice)$("voice").value=s.designVoice;if(s.designEmotion)$("emotion").value=s.designEmotion;if(s.cloneEmotion!==undefined)$("cloneEmotion").value=s.cloneEmotion;}
 async function loadPresets(){const r=await fetch(PRESETS_API);if(!r.ok)throw Error("โหลดการตั้งค่าโปรดไม่สำเร็จ");const items=(await r.json()).items||[];$("presetSelect").innerHTML='<option value="">เลือกการตั้งค่าโปรด...</option>'+items.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");$("presetList").innerHTML=items.length?items.map(x=>'<div class="preset-item" data-use-preset="'+escapeHtml(x.id)+'" role="button" tabindex="0"><div class="preset-item-main"><strong>★ '+escapeHtml(x.name)+'</strong>'+(x.note?'<p>'+escapeHtml(x.note)+'</p>':'')+'<span class="preset-tap-hint">แตะตรงนี้เพื่อใช้การตั้งค่าทันที</span></div><button type="button" data-delete-preset="'+escapeHtml(x.id)+'" class="unfavorite">เอาออก</button></div>').join(""):'<p class="helper">ยังไม่มีชุดการตั้งค่าที่บันทึกไว้</p>'}
 $("savePreset").addEventListener("click",async()=>{const name=prompt("ตั้งชื่อชุดการตั้งค่านี้","เสียงรีวิวที่ชอบที่สุด");if(name===null)return;const note=prompt("เพิ่มโน้ต (ไม่ใส่ก็ได้)","")??"";try{const r=await fetch(PRESETS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.trim()||"การตั้งค่าโปรด",note,settings:readSettings()})});if(!r.ok)throw Error((await r.text()).slice(0,200));await loadPresets();setMessage("บันทึกการตั้งค่าโปรดแล้ว")}catch(e){setMessage("บันทึกการตั้งค่าไม่สำเร็จ: "+e.message,true)}});
 $("loadPreset").addEventListener("click",async()=>{try{const id=$("presetSelect").value;if(!id)return setMessage("เลือกชุดการตั้งค่าก่อน",true);const items=(await (await fetch(PRESETS_API)).json()).items||[],item=items.find(x=>x.id===id);if(!item)return setMessage("ไม่พบการตั้งค่านี้",true);applySettings(item.settings);setMessage("เรียกใช้การตั้งค่า: "+item.name)}catch(e){setMessage(e.message,true)}});
@@ -62,7 +61,7 @@ async function usePresetById(id){const items=(await (await fetch(PRESETS_API)).j
 $("presetList").addEventListener("click",async e=>{const remove=e.target.closest("[data-delete-preset]");try{if(remove){e.stopPropagation();if(!confirm("ยืนยันที่จะเอาชุดการตั้งค่านี้ออกจากรายการโปรดใช่ไหม?"))return;const r=await fetch(PRESETS_API+"/"+encodeURIComponent(remove.dataset.deletePreset),{method:"DELETE"});if(!r.ok)throw Error("เอาการตั้งค่าออกไม่สำเร็จ");await loadPresets();return}const item=e.target.closest("[data-use-preset]");if(item)await usePresetById(item.dataset.usePreset)}catch(err){setMessage(err.message,true)}});
 $("presetList").addEventListener("keydown",async e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-use-preset]")){e.preventDefault();try{await usePresetById(e.target.dataset.usePreset)}catch(err){setMessage(err.message,true)}}});
 loadPresets().catch(e=>{ $("presetList").textContent=e.message;});
-speedRate.addEventListener("input",()=> $("speedLabel").textContent=Number(speedRate.value).toFixed(2)+"×");
+
 $("count").textContent=[...textBox.value].length;
 textBox.addEventListener("input",()=>$("count").textContent=[...textBox.value].length);
 function setMessage(text,error=false){message.textContent=text;message.className=error?"message error":"message"}
@@ -106,80 +105,6 @@ function formatMyVoiceThaiSpacing(value){
  return out.join(" ").replace(/\s+([,.;:!?…。，、！？])/gu,"$1");
 }
 function base64ToBytes(value){const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes}
-// WSOLA time-stretch with normalized overlap-add.
-// Duration changes by rate while pitch is preserved. Every output sample is covered,
-// including the final tail; the original decoded buffer is never modified.
-async function changeAudioSpeed(blob,rate){
- rate=Math.max(.75,Math.min(1.25,Number(rate)||1));
- if(Math.abs(rate-1)<.001)return blob;
- const AudioCtx=window.AudioContext||window.webkitAudioContext;
- if(!AudioCtx)throw Error("เบราว์เซอร์นี้ไม่รองรับการปรับความเร็วเสียง");
- const ctx=new AudioCtx();
- try{
-  const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
-  const channels=decoded.numberOfChannels,sampleRate=decoded.sampleRate,inputLength=decoded.length;
-  if(inputLength<2)return blob;
-  const windowSize=Math.max(1024,Math.round(sampleRate*.04));
-  const synthesisHop=Math.max(128,Math.floor(windowSize/4));
-  const overlap=windowSize-synthesisHop;
-  const search=Math.max(32,Math.round(sampleRate*.008));
-  const targetLength=Math.max(1,Math.round(inputLength/rate));
-  const input=Array.from({length:channels},(_,ch)=>decoded.getChannelData(ch));
-  const output=Array.from({length:channels},()=>new Float64Array(targetLength));
-  const weights=new Float64Array(targetLength);
-  const mono=new Float32Array(inputLength);
-  for(let i=0;i<inputLength;i++){
-   let sum=0;for(let ch=0;ch<channels;ch++)sum+=input[ch][i]/channels;
-   mono[i]=sum;
-  }
-  let previousInput=0;
-  for(let outputPos=0;outputPos<targetLength;outputPos+=synthesisHop){
-   const expected=outputPos===0?0:Math.round(previousInput+synthesisHop*rate);
-   const low=outputPos===0?0:Math.max(0,Math.min(inputLength-windowSize,expected-search));
-   const high=outputPos===0?0:Math.max(low,Math.min(inputLength-windowSize,expected+search));
-   let best=low,bestScore=-Infinity;
-   if(outputPos>0){
-    const compare=Math.min(overlap,targetLength-outputPos);
-    const stride=4;
-    for(let candidate=low;candidate<=high;candidate+=stride){
-     let dot=0,a2=0,b2=0;
-     for(let i=0;i<compare;i+=2){
-      const a=output[0][outputPos+i]/Math.max(1e-9,weights[outputPos+i]);
-      const b=mono[candidate+i];dot+=a*b;a2+=a*a;b2+=b*b;
-     }
-     const score=dot/Math.sqrt(a2*b2+1e-12);
-     if(score>bestScore){bestScore=score;best=candidate;}
-    }
-    const fineLow=Math.max(low,best-stride),fineHigh=Math.min(high,best+stride);
-    for(let candidate=fineLow;candidate<=fineHigh;candidate++){
-     let dot=0,a2=0,b2=0;
-     for(let i=0;i<compare;i+=2){
-      const a=output[0][outputPos+i]/Math.max(1e-9,weights[outputPos+i]);
-      const b=mono[candidate+i];dot+=a*b;a2+=a*a;b2+=b*b;
-     }
-     const score=dot/Math.sqrt(a2*b2+1e-12);
-     if(score>bestScore){bestScore=score;best=candidate;}
-    }
-   }
-   const available=Math.min(windowSize,inputLength-best,targetLength-outputPos);
-   for(let i=0;i<available;i++){
-    const w=.5-.5*Math.cos(2*Math.PI*(i+.5)/windowSize);
-    const pos=outputPos+i;weights[pos]+=w;
-    for(let ch=0;ch<channels;ch++)output[ch][pos]+=input[ch][best+i]*w;
-   }
-   previousInput=best;
-  }
-  const rendered={sampleRate,numberOfChannels:channels,length:targetLength,getChannelData:ch=>{
-   const normalized=new Float32Array(targetLength),src=output[ch];
-   for(let i=0;i<targetLength;i++){
-    if(weights[i]>1e-7)normalized[i]=src[i]/weights[i];
-    else normalized[i]=input[ch][Math.min(inputLength-1,Math.floor(i*rate))];
-   }
-   return normalized;
-  }};
-  return new Blob([encodeAudioBufferWav(rendered)],{type:"audio/wav"});
- }finally{await ctx.close();}
-}
 function encodeAudioBufferWav(buffer){
  const channels=buffer.numberOfChannels||1,sampleRate=buffer.sampleRate,length=buffer.length,dataBytes=length*channels*2,out=new ArrayBuffer(44+dataBytes),view=new DataView(out);
  const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i))};
@@ -203,6 +128,6 @@ const res=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"applicati
 const payload=await res.json().catch(()=>null);if(!res.ok)throw Error(payload?.error?.message||"ตัวเชื่อมตอบกลับ HTTP "+res.status);
 const contents=payload?.result?.content||[],ti=contents.find(x=>x.type==="text"),segments=contents.filter(x=>x.type==="audio"&&x.data);
 if(payload?.error)throw Error(payload.error.message||"Worker ส่งข้อผิดพลาดกลับมา");if(payload?.result?.isError)throw Error(ti?.text||"VoxCPM2 สร้างเสียงไม่สำเร็จ");if(!segments.length)throw Error(ti?.text||"ยังไม่ได้รับไฟล์เสียงจาก VoxCPM2");
-const rawBlob=await combineAudioSegments(segments),blob=await changeAudioSpeed(rawBlob,Number(speedRate.value)),mime=blob.type||segments[0].mimeType||"audio/wav";if(generatedObjectUrl)URL.revokeObjectURL(generatedObjectUrl);generatedObjectUrl=URL.createObjectURL(blob);audio.src=generatedObjectUrl;download.href=generatedObjectUrl;download.download="voxcpm-"+(clone?"cloned":"tts")+"-thai."+(mime.includes("mpeg")||mime.includes("mp3")?"mp3":"wav");result.classList.remove("hidden");setMessage(clone?"สร้างเสียงด้วย My Voice สำเร็จแล้ว":"สร้างเสียงสำเร็จแล้ว")
+const blob=await combineAudioSegments(segments),mime=blob.type||segments[0].mimeType||"audio/wav";if(generatedObjectUrl)URL.revokeObjectURL(generatedObjectUrl);generatedObjectUrl=URL.createObjectURL(blob);audio.src=generatedObjectUrl;download.href=generatedObjectUrl;download.download="voxcpm-"+(clone?"cloned":"tts")+"-thai."+(mime.includes("mpeg")||mime.includes("mp3")?"mp3":"wav");result.classList.remove("hidden");setMessage(clone?"สร้างเสียงด้วย My Voice สำเร็จแล้ว":"สร้างเสียงสำเร็จแล้ว")
 }catch(e){setMessage("สร้างเสียงไม่สำเร็จ: "+(e.message||e),true)}finally{button.disabled=false;button.innerHTML="<span>♫</span> สร้างเสียงพูด"}});
 </script></body></html>
