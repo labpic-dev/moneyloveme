@@ -1,0 +1,43 @@
+name: Deploy VoxCPM Thai Studio to Hugging Face
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "voxcpm-space/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Hugging Face Hub client
+        run: python -m pip install --upgrade huggingface_hub
+      - name: Deploy only the Studio UI files
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          test -n "$HF_TOKEN" || (echo "HF_TOKEN repository secret is missing" && exit 1)
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.upload_folder(
+              folder_path="voxcpm-space",
+              repo_id="Moneyloveme/voxcpm-thai-studio",
+              repo_type="space",
+              path_in_repo=".",
+              allow_patterns=["index.html", "style.css"],
+              commit_message="Fix persistent My Voice UI and optional reference upload",
+          )
+          print("Uploaded index.html and style.css to the existing Space.")
+          PY
