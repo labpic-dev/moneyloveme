@@ -31,7 +31,9 @@ async function dispatch(env: Env, inputs: Record<string, string> = {}) {
       ref: env.GITHUB_REF || "main",
       inputs: inputs.mode === "daily"
         ? { story_file: "queue/daily.json" }
-        : (inputs.story_file ? { story_file: inputs.story_file } : {})
+        : inputs.mode === "edit"
+          ? { source_key: inputs.source_key || "", edit_id: inputs.edit_id || "", instruction: inputs.instruction || "ตัดช่วงเงียบยาว โดยรักษาเสียงต้นฉบับ" }
+          : (inputs.story_file ? { story_file: inputs.story_file } : {})
     })
   });
   if (response.status !== 204) {
