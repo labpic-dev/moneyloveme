@@ -57,7 +57,10 @@ export default {
         return Response.json({ error: "unauthorized" }, { status: 401 });
       }
       if (!env.ELEVENLABS_API_KEY) return Response.json({ error: "ELEVENLABS_API_KEY is not configured" }, { status: 503 });
-      const upstream = await fetch("https://api.elevenlabs.io/v2/voices", {
+      const voicesUrl = new URL("https://api.elevenlabs.io/v2/voices");
+      const pageToken = new URL(request.url).searchParams.get("page_token");
+      if (pageToken) voicesUrl.searchParams.set("next_page_token", pageToken);
+      const upstream = await fetch(voicesUrl.toString(), {
         headers: { "xi-api-key": env.ELEVENLABS_API_KEY }
       });
       const data = await upstream.json().catch(() => ({}));
