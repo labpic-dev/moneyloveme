@@ -183,7 +183,9 @@ jobs:
           EDIT_ID: ${{ inputs.edit_id }}
         run: |
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
-          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=studio%2Fprojects%2F$PROJECT_ID%2Fedits%2F$EDIT_ID.mp4"
+          export OBJECT_KEY="studio/projects/$PROJECT_ID/edits/$EDIT_ID.mp4"
+          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["OBJECT_KEY"],safe=""))')
+          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=$ENCODED_KEY"
       - uses: actions/upload-artifact@v4
         with:
           name: moneyloveme-video-edit-${{ inputs.edit_id }}
