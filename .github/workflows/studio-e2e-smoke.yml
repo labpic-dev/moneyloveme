@@ -22,8 +22,12 @@ jobs:
           base = "https://moneyloveme-staging.labpic555.workers.dev"
           def call(path, payload=None):
               data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode()
-              req = urllib.request.Request(base + path, data=data, headers={"Content-Type":"application/json"} if data else {})
-              with urllib.request.urlopen(req, timeout=60) as resp:
+              req = urllib.request.Request(base + path, data=data, headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"MoneyLoveMe-Studio-E2E/1.0"})
+              try:
+        response = urllib.request.urlopen(req, timeout=60)
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Studio API {path} returned HTTP {exc.code}: {exc.read().decode(\"utf-8\",\"replace\")[:1000]}") from exc
+    with response as resp:
                   raw = resp.read()
                   ctype = resp.headers.get("Content-Type","")
                   return json.loads(raw) if "json" in ctype else raw
@@ -50,9 +54,9 @@ jobs:
           bgs = ["th_room","th_room","village_night","th_room","th_room","th_room","th_room","haunted","th_room","th_room","th_room","th_room"]
           who = [
               ["host:shock:talk::front"],["host:calm:walk_in::front"],["host:calm:think::front"],
-              ["spirit:weak:idle::back"],["host:look:look::front"],["spirit:whisper:stand::back"],
-              ["host:walk_in:walk_in::front"],["host:shock:think::front"],["host:walk_in:walk_in::front"],
-              ["host:look:look::front"],["host:calm:think::front"],["host:calm:talk::front"]
+              ["spirit:weak:idle::back"],["host:calm:think::front"],["spirit:weak:idle::back"],
+              ["host:calm:walk_in::front"],["host:shock:think::front"],["host:calm:walk_in::front"],
+              ["host:calm:think::front"],["host:calm:think::front"],["host:calm:talk::front"]
           ]
           emotions = ["curious","calm","calm","suspense","fearful","suspense","serious","startled","fearful","thoughtful","relieved","warm"]
           music = ["mystery","calm","calm","scary","tense","scary","tense","scary","tense","mystery","warm","warm"]
@@ -61,8 +65,7 @@ jobs:
               shots.append({
                   "say":line,"bg":bgs[i],"who":who[i],"view":"mid" if i%3 else "close",
                   "move":["push","left","right","pull"][i%4],"music":music[i],"big":["คืนแรก","ห้องเก่า","ลมเงียบ","เสียงเคาะ","ไม่มีใคร","ดังอีกครั้ง","เปิดไฟ","เสียงในคลิป","ทางเดิน","บานประตู","คำอธิบาย","จบการทดสอบ"][i],
-                  "emotion":emotions[i]
-              })
+                        })
           story = {
               "title":"เสียงเคาะหลังเที่ยงคืน · E2E Smoke",
               "orient":"landscape","brand":"Money Love Me Studio","angles":"auto","music":"mystery",
