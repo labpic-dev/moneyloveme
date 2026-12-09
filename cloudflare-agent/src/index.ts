@@ -5,6 +5,8 @@ type Env = {
   GITHUB_WORKFLOW: string;
   GITHUB_REF: string;
   CONTROL_TOKEN: string;
+  AGENT_CONTROL_TOKEN: string;
+  ELEVENLABS_API_KEY: string;
 };
 
 async function dispatch(env: Env, inputs: Record<string, string> = {}) {
@@ -49,6 +51,67 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       return Response.json({ ok: true, service: "Money Love Me Studio Cloud Scheduler", renderer: "GitHub Actions" });
+    }
+    if (url.pathname === "/voice/elevenlabs/voices" && request.method === "GET") {
+      if (!env.AGENT_CONTROL_TOKEN || request.headers.get("Authorization") !== `Bearer ${env.AGENT_CONTROL_TOKEN}`) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      if (!env.ELEVENLABS_API_KEY) return Response.json({ error: "ELEVENLABS_API_KEY is not configured" }, { status: 503 });
+      const upstream = await fetch("https://api.elevenlabs.io/v2/voices", {
+        headers: { "xi-api-key": env.ELEVENLABS_API_KEY }
+      });
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return Response.json({
+          error: data.detail?.message || data.detail || data.message || "ElevenLabs voices request failed",
+          upstream_status: upstream.status
+        }, { status: upstream.status });
+      }
+      return Response.json({
+        voices: data.voices || [],
+        has_more: !!data.has_more,
+        next_page_token: data.next_page_token || null
+      });
+    }
+    if (url.pathname === "/voice/elevenlabs/tts" && request.method === "POST") {
+      if (!env.AGENT_CONTROL_TOKEN || request.headers.get("Authorization") !== `Bearer ${env.AGENT_CONTROL_TOKEN}`) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      if (!env.ELEVENLABS_API_KEY) return Response.json({ error: "ELEVENLABS_API_KEY is not configured" }, { status: 503 });
+      const body = await request.json().catch(() => ({})) as Record<string, unknown>;
+      const voiceId = String(body.voice_id || "").trim();
+      const text = String(body.text || "").trim();
+      if (!voiceId || !text || text.length > 5000) {
+        return Response.json({ error: "voice_id and text (1–5000 characters) are required" }, { status: 400 });
+      }
+      const modelId = String(body.model_id || "eleven_multilingual_v2");
+      const outputFormat = String(body.output_format || "mp3_44100_128");
+      const upstream = await fetch(
+        "https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voiceId) + "?output_format=" + encodeURIComponent(outputFormat),
+        {
+          method: "POST",
+          headers: {
+            "xi-api-key": env.ELEVENLABS_API_KEY,
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg"
+          },
+          body: JSON.stringify({
+            text,
+            model_id: modelId,
+            voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.25, use_speaker_boost: true }
+          })
+        }
+      );
+      if (!upstream.ok) {
+        const detail = (await upstream.text()).slice(0, 500);
+        return Response.json({ error: "ElevenLabs TTS HTTP " + upstream.status, detail }, { status: upstream.status });
+      }
+      return new Response(await upstream.arrayBuffer(), {
+        headers: {
+          "Content-Type": upstream.headers.get("content-type") || (outputFormat.startsWith("pcm_") ? "audio/pcm" : "audio/mpeg"),
+          "Cache-Control": "no-store"
+        }
+      });
     }
     if (url.pathname === "/run" && request.method === "POST") {
       if (!env.CONTROL_TOKEN || request.headers.get("Authorization") !== `Bearer ${env.CONTROL_TOKEN}`) {
