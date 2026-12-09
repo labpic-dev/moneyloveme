@@ -4,5 +4,6 @@
   "main": "cloudflare-agent/src/index.ts",
   "compatibility_date": "2025-08-01",
   "compatibility_flags": ["nodejs_compat"],
-  "triggers": { "crons": ["0 11 * * *"] }
+  "triggers": { "crons": ["0 11 * * *"] },
+  "previews": {}
 }

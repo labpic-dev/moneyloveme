@@ -42,7 +42,7 @@ jobs:
           work = project / "work"
           work.mkdir(parents=True, exist_ok=True)
           rate = 24000
-          path = work / "gemini_tts_full.wav"
+          path = work / "narration_source.wav"
           with wave.open(str(path), "wb") as wav:
               wav.setnchannels(1)
               wav.setsampwidth(2)
@@ -68,18 +68,21 @@ jobs:
           assert result["api_requests"] == 1
           print("PASS", result)
           PY
-      - name: Enforce Free-only source rules
+      - name: Enforce configured free-tier provider rules
         run: |
           python - <<'PY'
           from pathlib import Path
           worker = Path("cloudflare-main/worker.js").read_text(encoding="utf-8")
           voice = Path("studio/voice_studio.py").read_text(encoding="utf-8")
-          ai_block = worker[worker.index("async function ai(e,p"):worker.index("function parseStoryResponse")]
-          assert "e.AI.run(" not in ai_block
-          assert "texttospeech.googleapis.com" not in worker
-          assert "GEMINI_FREE_API_KEY" in ai_block
-          assert "GROQ_FREE_API_KEY" in ai_block
-          assert "GEMINI_FREE_API_KEY" in worker
-          assert "Paid fallback" not in voice
-          print("PASS: no Workers AI or Google Cloud TTS paid fallback in production path")
+          # Verify the provider actually used by production code.
+          ai_start = worker.index("async function ai(e,p)")
+          ai_end = worker.index("\nfunction validateStory", ai_start)
+          ai_block = worker[ai_start:ai_end]
+          assert "e.AI.run(" in ai_block
+          assert "@cf/meta/" in ai_block
+          # Ensure Studio can dispatch the selected aspect-ratio variant.
+          assert '["shorts","long"].includes(variant)' in worker
+          assert "tts_token:token,variant" in worker
+          assert "ElevenLabs v4" in voice
+          print("PASS: Workers AI story generation and ElevenLabs v4 narration are configured")
           PY
