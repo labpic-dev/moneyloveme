@@ -93,6 +93,7 @@ jobs:
               raise SystemExit('รูปแบบแผนแก้คลิปไม่ถูกต้อง')
           if plan.get('supported') is not True:
               raise SystemExit(str(plan.get('reason') or 'คำสั่งนี้ยังไม่รองรับ'))
+          regenerate_voice = bool(plan.get('regenerate_voice', False))
           remove_silence = bool(plan.get('remove_silence', False))
           speed = float(plan.get('speed', 1.0))
           volume = float(plan.get('volume', 1.0))
@@ -102,7 +103,7 @@ jobs:
               raise SystemExit('แผนแก้คลิปมีค่าที่อยู่นอกขอบเขตความปลอดภัย')
           if trim_start + trim_end >= duration - 0.5:
               raise SystemExit('เวลาตัดต้นและท้ายรวมกันมากเกินไปเมื่อเทียบกับความยาวคลิป')
-          if not (remove_silence or speed != 1.0 or volume != 1.0 or trim_start > 0 or trim_end > 0):
+          if not (regenerate_voice or remove_silence or speed != 1.0 or volume != 1.0 or trim_start > 0 or trim_end > 0):
               raise SystemExit('ไม่พบการเปลี่ยนแปลงที่ต้องทำจากคำสั่งนี้')
 
           gaps = []
