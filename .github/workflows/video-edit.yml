@@ -135,7 +135,7 @@ jobs:
           PY
       - name: Upload edited copy to project R2 folder using GitHub OIDC
         env:
-          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.moneyloveme.workers.dev' }}
+          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
           PROJECT_ID: ${{ inputs.project_id }}
           EDIT_ID: ${{ inputs.edit_id }}
         run: |
