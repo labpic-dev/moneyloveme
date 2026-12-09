@@ -18,8 +18,8 @@
 <div><label for="emotion">อารมณ์</label><select id="emotion"><option value="natural expressive delivery">เป็นธรรมชาติ</option><option value="mysterious suspenseful storytelling">ลึกลับ ชวนติดตาม</option><option value="soft whisper">กระซิบเบา ๆ</option><option value="shocked and frightened">ตกใจ หวาดกลัว</option><option value="sad and emotional">เศร้า สะเทือนอารมณ์</option><option value="excited and energetic">ตื่นเต้น มีพลัง</option><option value="calm and reassuring">สงบ อ่อนโยน</option></select></div></div><p class="helper">โหมดนี้สร้างเสียงใหม่จากคำบรรยาย ไม่ได้ใช้เสียงบุคคลต้นฉบับ</p></section>
 <section id="clonePanel">
 <div class="clone-intro"><h2>โคลนเสียงจาก My Voice</h2><p>ระบบจะใช้เสียงประจำตัวที่บันทึกไว้ใน R2 โดยอัตโนมัติ ไม่ต้องอัปโหลดซ้ำ</p></div>
-<div id="stylePanel" class="grid clone-options"><div><label for="referenceStyle">รูปแบบการพูดจากคลิปของคุณ</label><select id="referenceStyle"><option value="">เสียง My Voice ต้นฉบับ</option><option value="clip_01">รีวิวตื่นเต้น มีปฏิกิริยา (คลิป 1)</option><option value="clip_02">อธิบายสบายๆ ชัดเจน (คลิป 2)</option><option value="clip_03">สาธิตทีละขั้น (คลิป 3)</option><option value="clip_04">รีวิวมั่นใจ เน้นจุดขาย (คลิป 4)</option><option value="clip_05">แนะนำเป็นกันเอง (คลิป 5)</option><option value="baseline">เสียงอ้างอิง 25 ต.ค.</option></select><p id="styleBankStatus" class="helper">กำลังตรวจสอบคลังสไตล์เสียง...</p></div></div>
-<p class="helper">ทุกแบบใช้เสียงผู้พูดคนเดิม เปลี่ยนเฉพาะจังหวะ อารมณ์ และวิธีเล่าเรื่อง</p>
+<div id="stylePanel" class="grid clone-options"><div><label for="referenceStyle">ปรับรูปแบบการพูด (ใช้เสียง My Voice เดิม)</label><select id="referenceStyle"><option value="">เสียง My Voice ต้นฉบับ</option><option value="clip_01">รีวิวตื่นเต้น มีปฏิกิริยา — คลิป 1</option><option value="clip_02">อธิบายสบายๆ ชัดเจน (คลิป 2)</option><option value="clip_03">สาธิตทีละขั้น (คลิป 3)</option><option value="clip_04">รีวิวมั่นใจ เน้นจุดขาย (คลิป 4)</option><option value="clip_05">แนะนำเป็นกันเอง — คลิป 5</option><option value="baseline">เสียงอ้างอิง 25 ต.ค.</option></select><p id="styleBankStatus" class="helper">กำลังตรวจสอบคลังสไตล์เสียง...</p></div></div>
+<p class="helper">ทุกแบบยึดเสียง My Voice ต้นฉบับเป็นเสียงหลัก ปรับเฉพาะจังหวะ อารมณ์ และวิธีเล่าเรื่อง</p>
 <p class="privacy-note"><a href="https://voice-style-uploader.labpic555.workers.dev/?token=VCPM2_STYLEBANK_UPLOAD_2026_DEC09_7d2ef6a33cd44a849aca">อัปโหลดคลังสไตล์เสียง 5 คลิปลง R2</a> · ต้องอัปโหลด Multi-Style Pack ก่อนเลือกคลิป 1–5</p>
 <label class="upload-box" for="referenceAudio" id="uploadBox"><span class="upload-icon">♫</span><strong>My Voice พร้อมใช้งานจากคลังเสียงถาวร</strong><span>กดสร้างเสียงพูดได้ทันที โดยไม่ต้องเลือกไฟล์</span><span class="upload-hint">หากต้องการเปลี่ยนเสียงต้นแบบชั่วคราว สามารถเลือกไฟล์ใหม่ได้ (ไม่บังคับ)</span><input id="referenceAudio" type="file" accept=".wav,.mp3,.flac,audio/wav,audio/mpeg,audio/flac"></label>
 <div id="referenceDetails" class="reference-details hidden"><div class="file-meta"><span class="file-dot"></span><span id="referenceName"></span><span id="referenceSize"></span></div><audio id="referencePreview" controls preload="metadata"></audio><button id="removeReference" class="remove-file" type="button">ใช้ My Voice ที่บันทึกไว้แทน</button></div>
@@ -36,7 +36,7 @@ const ENDPOINT="https://voxcpm-chat-tts.labpic555.workers.dev/mcp";
 fetch("https://voxcpm-chat-tts.labpic555.workers.dev/style-bank-status")
  .then(r=>r.json()).then(state=>{
   const status=$("styleBankStatus"),select=$("referenceStyle");
-  if(state.ready){status.textContent="คลังสไตล์เสียงพร้อมใช้งานครบ 6 ตัวอย่าง";status.style.color="green";}
+  if(state.ready){status.textContent="คลังตัวอย่างสไตล์พร้อมใช้งานครบ 6 ชุด";status.style.color="green";}
   else{
    status.textContent="คลังสไตล์เสียงยังไม่ถูกอัปโหลดครบ ตอนนี้เลือกได้เฉพาะ My Voice ต้นฉบับ";
    for(const option of select.options)if(option.value)option.disabled=true;
@@ -59,14 +59,48 @@ function fileToBase64(file){return new Promise((resolve,reject)=>{const r=new Fi
 function voiceInstruction(){return currentMode==="design"?$("voice").value+"; "+$("emotion").value:$("cloneEmotion").value||""}
 function base64ToBytes(value){const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes}
 function encodeAudioBufferWav(buffer){const channels=1,sampleRate=buffer.sampleRate,samples=buffer.getChannelData(0),dataBytes=samples.length*2,out=new ArrayBuffer(44+dataBytes),view=new DataView(out);const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i))};write(0,"RIFF");view.setUint32(4,36+dataBytes,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,dataBytes,true);let p=44;for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));view.setInt16(p,s<0?s*32768:s*32767,true);p+=2}return out}
-async function combineAudioSegments(items){if(items.length===1){const item=items[0],mime=item.mimeType||"audio/wav";return new Blob([base64ToBytes(item.data)],{type:mime})}const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)throw Error("เบราว์เซอร์นี้ไม่รองรับการรวมเสียงหลายช่วง กรุณาเปิดด้วย Chrome");const ctx=new AudioCtx({sampleRate:24000});try{const decoded=[];for(const item of items){const bytes=base64ToBytes(item.data);decoded.push(await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))}const rate=ctx.sampleRate,gap=Math.round(rate*.12),length=decoded.reduce((n,b)=>n+b.length,0)+gap*(decoded.length-1),merged=ctx.createBuffer(1,length,rate),dest=merged.getChannelData(0);let cursor=0;for(const b of decoded){const mono=new Float32Array(b.length);for(let ch=0;ch<b.numberOfChannels;ch++){const src=b.getChannelData(ch);for(let i=0;i<src.length;i++)mono[i]+=src[i]/b.numberOfChannels}dest.set(mono,cursor);cursor+=b.length+gap}return new Blob([encodeAudioBufferWav(merged)],{type:"audio/wav"})}finally{await ctx.close()}}
+function encodeAudioBufferWav(buffer){
+ const channels=Math.min(2,Math.max(1,buffer.numberOfChannels)),sampleRate=buffer.sampleRate,frames=buffer.length,dataBytes=frames*channels*2,out=new ArrayBuffer(44+dataBytes),view=new DataView(out);
+ const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i))};
+ write(0,"RIFF");view.setUint32(4,36+dataBytes,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,dataBytes,true);
+ let p=44;for(let i=0;i<frames;i++){for(let c=0;c<channels;c++){const s=Math.max(-1,Math.min(1,buffer.getChannelData(c)[i]));view.setInt16(p,s<0?s*32768:s*32767,true);p+=2}}
+ return out;
+}
+async function combineAudioSegments(items){
+ if(items.length===1){const item=items[0],mime=item.mimeType||"audio/wav";return new Blob([base64ToBytes(item.data)],{type:mime})}
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)throw Error("เบราว์เซอร์นี้ไม่รองรับการรวมเสียงหลายช่วง กรุณาเปิดด้วย Chrome");
+ const ctx=new AudioCtx();
+ try{
+  const decoded=[];
+  for(const item of items){const bytes=base64ToBytes(item.data);decoded.push(await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))}
+  const rate=decoded[0].sampleRate,channels=Math.min(2,Math.max(...decoded.map(b=>b.numberOfChannels))),pause=Math.round(rate*.09),fade=Math.max(1,Math.round(rate*.006));
+  const frames=decoded.reduce((n,b)=>n+b.length,0)+pause*(decoded.length-1),merged=ctx.createBuffer(channels,frames,rate);
+  let cursor=0;
+  for(const b of decoded){
+   for(let c=0;c<channels;c++){
+    const src=b.getChannelData(Math.min(c,b.numberOfChannels-1)),dest=merged.getChannelData(c);
+    for(let i=0;i<src.length;i++){
+     let envelope=1;
+     if(i<fade)envelope=Math.sin((i/(fade-1||1))*Math.PI/2);
+     else if(i>=src.length-fade)envelope=Math.sin(((src.length-1-i)/(fade-1||1))*Math.PI/2);
+     dest[cursor+i]=src[i]*Math.max(0,envelope);
+    }
+   }
+   cursor+=b.length+pause;
+  }
+  let peak=0;for(let c=0;c<channels;c++){const d=merged.getChannelData(c);for(let i=0;i<d.length;i++)peak=Math.max(peak,Math.abs(d[i]))}
+  if(peak>.89){const gain=.89/peak;for(let c=0;c<channels;c++){const d=merged.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=gain}}
+  return new Blob([encodeAudioBufferWav(merged)],{type:"audio/wav"});
+ }finally{await ctx.close()}
+}
 button.addEventListener("click",async()=>{const text=textBox.value.trim();if(!text)return setMessage("กรุณาพิมพ์ข้อความก่อนสร้างเสียง",true);if([...text].length>1200)return setMessage("ข้อความยาวเกิน 1,200 ตัวอักษร",true);
 const clone=currentMode==="clone",quality=$("cloneQuality").value,transcript=$("referenceTranscript").value.trim();
 if(clone&&quality==="hifi"&&!referenceFile)return setMessage("High-Fidelity ต้องอัปโหลดไฟล์เสียงต้นฉบับก่อน หรือเลือกโคลนเสียงปกติเพื่อใช้ My Voice",true);
 if(clone&&quality==="hifi"&&!transcript)return setMessage("High-Fidelity ต้องใส่ Transcript ที่ตรงกับไฟล์เสียงต้นฉบับ",true);
 button.disabled=true;button.innerHTML='<span class="spinner"></span> กำลังสร้างเสียง...';result.classList.add("hidden");
 setMessage(clone?(referenceFile?"กำลังส่งไฟล์เสียงใหม่ไปยัง VoxCPM2...":"กำลังเรียก My Voice จากคลังเสียงถาวร..."):"กำลังส่งคำขอไปยัง VoxCPM2...");
-try{const args={text,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:2.0,inference_steps:10,normalize_text:false,denoise:false};\nif(clone&&quality==="reference"&&$("referenceStyle").value)args.reference_style=$("referenceStyle").value;
+try{const args={text,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:1.8,normalize_text:false,denoise:false};
+if(clone&&quality==="reference"&&$("referenceStyle").value)args.reference_style=$("referenceStyle").value;
 if(clone&&referenceFile){args.reference_audio_base64=await fileToBase64(referenceFile);args.reference_audio_mime_type=referenceFile.type||(referenceFile.name.toLowerCase().endsWith(".mp3")?"audio/mpeg":referenceFile.name.toLowerCase().endsWith(".flac")?"audio/flac":"audio/wav");args.reference_audio_filename=referenceFile.name}
 if(clone&&quality==="hifi")args.reference_transcript=transcript;
 const res=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:Date.now(),method:"tools/call",params:{name:"generate_thai_speech",arguments:args}})});
