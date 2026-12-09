@@ -4,7 +4,8 @@ async function dispatch(env, inputs = {}) {
   const workflow = inputs.mode === "edit" ? "video-edit.yml" : env.GITHUB_WORKFLOW;
   const workflowInputs = {};
   if (inputs.mode === "edit") {
-    for (const key of ["source_key", "project_id", "edit_id", "instruction"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);\n    if (inputs.plan_json) workflowInputs.plan_json = typeof inputs.plan_json === "string" ? inputs.plan_json : JSON.stringify(inputs.plan_json);
+    for (const key of ["source_key", "project_id", "edit_id", "instruction"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
+    if (inputs.plan_json) workflowInputs.plan_json = typeof inputs.plan_json === "string" ? inputs.plan_json : JSON.stringify(inputs.plan_json);
   } else {
     for (const key of ["project_id", "tts_job_id", "tts_token", "variant"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
   }
