@@ -1,5 +1,9 @@
 name: Money Love Me - Edit Existing Video
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/video-edit.yml'
   workflow_dispatch:
     inputs:
       project_id:
