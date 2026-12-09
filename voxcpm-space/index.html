@@ -11,12 +11,12 @@
 <textarea id="spokenText" maxlength="1200" placeholder="พิมพ์บทพูดภาษาไทยที่นี่...">คืนนี้มีบางอย่างกำลังเดินอยู่หน้าห้องของเรา</textarea>
 <div class="counter"><span id="count"></span>/1200 ตัวอักษร</div>
 <div class="section-label">เลือกวิธีสร้างเสียง</div>
-<div class="mode-switch" role="group" aria-label="วิธีสร้างเสียง"><button type="button" class="mode-button active" id="designMode" aria-pressed="true">ออกแบบเสียง AI</button><button type="button" class="mode-button" id="cloneMode" aria-pressed="false">โคลนเสียงต้นฉบับ</button></div>
-<section id="designPanel"><div class="grid">
+<div class="mode-switch" role="group" aria-label="วิธีสร้างเสียง"><button type="button" class="mode-button" id="designMode" aria-pressed="false">ออกแบบเสียง AI</button><button type="button" class="mode-button active" id="cloneMode" aria-pressed="true">โคลนเสียงต้นฉบับ</button></div>
+<section id="designPanel" class="hidden"><div class="grid">
 <div><label for="voice">บุคลิกเสียง</label><select id="voice">
 <option value="A warm Thai woman speaking naturally">ผู้หญิง — อบอุ่น เป็นธรรมชาติ</option><option value="A young Thai man speaking naturally and clearly">ผู้ชาย — วัยหนุ่ม ชัดเจน</option><option value="A Thai female narrator with a calm mysterious tone">ผู้บรรยาย — นุ่ม ลึกลับ</option><option value="A Thai ghostly female voice, very soft whisper, eerie and suspenseful">ผีผู้หญิง — กระซิบ เย็นยะเยือก</option><option value="A frightened young Thai student, trembling voice, speaking quickly">นักศึกษา — หวาดกลัว สั่นเครือ</option><option value="A cheerful Thai character, energetic and playful">ตัวละคร — ร่าเริง ขี้เล่น</option></select></div>
 <div><label for="emotion">อารมณ์</label><select id="emotion"><option value="natural expressive delivery">เป็นธรรมชาติ</option><option value="mysterious suspenseful storytelling">ลึกลับ ชวนติดตาม</option><option value="soft whisper">กระซิบเบา ๆ</option><option value="shocked and frightened">ตกใจ หวาดกลัว</option><option value="sad and emotional">เศร้า สะเทือนอารมณ์</option><option value="excited and energetic">ตื่นเต้น มีพลัง</option><option value="calm and reassuring">สงบ อ่อนโยน</option></select></div></div><p class="helper">โหมดนี้สร้างเสียงใหม่จากคำบรรยาย ไม่ได้ใช้เสียงบุคคลต้นฉบับ</p></section>
-<section id="clonePanel" class="hidden">
+<section id="clonePanel">
 <div class="clone-intro"><h2>โคลนเสียงจาก My Voice</h2><p>ระบบจะใช้เสียงประจำตัวที่บันทึกไว้ใน R2 โดยอัตโนมัติ ไม่ต้องอัปโหลดซ้ำ</p></div>
 <label class="upload-box" for="referenceAudio" id="uploadBox"><span class="upload-icon">♫</span><strong>My Voice พร้อมใช้งานจากคลังเสียงถาวร</strong><span>กดสร้างเสียงพูดได้ทันที โดยไม่ต้องเลือกไฟล์</span><span class="upload-hint">หากต้องการเปลี่ยนเสียงต้นแบบชั่วคราว สามารถเลือกไฟล์ใหม่ได้ (ไม่บังคับ)</span><input id="referenceAudio" type="file" accept=".wav,.mp3,.flac,audio/wav,audio/mpeg,audio/flac"></label>
 <div id="referenceDetails" class="reference-details hidden"><div class="file-meta"><span class="file-dot"></span><span id="referenceName"></span><span id="referenceSize"></span></div><audio id="referencePreview" controls preload="metadata"></audio><button id="removeReference" class="remove-file" type="button">ใช้ My Voice ที่บันทึกไว้แทน</button></div>
@@ -31,7 +31,7 @@
 <script>
 const ENDPOINT="https://voxcpm-chat-tts.labpic555.workers.dev/mcp";
 const $=id=>document.getElementById(id), textBox=$("spokenText"),button=$("generate"),message=$("message"),result=$("result"),audio=$("audio"),download=$("download"),referenceAudio=$("referenceAudio"),referenceDetails=$("referenceDetails"),referencePreview=$("referencePreview"),MAX_REFERENCE_BYTES=12*1024*1024;
-let currentMode="design",referenceFile=null,referenceObjectUrl=null,generatedObjectUrl=null;
+let currentMode="clone",referenceFile=null,referenceObjectUrl=null,generatedObjectUrl=null;
 $("count").textContent=[...textBox.value].length;
 textBox.addEventListener("input",()=>$("count").textContent=[...textBox.value].length);
 function setMessage(text,error=false){message.textContent=text;message.className=error?"message error":"message"}
