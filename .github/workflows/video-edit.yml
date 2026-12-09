@@ -1,0 +1,83 @@
+name: Money Love Me - Edit Existing Video
+on:
+  workflow_dispatch:
+    inputs:
+      source_key:
+        description: Existing MP4 key in R2
+        required: true
+        type: string
+      edit_id:
+        description: Unique edit ID
+        required: true
+        type: string
+      instruction:
+        description: Editing instruction
+        required: false
+        default: "ตัดช่วงเงียบยาว เพิ่มจังหวะกระชับ โดยรักษาเสียงต้นฉบับ"
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: moneyloveme-video-edit
+  cancel-in-progress: false
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Download source video from R2
+        env:
+          SOURCE_KEY: ${{ inputs.source_key }}
+          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+        run: |
+          mkdir -p work
+          curl --fail-with-body --retry 3 -L "$STORAGE/object?key=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SOURCE_KEY"],safe=""))')" -o work/source.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 work/source.mp4 > work/duration.txt
+          test -s work/duration.txt
+      - name: Trim only long quiet gaps and preserve original voices
+        run: |
+          python - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          src='work/source.mp4'; dur=float(Path('work/duration.txt').read_text().strip())
+          p=subprocess.run(['ffmpeg','-hide_banner','-i',src,'-af','silencedetect=noise=-38dB:d=1.25','-f','null','-'],capture_output=True,text=True)
+          starts=[float(x) for x in re.findall(r'silence_start: ([0-9.]+)',p.stderr)]
+          ends=[float(x) for x in re.findall(r'silence_end: ([0-9.]+)',p.stderr)]
+          gaps=[]
+          for i,a in enumerate(starts):
+            b=ends[i] if i<len(ends) else dur
+            if b-a>=1.25:gaps.append((max(0,a-.30),min(dur,b+.30)))
+          merged=[]
+          for a,b in sorted(gaps):
+            if merged and a<=merged[-1][1]:merged[-1]=(merged[-1][0],max(b,merged[-1][1]))
+            else:merged.append((a,b))
+          keep=[]; cur=0
+          for a,b in merged:
+            if a-cur>=.35:keep.append((cur,a))
+            cur=max(cur,b)
+          if dur-cur>=.35:keep.append((cur,dur))
+          if not keep:keep=[(0,dur)]
+          cmd=['ffmpeg','-y']
+          for a,b in keep:cmd+=['-ss',str(a),'-to',str(b),'-i',src]
+          fc=[]
+          for i in range(len(keep)):fc += [f'[{i}:v:0]setpts=PTS-STARTPTS[v{i}]',f'[{i}:a:0]asetpts=PTS-STARTPTS[a{i}]']
+          fc.append(''.join(f'[v{i}][a{i}]' for i in range(len(keep)))+f'concat=n={len(keep)}:v=1:a=1[v][a]')
+          cmd+=['-filter_complex',';'.join(fc),'-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','21','-c:a','aac','-b:a','160k','-movflags','+faststart','work/edited.mp4']
+          subprocess.run(cmd,check=True)
+          subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','work/edited.mp4'],check=True,stdout=subprocess.PIPE)
+          PY
+      - name: Upload edited copy to R2 using GitHub OIDC
+        env:
+          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          EDIT_ID: ${{ inputs.edit_id }}
+        run: |
+          TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STORAGE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
+          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=edits/$EDIT_ID.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: money-love-me-edit-${{ inputs.edit_id }}
+          path: work/edited.mp4
+          retention-days: 14
