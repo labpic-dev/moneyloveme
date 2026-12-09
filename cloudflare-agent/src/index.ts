@@ -17,7 +17,8 @@ async function dispatch(env: Env, inputs: Record<string, string> = {}) {
     if (queueCheck.status === 404) return { dispatched: false, skipped: true, reason: "ยังไม่มี queue/daily.json ใน repository จึงข้ามรอบนี้" };
     if (!queueCheck.ok) throw new Error(`ตรวจ daily queue ไม่สำเร็จ (${queueCheck.status})`);
   }
-  const url = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/workflows/${env.GITHUB_WORKFLOW}/dispatches`;
+  const workflow = inputs.mode === "edit" ? "video-edit.yml" : env.GITHUB_WORKFLOW;
+  const url = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`;
   const response = await fetch(url, {
     method: "POST",
     headers: {
@@ -40,7 +41,7 @@ async function dispatch(env: Env, inputs: Record<string, string> = {}) {
     const detail = await response.text();
     throw new Error(`GitHub workflow dispatch failed (${response.status}): ${detail.slice(0, 500)}`);
   }
-  return { dispatched: true, workflow: env.GITHUB_WORKFLOW, ref: env.GITHUB_REF || "main" };
+  return { dispatched: true, workflow, ref: env.GITHUB_REF || "main" };
 }
 
 export default {
