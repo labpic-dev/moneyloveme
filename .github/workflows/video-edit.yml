@@ -90,8 +90,8 @@ jobs:
           test -s work/narration-duration.txt
       - name: Interpret supported editing instructions and preserve source voices
         env:
-          INSTRUCTION: ${{ inputs.instruction || 'FFmpeg smoke test: trim 0.1 seconds from the start' }}
-          PLAN_JSON: ${{ inputs.plan_json || '{"supported":true,"trim_start":0.1,"trim_end":0,"speed":1,"volume":1,"remove_silence":false,"regenerate_voice":false}' }}
+          INSTRUCTION: "${{ inputs.instruction || 'FFmpeg smoke test - trim 0.1 seconds from the start' }}"
+          PLAN_JSON: "${{ inputs.plan_json || '{\"supported\":true,\"trim_start\":0.1,\"trim_end\":0,\"speed\":1,\"volume\":1,\"remove_silence\":false,\"regenerate_voice\":false}' }}"
         run: |
           python - <<'PY'
           import os, re, subprocess, json
@@ -199,7 +199,7 @@ jobs:
           curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=studio%2Fprojects%2F$PROJECT_ID%2Fedits%2F$EDIT_ID.mp4"
       - uses: actions/upload-artifact@v4
         with:
-          name: moneyloveme-video-edit-${{ inputs.edit_id }}
+          name: moneyloveme-video-edit-${{ inputs.edit_id || format('ffmpeg-smoke-{0}', github.run_id) }}
           path: |
             work/edited.mp4
             work/edit-summary.json
