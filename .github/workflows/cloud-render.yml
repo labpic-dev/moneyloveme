@@ -120,8 +120,8 @@ jobs:
           metadata = {key: story.pop(key) for key in studio_keys if key in story}
           if metadata:
               sidecar = Path("runtime/project/work/studio-story-metadata.json")
-              sidecar.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
-              path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+              sidecar.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
               print("AUTO_REPAIR: moved unsupported Studio-only fields to work/studio-story-metadata.json: " + ", ".join(metadata))
           else:
               print("AUTO_REPAIR: no Studio-only metadata normalization needed")
