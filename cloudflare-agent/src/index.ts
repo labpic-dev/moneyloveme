@@ -1,10 +1,15 @@
 async function dispatch(env, inputs = {}) {
   if (!env.GITHUB_TOKEN || !env.GITHUB_OWNER || !env.GITHUB_REPO || !env.GITHUB_WORKFLOW) throw new Error("GitHub Actions ยังตั้งค่าไม่ครบ");
   const started = new Date().toISOString();
+  const workflow = inputs.mode === "edit" ? "video-edit.yml" : env.GITHUB_WORKFLOW;
   const workflowInputs = {};
-  for (const key of ["project_id", "tts_job_id", "tts_token", "variant"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
+  if (inputs.mode === "edit") {
+    for (const key of ["source_key", "edit_id", "instruction"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
+  } else {
+    for (const key of ["project_id", "tts_job_id", "tts_token", "variant"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
+  }
   if (inputs.story_json) workflowInputs.story_json = JSON.stringify(inputs.story_json);
-  const url = "https://api.github.com/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/actions/workflows/" + env.GITHUB_WORKFLOW + "/dispatches";
+  const url = "https://api.github.com/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/actions/workflows/" + workflow + "/dispatches";
   const response = await fetch(url, {method:"POST",headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"Money-Love-Me-Studio"},body:JSON.stringify({ref:env.GITHUB_REF||"main",inputs:workflowInputs})});
   if (response.status !== 204) throw new Error("GitHub workflow dispatch failed ("+response.status+"): "+(await response.text()).slice(0,500));
   let run_id = null;
@@ -13,7 +18,7 @@ async function dispatch(env, inputs = {}) {
     const q=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/workflows/"+env.GITHUB_WORKFLOW+"/runs?event=workflow_dispatch&per_page=5",{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});
     if(q.ok){const d=await q.json();const found=(d.workflow_runs||[]).find(x=>x.created_at>=started);if(found)run_id=found.id;}
   }
-  return {dispatched:true,workflow:env.GITHUB_WORKFLOW,ref:env.GITHUB_REF||"main",run_id};
+  return {dispatched:true,workflow,ref:env.GITHUB_REF||"main",run_id};
 }
 export default {
  async fetch(request,env) {
