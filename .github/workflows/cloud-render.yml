@@ -139,47 +139,63 @@ jobs:
           if not isinstance(story, dict) or not isinstance(story.get("shots"), list):
               raise SystemExit("AUTO_REPAIR: story.shots must be an array; refusing speculative repair")
 
-          repairs = []
-          for shot_index, shot in enumerate(story["shots"], start=1):
-              if not isinstance(shot, dict):
-                  continue
-              who = shot.get("who")
-              if not isinstance(who, list):
-                  continue
-              for actor_index, actor in enumerate(who):
-                  parts = str(actor or "").split(":")
-                  # Story Pack actions "type" and "write" only support angled camera positions.
-                  # When an unsupported "front" angle is supplied, remove only that angle token.
-                  # Keep the actor, emotion, action and other fields untouched.
-                  if len(parts) >= 5 and parts[2] in {"type", "write"} and parts[4] == "front":
-                      before = ":".join(parts)
-                      parts[4] = ""
-                      after = ":".join(parts)
-                      who[actor_index] = after
-                      repairs.append({
-                          "shot": shot_index,
-                          "actor_index": actor_index,
-                          "action": parts[2],
-                          "removed_angle": "front",
-                          "before": before,
-                          "after": after
-                      })
+          # Regression test the exact rule without using AI or contacting any paid API.
+          def repair_known_poses(value):
+              repairs = []
+              for shot_index, shot in enumerate(value["shots"], start=1):
+                  if not isinstance(shot, dict):
+                      continue
+                  who = shot.get("who")
+                  if not isinstance(who, list):
+                      continue
+                  for actor_index, actor in enumerate(who):
+                      parts = str(actor or "").split(":")
+                      # Story Pack reports that "type" and "write" have no "front" pose.
+                      # Remove only the unsupported camera token; preserve all other tokens.
+                      if len(parts) >= 5 and parts[2] in {"type", "write"} and parts[4] == "front":
+                          before = ":".join(parts)
+                          parts[4] = ""
+                          after = ":".join(parts)
+                          who[actor_index] = after
+                          repairs.append({
+                              "shot": shot_index,
+                              "actor_index": actor_index,
+                              "action": parts[2],
+                              "removed_angle": "front",
+                              "before": before,
+                              "after": after
+                          })
+              return repairs
 
+          probe = {
+              "shots": [
+                  {"who": ["host:calm:type::front", "host:calm:write::front", "host:calm:type::side"]}
+              ]
+          }
+          probe_repairs = repair_known_poses(probe)
+          assert len(probe_repairs) == 2, "known front-angle poses were not repaired"
+          assert probe["shots"][0]["who"] == [
+              "host:calm:type::", "host:calm:write::", "host:calm:type::side"
+          ], "pose repair changed a field other than the unsupported camera angle"
+          assert repair_known_poses(probe) == [], "pose repair is not idempotent"
+
+          backup_path.write_text(
+              json.dumps(story, ensure_ascii=False, indent=2) + "\\n",
+              encoding="utf-8"
+          )
+          repairs = repair_known_poses(story)
           if repairs:
-              backup_path.write_text(
-                  json.dumps(json.loads(story_path.read_text(encoding="utf-8")), ensure_ascii=False, indent=2) + "\\n",
-                  encoding="utf-8"
-              )
               story_path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
 
           report = {
               "repair_version": 1,
               "rule": "type/write + front -> empty camera angle",
               "repair_count": len(repairs),
+              "self_test": "passed",
               "repairs": repairs
           }
           report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
-          print(f"AUTO_REPAIR: applied {len(repairs)} known pose/camera repair(s)")
+          print(f"AUTO_REPAIR: self-test passed; applied {len(repairs)} known pose/camera repair(s)")
           for item in repairs:
               print(
                   f"AUTO_REPAIR: shot {item['shot']} actor {item['actor_index']} "
