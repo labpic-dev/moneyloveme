@@ -76,7 +76,7 @@ jobs:
           voice = Path("studio/voice_studio.py").read_text(encoding="utf-8")
           # Verify the provider actually used by production code.
           ai_start = worker.index("async function ai(e,p)")
-          ai_end = worker.index("\\nfunction validateStory", ai_start)
+          ai_end = worker.index("\nfunction validateStory", ai_start)
           ai_block = worker[ai_start:ai_end]
           assert "e.AI.run(" in ai_block
           assert "@cf/meta/" in ai_block
