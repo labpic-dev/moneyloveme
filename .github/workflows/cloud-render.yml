@@ -103,6 +103,29 @@ jobs:
             cp "$STORY_FILE" runtime/project/story.json
           fi
           printf '{"id":"%s","name":"Money Love Me Studio"}' "$PROJECT_ID" > runtime/project/project.json
+      - name: Auto-repair known Studio metadata compatibility
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("runtime/project/story.json")
+          story = json.loads(path.read_text(encoding="utf-8"))
+          if not isinstance(story, dict):
+              raise SystemExit("Story root must be a JSON object")
+
+          # These fields belong to Studio's voice UI, not the Cartoon Story Pack renderer schema.
+          # Preserve them in a sidecar; the renderer's story.json contains only renderer-supported fields.
+          studio_keys = ("narrator_id", "narration_mode")
+          metadata = {key: story.pop(key) for key in studio_keys if key in story}
+          if metadata:
+              sidecar = Path("runtime/project/work/studio-story-metadata.json")
+              sidecar.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+              path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+              print("AUTO_REPAIR: moved unsupported Studio-only fields to work/studio-story-metadata.json: " + ", ".join(metadata))
+          else:
+              print("AUTO_REPAIR: no Studio-only metadata normalization needed")
+          PY
       - name: Validate story and render cover/contact sheets
         run: |
           python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
@@ -165,6 +188,7 @@ jobs:
             runtime/project/output/ปก.jpg
             runtime/project/work/sheet_*.jpg
             runtime/project/story.json
+            runtime/project/work/studio-story-metadata.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload the selected MP4 to private Cloudflare R2
@@ -183,6 +207,20 @@ jobs:
           KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
           ENCODED_KEY=$(python -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$KEY")
           curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: video/mp4" --data-binary "@runtime/project/output/$OUTPUT_NAME.mp4" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
+      - name: Explain render failure and next safe action
+        if: ${{ failure() }}
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "## Money Love Me · Auto Debug"
+            echo ""
+            echo "Render ยังไม่สำเร็จ ระบบเก็บขั้นตอนที่ล้มเหลวไว้ใน Run Log แล้ว"
+            echo ""
+            echo "- [เปิด Log ของงานนี้]($RUN_URL)"
+            echo "- ระบบจะแก้เฉพาะปัญหาที่รู้วิธีแก้และผ่านการตรวจสอบ ไม่แก้โค้ดแบบสุ่มหรือวน Render ซ้ำจนเสียโควตา"
+            echo "- ปัญหา Schema ของ Studio ที่รู้จักจะถูก Normalize อัตโนมัติก่อนตรวจ Story"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Clean temporary TTS cache from private R2
         continue-on-error: true
         if: ${{ always() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
