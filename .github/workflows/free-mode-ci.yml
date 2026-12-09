@@ -80,6 +80,6 @@ jobs:
           ai_block = worker[ai_start:ai_end]
           assert "e.AI.run(" in ai_block
           assert "@cf/meta/" in ai_block
-          assert \"ElevenLabs v4\" in voice
+          assert "ElevenLabs v4" in voice
           print("PASS: Workers AI story generation and ElevenLabs v4 narration are configured")
           PY
