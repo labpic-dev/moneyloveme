@@ -18,7 +18,7 @@
 <div><label for="emotion">อารมณ์</label><select id="emotion"><option value="natural expressive delivery">เป็นธรรมชาติ</option><option value="mysterious suspenseful storytelling">ลึกลับ ชวนติดตาม</option><option value="soft whisper">กระซิบเบา ๆ</option><option value="shocked and frightened">ตกใจ หวาดกลัว</option><option value="sad and emotional">เศร้า สะเทือนอารมณ์</option><option value="excited and energetic">ตื่นเต้น มีพลัง</option><option value="calm and reassuring">สงบ อ่อนโยน</option></select></div></div><p class="helper">โหมดนี้สร้างเสียงใหม่จากคำบรรยาย ไม่ได้ใช้เสียงบุคคลต้นฉบับ</p></section>
 <section id="clonePanel">
 <div class="clone-intro"><h2>โคลนเสียงจาก My Voice</h2><p>ระบบจะใช้เสียงประจำตัวที่บันทึกไว้ใน R2 โดยอัตโนมัติ ไม่ต้องอัปโหลดซ้ำ</p></div>
-<div id="stylePanel" class="grid clone-options"><div><label for="referenceStyle">รูปแบบการพูดจากคลิปของคุณ</label><select id="referenceStyle"><option value="">เสียง My Voice ต้นฉบับ</option><option value="clip_01">รีวิวตื่นเต้น มีปฏิกิริยา (คลิป 1)</option><option value="clip_02">อธิบายสบายๆ ชัดเจน (คลิป 2)</option><option value="clip_03">สาธิตทีละขั้น (คลิป 3)</option><option value="clip_04">รีวิวมั่นใจ เน้นจุดขาย (คลิป 4)</option><option value="clip_05">แนะนำเป็นกันเอง (คลิป 5)</option><option value="baseline">เสียงอ้างอิง 25 ต.ค.</option></select></div></div>
+<div id="stylePanel" class="grid clone-options"><div><label for="referenceStyle">รูปแบบการพูดจากคลิปของคุณ</label><select id="referenceStyle"><option value="">เสียง My Voice ต้นฉบับ</option><option value="clip_01">รีวิวตื่นเต้น มีปฏิกิริยา (คลิป 1)</option><option value="clip_02">อธิบายสบายๆ ชัดเจน (คลิป 2)</option><option value="clip_03">สาธิตทีละขั้น (คลิป 3)</option><option value="clip_04">รีวิวมั่นใจ เน้นจุดขาย (คลิป 4)</option><option value="clip_05">แนะนำเป็นกันเอง (คลิป 5)</option><option value="baseline">เสียงอ้างอิง 25 ต.ค.</option></select><p id="styleBankStatus" class="helper">กำลังตรวจสอบคลังสไตล์เสียง...</p></div></div>
 <p class="helper">ทุกแบบใช้เสียงผู้พูดคนเดิม เปลี่ยนเฉพาะจังหวะ อารมณ์ และวิธีเล่าเรื่อง</p>
 <p class="privacy-note"><a href="https://voice-style-uploader.labpic555.workers.dev/?token=VCPM2_STYLEBANK_UPLOAD_2026_DEC09_7d2ef6a33cd44a849aca">อัปโหลดคลังสไตล์เสียง 5 คลิปลง R2</a> · ต้องอัปโหลด Multi-Style Pack ก่อนเลือกคลิป 1–5</p>
 <label class="upload-box" for="referenceAudio" id="uploadBox"><span class="upload-icon">♫</span><strong>My Voice พร้อมใช้งานจากคลังเสียงถาวร</strong><span>กดสร้างเสียงพูดได้ทันที โดยไม่ต้องเลือกไฟล์</span><span class="upload-hint">หากต้องการเปลี่ยนเสียงต้นแบบชั่วคราว สามารถเลือกไฟล์ใหม่ได้ (ไม่บังคับ)</span><input id="referenceAudio" type="file" accept=".wav,.mp3,.flac,audio/wav,audio/mpeg,audio/flac"></label>
@@ -33,6 +33,16 @@
 </section><footer>VoxCPM2 · คุณภาพการโคลนขึ้นอยู่กับความชัดเจนของเสียงต้นฉบับและข้อความถอดเสียง</footer></main>
 <script>
 const ENDPOINT="https://voxcpm-chat-tts.labpic555.workers.dev/mcp";
+fetch("https://voxcpm-chat-tts.labpic555.workers.dev/style-bank-status")
+ .then(r=>r.json()).then(state=>{
+  const status=$("styleBankStatus"),select=$("referenceStyle");
+  if(state.ready){status.textContent="คลังสไตล์เสียงพร้อมใช้งานครบ 6 ตัวอย่าง";status.style.color="green";}
+  else{
+   status.textContent="คลังสไตล์เสียงยังไม่ถูกอัปโหลดครบ ตอนนี้เลือกได้เฉพาะ My Voice ต้นฉบับ";
+   for(const option of select.options)if(option.value)option.disabled=true;
+  }
+ }).catch(()=>{$("styleBankStatus").textContent="ตรวจสอบคลังสไตล์เสียงไม่ได้ — ใช้ My Voice ต้นฉบับได้";});
+
 const $=id=>document.getElementById(id), textBox=$("spokenText"),button=$("generate"),message=$("message"),result=$("result"),audio=$("audio"),download=$("download"),referenceAudio=$("referenceAudio"),referenceDetails=$("referenceDetails"),referencePreview=$("referencePreview"),MAX_REFERENCE_BYTES=12*1024*1024;
 let currentMode="clone",referenceFile=null,referenceObjectUrl=null,generatedObjectUrl=null;
 $("count").textContent=[...textBox.value].length;
