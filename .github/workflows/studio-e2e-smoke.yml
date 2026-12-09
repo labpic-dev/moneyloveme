@@ -100,39 +100,37 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               f.write("project_id="+pid+"\n")
               f.write("job_id="+job["job_id"]+"\n")
+  f.write("run_id="+str(job.get("run_id") or "")+"\n")
           print("Created private render job",job["job_id"],"for project",pid)
           PY
       - name: Wait for render and R2 upload to finish
         env:
           PROJECT_ID: ${{ steps.start.outputs.project_id }}
           JOB_ID: ${{ steps.start.outputs.job_id }}
+          RUN_ID: ${{ steps.start.outputs.run_id }}
         run: |
           set -euo pipefail
           python - <<'PY'
           import json, os, time, urllib.request
           base = "https://moneyloveme-staging.labpic555.workers.dev"
-          job_id = os.environ["JOB_ID"]
           project_id = os.environ["PROJECT_ID"]
+          run_id = os.environ["RUN_ID"]
+          if not run_id.isdigit(): raise RuntimeError("Studio did not return a GitHub render run_id")
           deadline = time.time() + 45*60
           while time.time() < deadline:
-              with urllib.request.urlopen(base + "/api/job?id=" + job_id, timeout=60) as r:
-                  job = json.loads(r.read())
-              status = job.get("status")
-              print("Render status:",status,"|", " · ".join(job.get("log",[])[-3:]))
-              if status == "done":
-                  with urllib.request.urlopen(base + "/api/media/list?project=" + project_id, timeout=60) as r:
-                      media = json.loads(r.read()).get("files",[])
-                  names = {x.get("name") for x in media}
-                  required = {"Long.mp4","ปก.jpg"}
-                  if not required.issubset(names):
-                      raise RuntimeError("Render said done but R2 objects are missing: "+repr(required-names))
-                  print("PASS: Long.mp4 and cover exist in R2; render job completed.")
+              req=urllib.request.Request("https://api.github.com/repos/labpic-dev/moneyloveme/actions/runs/"+run_id,headers={"Accept":"application/vnd.github+json","User-Agent":"MoneyLoveMe-E2E"})
+              with urllib.request.urlopen(req,timeout=60) as r: run=json.loads(r.read())
+              print("GitHub render:",run.get("status"),run.get("conclusion"))
+              if run.get("status")=="completed":
+                  if run.get("conclusion")!="success": raise RuntimeError("GitHub render failed: "+str(run.get("html_url")))
+                  with urllib.request.urlopen(base+"/api/media/list?project="+project_id,timeout=60) as r:
+                      media=json.loads(r.read()).get("files",[])
+                  names={x.get("name") for x in media}
+                  required={"Long.mp4","ปก.jpg"}
+                  if not required.issubset(names): raise RuntimeError("Render passed but R2 files missing: "+repr(required-names))
+                  print("PASS: GitHub render succeeded; Long.mp4 and cover exist in R2.")
                   break
-              if status == "failed":
-                  raise RuntimeError("Render failed: "+json.dumps(job,ensure_ascii=False))
               time.sleep(20)
-          else:
-              raise TimeoutError("Render did not finish within 45 minutes")
+          else: raise TimeoutError("Render did not finish within 45 minutes")
           PY
-
 # Trigger after Cloudflare Service Binding repair
