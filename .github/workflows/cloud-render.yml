@@ -126,6 +126,66 @@ jobs:
           else:
               print("AUTO_REPAIR: no Studio-only metadata normalization needed")
           PY
+      - name: Auto-repair known Story Pack pose and camera compatibility
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          story_path = Path("runtime/project/story.json")
+          report_path = Path("runtime/project/work/auto-repair-report.json")
+          backup_path = Path("runtime/project/work/story-before-auto-repair.json")
+          story = json.loads(story_path.read_text(encoding="utf-8"))
+          if not isinstance(story, dict) or not isinstance(story.get("shots"), list):
+              raise SystemExit("AUTO_REPAIR: story.shots must be an array; refusing speculative repair")
+
+          repairs = []
+          for shot_index, shot in enumerate(story["shots"], start=1):
+              if not isinstance(shot, dict):
+                  continue
+              who = shot.get("who")
+              if not isinstance(who, list):
+                  continue
+              for actor_index, actor in enumerate(who):
+                  parts = str(actor or "").split(":")
+                  # Story Pack actions "type" and "write" only support angled camera positions.
+                  # When an unsupported "front" angle is supplied, remove only that angle token.
+                  # Keep the actor, emotion, action and other fields untouched.
+                  if len(parts) >= 5 and parts[2] in {"type", "write"} and parts[4] == "front":
+                      before = ":".join(parts)
+                      parts[4] = ""
+                      after = ":".join(parts)
+                      who[actor_index] = after
+                      repairs.append({
+                          "shot": shot_index,
+                          "actor_index": actor_index,
+                          "action": parts[2],
+                          "removed_angle": "front",
+                          "before": before,
+                          "after": after
+                      })
+
+          if repairs:
+              backup_path.write_text(
+                  json.dumps(json.loads(story_path.read_text(encoding="utf-8")), ensure_ascii=False, indent=2) + "\\n",
+                  encoding="utf-8"
+              )
+              story_path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+
+          report = {
+              "repair_version": 1,
+              "rule": "type/write + front -> empty camera angle",
+              "repair_count": len(repairs),
+              "repairs": repairs
+          }
+          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print(f"AUTO_REPAIR: applied {len(repairs)} known pose/camera repair(s)")
+          for item in repairs:
+              print(
+                  f"AUTO_REPAIR: shot {item['shot']} actor {item['actor_index']} "
+                  f"{item['action']} removed unsupported angle 'front'"
+              )
+          PY
       - name: Validate story and render cover/contact sheets
         run: |
           python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
@@ -189,6 +249,8 @@ jobs:
             runtime/project/work/sheet_*.jpg
             runtime/project/story.json
             runtime/project/work/studio-story-metadata.json
+            runtime/project/work/auto-repair-report.json
+            runtime/project/work/story-before-auto-repair.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload the selected MP4 to private Cloudflare R2
