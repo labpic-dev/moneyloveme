@@ -136,3 +136,5 @@ jobs:
           else:
               raise TimeoutError("Render did not finish within 45 minutes")
           PY
+
+# Trigger after Cloudflare Service Binding repair
