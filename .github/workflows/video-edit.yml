@@ -2,6 +2,10 @@ name: Money Love Me - Edit Existing Video
 on:
   workflow_dispatch:
     inputs:
+      project_id:
+        description: Project ID that owns the video
+        required: true
+        type: string
       source_key:
         description: Existing MP4 key in R2
         required: true
@@ -12,8 +16,7 @@ on:
         type: string
       instruction:
         description: Editing instruction
-        required: false
-        default: "ตัดช่วงเงียบยาว เพิ่มจังหวะกระชับ โดยรักษาเสียงต้นฉบับ"
+        required: true
         type: string
 permissions:
   contents: read
@@ -37,47 +40,125 @@ jobs:
           curl --fail-with-body --retry 3 -L "$STORAGE/object?key=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SOURCE_KEY"],safe=""))')" -o work/source.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 work/source.mp4 > work/duration.txt
           test -s work/duration.txt
-      - name: Trim only long quiet gaps and preserve original voices
+      - name: Interpret supported editing instructions and preserve source voices
+        env:
+          INSTRUCTION: ${{ inputs.instruction }}
         run: |
           python - <<'PY'
-          import re, subprocess
+          import os, re, subprocess, json
           from pathlib import Path
-          src='work/source.mp4'; dur=float(Path('work/duration.txt').read_text().strip())
-          p=subprocess.run(['ffmpeg','-hide_banner','-i',src,'-af','silencedetect=noise=-38dB:d=1.25','-f','null','-'],capture_output=True,text=True)
-          starts=[float(x) for x in re.findall(r'silence_start: ([0-9.]+)',p.stderr)]
-          ends=[float(x) for x in re.findall(r'silence_end: ([0-9.]+)',p.stderr)]
-          gaps=[]
-          for i,a in enumerate(starts):
-            b=ends[i] if i<len(ends) else dur
-            if b-a>=1.25:gaps.append((max(0,a-.30),min(dur,b+.30)))
-          merged=[]
-          for a,b in sorted(gaps):
-            if merged and a<=merged[-1][1]:merged[-1]=(merged[-1][0],max(b,merged[-1][1]))
-            else:merged.append((a,b))
-          keep=[]; cur=0
-          for a,b in merged:
-            if a-cur>=.35:keep.append((cur,a))
-            cur=max(cur,b)
-          if dur-cur>=.35:keep.append((cur,dur))
-          if not keep:keep=[(0,dur)]
-          cmd=['ffmpeg','-y']
-          for a,b in keep:cmd+=['-ss',str(a),'-to',str(b),'-i',src]
-          fc=[]
-          for i in range(len(keep)):fc += [f'[{i}:v:0]setpts=PTS-STARTPTS[v{i}]',f'[{i}:a:0]asetpts=PTS-STARTPTS[a{i}]']
-          fc.append(''.join(f'[v{i}][a{i}]' for i in range(len(keep)))+f'concat=n={len(keep)}:v=1:a=1[v][a]')
-          cmd+=['-filter_complex',';'.join(fc),'-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','21','-c:a','aac','-b:a','160k','-movflags','+faststart','work/edited.mp4']
-          subprocess.run(cmd,check=True)
-          subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','work/edited.mp4'],check=True,stdout=subprocess.PIPE)
+
+          src = 'work/source.mp4'
+          duration = float(Path('work/duration.txt').read_text().strip())
+          instruction = os.environ.get('INSTRUCTION', '').strip()
+          low = instruction.lower()
+
+          # Only execute operations explicitly requested; never silently claim unsupported work.
+          remove_silence = bool(re.search(r'เงียบ|dead\s*air|ช่วงว่าง|กระชับ|จังหวะ|สนุก|เว้นวรรค', low))
+          if re.search(r'ไม่ต้องตัดเงียบ|อย่าตัดเงียบ|เก็บช่วงเงียบ', low):
+              remove_silence = False
+
+          speed = 1.0
+          speed_match = re.search(r'(?:เร่ง|เร็ว|สปีด|speed)[^0-9]{0,12}(\d+(?:\.\d+)?)\s*(?:เท่า|x)?', low)
+          if speed_match:
+              speed = float(speed_match.group(1))
+          elif re.search(r'เร่ง|เร็วขึ้น|เร็วกว่าเดิม', low):
+              speed = 1.10
+          elif re.search(r'ช้าลง|slow', low):
+              speed = 0.90
+          speed = max(0.5, min(2.0, speed))
+
+          volume = 1.0
+          vol_match = re.search(r'(?:เพิ่มเสียง|ดังขึ้น|volume\s*\+?)[^0-9]{0,10}(\d+(?:\.\d+)?)\s*%', low)
+          if vol_match:
+              volume = 1 + float(vol_match.group(1)) / 100
+          elif re.search(r'เพิ่มเสียง|ดังขึ้น', low):
+              volume = 1.20
+          elif re.search(r'ลดเสียง|เบาลง', low):
+              volume = 0.80
+
+          trim_start = 0.0
+          trim_end = 0.0
+          m = re.search(r'(?:ตัด|trim)[^0-9]{0,14}(\d+(?:\.\d+)?)\s*(?:วินาที|วิ|seconds?|sec)\s*(?:แรก|ต้นคลิป|ตอนต้น)', low)
+          if m:
+              trim_start = float(m.group(1))
+          m = re.search(r'(?:ตัด|trim)[^0-9]{0,14}(\d+(?:\.\d+)?)\s*(?:วินาที|วิ|seconds?|sec)\s*(?:ท้าย|สุดท้าย|ท้ายคลิป)', low)
+          if m:
+              trim_end = float(m.group(1))
+
+          if not (remove_silence or speed != 1.0 or volume != 1.0 or trim_start > 0 or trim_end > 0):
+              raise SystemExit('คำสั่งนี้ยังไม่อยู่ในชุดเครื่องมือที่รองรับ: ' + instruction + ' | รองรับ: ตัดช่วงเงียบ, เร่ง/ช้าคลิป, เพิ่ม/ลดเสียง, ตัดวินาทีต้นหรือท้ายคลิป')
+
+          gaps = []
+          if remove_silence:
+              p = subprocess.run(['ffmpeg','-hide_banner','-i',src,'-af','silencedetect=noise=-38dB:d=1.25','-f','null','-'],capture_output=True,text=True)
+              starts = [float(x) for x in re.findall(r'silence_start: ([0-9.]+)', p.stderr)]
+              ends = [float(x) for x in re.findall(r'silence_end: ([0-9.]+)', p.stderr)]
+              for i, a in enumerate(starts):
+                  b = ends[i] if i < len(ends) else duration
+                  if b - a >= 1.25:
+                      gaps.append((max(0, a - .30), min(duration, b + .30)))
+
+          merged = []
+          for a, b in sorted(gaps):
+              if merged and a <= merged[-1][1]:
+                  merged[-1] = (merged[-1][0], max(b, merged[-1][1]))
+              else:
+                  merged.append((a, b))
+
+          lo = min(duration, max(0.0, trim_start))
+          hi = max(lo, duration - max(0.0, trim_end))
+          keep = []
+          cur = lo
+          for a, b in merged:
+              a, b = max(a, lo), min(b, hi)
+              if b <= a:
+                  continue
+              if a - cur >= .35:
+                  keep.append((cur, a))
+              cur = max(cur, b)
+          if hi - cur >= .35:
+              keep.append((cur, hi))
+          if not keep:
+              keep = [(lo, hi)]
+          keep = [(a,b) for a,b in keep if b-a >= .10]
+          if not keep:
+              raise SystemExit('ช่วงเวลาที่เหลือสั้นเกินไป กรุณาปรับคำสั่ง')
+
+          cmd = ['ffmpeg','-y']
+          for a,b in keep:
+              cmd += ['-ss', f'{a:.3f}', '-t', f'{b-a:.3f}', '-i', src]
+          fc = []
+          for i in range(len(keep)):
+              fc.append(f'[{i}:v:0]setpts=(PTS-STARTPTS)/{speed:.5f}[v{i}]')
+              fc.append(f'[{i}:a:0]asetpts=PTS-STARTPTS,atempo={speed:.5f}[a{i}]')
+          fc.append(''.join(f'[v{i}][a{i}]' for i in range(len(keep))) + f'concat=n={len(keep)}:v=1:a=1[v0][a0]')
+          if volume != 1.0:
+              fc.append(f'[a0]volume={volume:.3f}[a]')
+              audio_map = '[a]'
+          else:
+              audio_map = '[a0]'
+          cmd += ['-filter_complex',';'.join(fc),'-map','[v0]','-map',audio_map,
+                  '-c:v','libx264','-preset','veryfast','-crf','21','-c:a','aac','-b:a','160k',
+                  '-movflags','+faststart','work/edited.mp4']
+          subprocess.run(cmd, check=True)
+          out_duration = float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','work/edited.mp4'], text=True).strip())
+          summary = {'instruction':instruction,'removed_silence_gaps':len(merged),'speed':speed,'volume':volume,'trim_start':trim_start,'trim_end':trim_end,'duration_before':duration,'duration_after':out_duration}
+          Path('work/edit-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
+          print(json.dumps(summary,ensure_ascii=False))
           PY
-      - name: Upload edited copy to R2 using GitHub OIDC
+      - name: Upload edited copy to project R2 folder using GitHub OIDC
         env:
-          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.moneyloveme.workers.dev' }}
+          PROJECT_ID: ${{ inputs.project_id }}
           EDIT_ID: ${{ inputs.edit_id }}
         run: |
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STORAGE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
-          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=edits/$EDIT_ID.mp4"
+          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=studio%2Fprojects%2F$PROJECT_ID%2Fedits%2F$EDIT_ID.mp4"
       - uses: actions/upload-artifact@v4
         with:
-          name: money-love-me-edit-${{ inputs.edit_id }}
-          path: work/edited.mp4
+          name: moneyloveme-video-edit-${{ inputs.edit_id }}
+          path: |
+            work/edited.mp4
+            work/edit-summary.json
           retention-days: 14
