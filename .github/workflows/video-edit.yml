@@ -22,6 +22,19 @@ on:
         description: AI-interpreted safe edit plan
         required: true
         type: string
+      tts_job_id:
+        description: Optional private Studio TTS job for expressive character voices
+        required: false
+        type: string
+      tts_token:
+        description: One-time credential for the Studio TTS job
+        required: false
+        type: string
+      studio_url:
+        description: Studio endpoint for the selected voices
+        required: false
+        default: https://moneyloveme-staging.labpic555.workers.dev
+        type: string
 permissions:
   contents: read
   id-token: write
@@ -46,6 +59,19 @@ jobs:
           curl --fail-with-body --retry 3 -L -H "Authorization: Bearer $TOKEN" "$STORAGE/object?key=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SOURCE_KEY"],safe=""))')" -o work/source.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 work/source.mp4 > work/duration.txt
           test -s work/duration.txt
+      - name: Download selected expressive character narration
+        if: ${{ inputs.tts_job_id != '' && inputs.tts_token != '' }}
+        env:
+          STUDIO_URL: ${{ inputs.studio_url }}
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
+        run: |
+          curl --fail-with-body --retry 3 -L \
+            --get --data-urlencode "job=$TTS_JOB_ID" \
+            --data-urlencode "token=$TTS_TOKEN" \
+            "$STUDIO_URL/api/tts/full" -o work/narration.wav
+          ffprobe -v error -show_entries format=duration -of csv=p=0 work/narration.wav > work/narration-duration.txt
+          test -s work/narration-duration.txt
       - name: Interpret supported editing instructions and preserve source voices
         env:
           INSTRUCTION: ${{ inputs.instruction }}
@@ -67,6 +93,7 @@ jobs:
               raise SystemExit('รูปแบบแผนแก้คลิปไม่ถูกต้อง')
           if plan.get('supported') is not True:
               raise SystemExit(str(plan.get('reason') or 'คำสั่งนี้ยังไม่รองรับ'))
+          regenerate_voice = bool(plan.get('regenerate_voice', False))
           remove_silence = bool(plan.get('remove_silence', False))
           speed = float(plan.get('speed', 1.0))
           volume = float(plan.get('volume', 1.0))
@@ -76,7 +103,7 @@ jobs:
               raise SystemExit('แผนแก้คลิปมีค่าที่อยู่นอกขอบเขตความปลอดภัย')
           if trim_start + trim_end >= duration - 0.5:
               raise SystemExit('เวลาตัดต้นและท้ายรวมกันมากเกินไปเมื่อเทียบกับความยาวคลิป')
-          if not (remove_silence or speed != 1.0 or volume != 1.0 or trim_start > 0 or trim_end > 0):
+          if not (regenerate_voice or remove_silence or speed != 1.0 or volume != 1.0 or trim_start > 0 or trim_end > 0):
               raise SystemExit('ไม่พบการเปลี่ยนแปลงที่ต้องทำจากคำสั่งนี้')
 
           gaps = []
@@ -137,6 +164,14 @@ jobs:
           Path('work/edit-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
           print(json.dumps(summary,ensure_ascii=False))
           PY
+      - name: Replace flat original narration with selected character voices
+        if: ${{ inputs.tts_job_id != '' && inputs.tts_token != '' }}
+        run: |
+          ffmpeg -y -i work/edited.mp4 -i work/narration.wav \
+            -filter_complex "[1:a:0]apad[a]" -map 0:v:0 -map "[a]" \
+            -c:v copy -c:a aac -b:a 160k -shortest -movflags +faststart \
+            work/edited-with-voice.mp4
+          mv work/edited-with-voice.mp4 work/edited.mp4
       - name: Upload edited copy to project R2 folder using GitHub OIDC
         env:
           STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
