@@ -8,3 +8,9 @@
 
 .preset-box{margin:0 0 20px;padding:16px;border:1px solid #51466e;border-radius:16px;background:linear-gradient(145deg,#171426,#11131f)}.preset-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.preset-title h2{margin:0;font-size:18px}.preset-title .helper{margin:5px 0 0}.preset-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:13px}.preset-row button{border:1px solid #65538c;background:#342a50;color:#f2eaff;border-radius:10px;padding:10px 14px;font-weight:700}.preset-list{margin-top:10px}.preset-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #343449}.preset-item p{margin:4px 0 0;color:#a9a9bd;font-size:13px}.preset-item .unfavorite{border:1px solid #674b59;background:#2c1d27;color:#ffc5cc;border-radius:9px;padding:8px 10px}.preset-box select{min-width:0;width:100%}
 @media(max-width:520px){.preset-title{align-items:flex-start;flex-direction:column}.preset-title .favorite-button{width:100%}.preset-row{grid-template-columns:1fr}.preset-row button{width:100%}}
+
+/* Favorite presets: tap the name or note to apply in one action */
+.preset-row{display:none!important}
+.preset-item[data-use-preset]{cursor:pointer;border:1px solid #51466e;border-radius:13px;padding:14px;margin:10px 0;background:#1b1930;transition:border-color .15s,background .15s}
+.preset-item[data-use-preset]:active,.preset-item[data-use-preset]:focus{outline:2px solid #a78bfa;background:#25203c}
+.preset-item-main{flex:1;min-width:0}.preset-item-main strong{display:block;font-size:16px}.preset-item-main p{margin:6px 0;color:#b9b4ca}.preset-tap-hint{display:block;margin-top:7px;color:#b9a3f4;font-size:12px}
