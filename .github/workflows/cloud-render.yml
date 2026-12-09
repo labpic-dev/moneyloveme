@@ -180,12 +180,12 @@ jobs:
           assert repair_known_poses(probe) == [], "pose repair is not idempotent"
 
           backup_path.write_text(
-              json.dumps(story, ensure_ascii=False, indent=2) + "\\n",
+              json.dumps(story, ensure_ascii=False, indent=2) + chr(10),
               encoding="utf-8"
           )
           repairs = repair_known_poses(story)
           if repairs:
-              story_path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+              story_path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
 
           report = {
               "repair_version": 1,
@@ -194,7 +194,7 @@ jobs:
               "self_test": "passed",
               "repairs": repairs
           }
-          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
           print(f"AUTO_REPAIR: self-test passed; applied {len(repairs)} known pose/camera repair(s)")
           for item in repairs:
               print(
