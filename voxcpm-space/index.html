@@ -80,7 +80,9 @@ referenceAudio.addEventListener("change",()=>{const f=referenceAudio.files?.[0];
 function fileToBase64(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(Error("อ่านไฟล์เสียงไม่สำเร็จ"));r.onload=()=>{const s=String(r.result||""),i=s.indexOf(",");if(i<0)reject(Error("แปลงไฟล์เสียงไม่สำเร็จ"));else resolve(s.slice(i+1))};r.readAsDataURL(file)})}
 function voiceInstruction(){return currentMode==="design"?$("voice").value+"; "+$("emotion").value:$("cloneEmotion").value||""}
 function base64ToBytes(value){const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes}
-// WSOLA time-stretch: changes duration while keeping the original pitch.
+// WSOLA time-stretch with normalized overlap-add.
+// Duration changes by rate while pitch is preserved. Every output sample is covered,
+// including the final tail; the original decoded buffer is never modified.
 async function changeAudioSpeed(blob,rate){
  rate=Math.max(.75,Math.min(1.25,Number(rate)||1));
  if(Math.abs(rate-1)<.001)return blob;
@@ -88,35 +90,67 @@ async function changeAudioSpeed(blob,rate){
  if(!AudioCtx)throw Error("เบราว์เซอร์นี้ไม่รองรับการปรับความเร็วเสียง");
  const ctx=new AudioCtx();
  try{
-  const decoded=await ctx.decodeAudioData(await blob.arrayBuffer()),channels=decoded.numberOfChannels,sampleRate=decoded.sampleRate,inputLength=decoded.length;
-  const windowSize=Math.max(1024,Math.round(sampleRate*.04)),hop=Math.floor(windowSize/2),overlap=windowSize-hop,search=Math.max(32,Math.round(sampleRate*.006)),targetLength=Math.max(1,Math.ceil(inputLength/rate));
-  const input=Array.from({length:channels},(_,ch)=>decoded.getChannelData(ch)),output=Array.from({length:channels},()=>new Float32Array(targetLength));
-  const mono=new Float32Array(inputLength);for(let i=0;i<inputLength;i++){let v=0;for(let ch=0;ch<channels;ch++)v+=input[ch][i]/channels;mono[i]=v;}
-  const first=Math.min(windowSize,inputLength);for(let ch=0;ch<channels;ch++)output[ch].set(input[ch].subarray(0,first),0);
-  let previousInput=0,outputPos=hop,frame=1;
-  while(outputPos<targetLength&&previousInput+windowSize<inputLength){
-   const expected=Math.round(previousInput+hop*rate),low=Math.max(0,expected-search),high=Math.min(inputLength-windowSize,expected+search);
-   let best= Math.max(0,Math.min(inputLength-windowSize,expected)),bestScore=-Infinity;
-   const refEnd=Math.min(overlap,targetLength-outputPos);
-   for(let candidate=low;candidate<=high;candidate+=16){
-    let dot=0,a2=0,b2=0;
-    for(let i=0;i<refEnd;i++){const a=output[0][outputPos+i],b=mono[candidate+i];dot+=a*b;a2+=a*a;b2+=b*b;}
-    const score=dot/Math.sqrt(a2*b2+1e-12);if(score>bestScore){bestScore=score;best=candidate;}
-   }
-   const fineLow=Math.max(low,best-16),fineHigh=Math.min(high,best+16);
-   for(let candidate=fineLow;candidate<=fineHigh;candidate+=2){
-    let dot=0,a2=0,b2=0;for(let i=0;i<refEnd;i++){const a=output[0][outputPos+i],b=mono[candidate+i];dot+=a*b;a2+=a*a;b2+=b*b;}
-    const score=dot/Math.sqrt(a2*b2+1e-12);if(score>bestScore){bestScore=score;best=candidate;}
-   }
-   for(let ch=0;ch<channels;ch++){
-    const src=input[ch],dest=output[ch],available=Math.min(windowSize,inputLength-best,targetLength-outputPos);
-    for(let i=0;i<Math.min(overlap,available);i++){const t=(i+1)/(overlap+1);dest[outputPos+i]=dest[outputPos+i]*(1-t)+src[best+i]*t;}
-    if(available>overlap)dest.set(src.subarray(best+overlap,best+available),outputPos+overlap);
-   }
-   previousInput=best;outputPos+=hop;frame++;
-   if(frame>Math.ceil(targetLength/hop)+4)break;
+  const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
+  const channels=decoded.numberOfChannels,sampleRate=decoded.sampleRate,inputLength=decoded.length;
+  if(inputLength<2)return blob;
+  const windowSize=Math.max(1024,Math.round(sampleRate*.04));
+  const synthesisHop=Math.max(128,Math.floor(windowSize/4));
+  const overlap=windowSize-synthesisHop;
+  const search=Math.max(32,Math.round(sampleRate*.008));
+  const targetLength=Math.max(1,Math.round(inputLength/rate));
+  const input=Array.from({length:channels},(_,ch)=>decoded.getChannelData(ch));
+  const output=Array.from({length:channels},()=>new Float64Array(targetLength));
+  const weights=new Float64Array(targetLength);
+  const mono=new Float32Array(inputLength);
+  for(let i=0;i<inputLength;i++){
+   let sum=0;for(let ch=0;ch<channels;ch++)sum+=input[ch][i]/channels;
+   mono[i]=sum;
   }
-  const rendered={sampleRate,numberOfChannels:channels,length:targetLength,getChannelData:ch=>output[ch]};
+  let previousInput=0;
+  for(let outputPos=0;outputPos<targetLength;outputPos+=synthesisHop){
+   const expected=outputPos===0?0:Math.round(previousInput+synthesisHop*rate);
+   const low=outputPos===0?0:Math.max(0,Math.min(inputLength-windowSize,expected-search));
+   const high=outputPos===0?0:Math.max(low,Math.min(inputLength-windowSize,expected+search));
+   let best=low,bestScore=-Infinity;
+   if(outputPos>0){
+    const compare=Math.min(overlap,targetLength-outputPos);
+    const stride=4;
+    for(let candidate=low;candidate<=high;candidate+=stride){
+     let dot=0,a2=0,b2=0;
+     for(let i=0;i<compare;i+=2){
+      const a=output[0][outputPos+i]/Math.max(1e-9,weights[outputPos+i]);
+      const b=mono[candidate+i];dot+=a*b;a2+=a*a;b2+=b*b;
+     }
+     const score=dot/Math.sqrt(a2*b2+1e-12);
+     if(score>bestScore){bestScore=score;best=candidate;}
+    }
+    const fineLow=Math.max(low,best-stride),fineHigh=Math.min(high,best+stride);
+    for(let candidate=fineLow;candidate<=fineHigh;candidate++){
+     let dot=0,a2=0,b2=0;
+     for(let i=0;i<compare;i+=2){
+      const a=output[0][outputPos+i]/Math.max(1e-9,weights[outputPos+i]);
+      const b=mono[candidate+i];dot+=a*b;a2+=a*a;b2+=b*b;
+     }
+     const score=dot/Math.sqrt(a2*b2+1e-12);
+     if(score>bestScore){bestScore=score;best=candidate;}
+    }
+   }
+   const available=Math.min(windowSize,inputLength-best,targetLength-outputPos);
+   for(let i=0;i<available;i++){
+    const w=.5-.5*Math.cos(2*Math.PI*(i+.5)/windowSize);
+    const pos=outputPos+i;weights[pos]+=w;
+    for(let ch=0;ch<channels;ch++)output[ch][pos]+=input[ch][best+i]*w;
+   }
+   previousInput=best;
+  }
+  const rendered={sampleRate,numberOfChannels:channels,length:targetLength,getChannelData:ch=>{
+   const normalized=new Float32Array(targetLength),src=output[ch];
+   for(let i=0;i<targetLength;i++){
+    if(weights[i]>1e-7)normalized[i]=src[i]/weights[i];
+    else normalized[i]=input[ch][Math.min(inputLength-1,Math.floor(i*rate))];
+   }
+   return normalized;
+  }};
   return new Blob([encodeAudioBufferWav(rendered)],{type:"audio/wav"});
  }finally{await ctx.close();}
 }
