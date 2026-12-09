@@ -17,7 +17,7 @@
 <option value="A warm Thai woman speaking naturally">ผู้หญิง — อบอุ่น เป็นธรรมชาติ</option><option value="A young Thai man speaking naturally and clearly">ผู้ชาย — วัยหนุ่ม ชัดเจน</option><option value="A Thai female narrator with a calm mysterious tone">ผู้บรรยาย — นุ่ม ลึกลับ</option><option value="A Thai ghostly female voice, very soft whisper, eerie and suspenseful">ผีผู้หญิง — กระซิบ เย็นยะเยือก</option><option value="A frightened young Thai student, trembling voice, speaking quickly">นักศึกษา — หวาดกลัว สั่นเครือ</option><option value="A cheerful Thai character, energetic and playful">ตัวละคร — ร่าเริง ขี้เล่น</option></select></div>
 <div><label for="emotion">อารมณ์</label><select id="emotion"><option value="natural expressive delivery">เป็นธรรมชาติ</option><option value="mysterious suspenseful storytelling">ลึกลับ ชวนติดตาม</option><option value="soft whisper">กระซิบเบา ๆ</option><option value="shocked and frightened">ตกใจ หวาดกลัว</option><option value="sad and emotional">เศร้า สะเทือนอารมณ์</option><option value="excited and energetic">ตื่นเต้น มีพลัง</option><option value="calm and reassuring">สงบ อ่อนโยน</option></select></div></div><p class="helper">โหมดนี้สร้างเสียงใหม่จากคำบรรยาย ไม่ได้ใช้เสียงบุคคลต้นฉบับ</p></section>
 <section id="clonePanel">
-<div class="clone-intro"><h2>โคลนเสียงจาก My Voice</h2><p>ระบบจะใช้เสียงประจำตัวที่บันทึกไว้ใน R2 โดยอัตโนมัติ ไม่ต้องอัปโหลดซ้ำ</p></div>
+<div class="clone-intro"><h2>My Voice พร้อมใช้งาน</h2><p>ระบบเลือกเสียงอ้างอิงและ Transcript ที่คุณตรวจแก้และบันทึกไว้ให้อัตโนมัติ ไม่ต้องเลือกคลิป อัปโหลดไฟล์ หรือกรอกข้อความซ้ำ</p></div>
 <div id="stylePanel" class="grid clone-options"><div><label for="referenceStyle">รูปแบบการพูดจากคลิปของคุณ</label><select id="referenceStyle"><option value="">เสียง My Voice ต้นฉบับ</option><option value="clip_01">รีวิวตื่นเต้น มีปฏิกิริยา (คลิป 1)</option><option value="clip_02">อธิบายสบายๆ ชัดเจน (คลิป 2)</option><option value="clip_03">สาธิตทีละขั้น (คลิป 3)</option><option value="clip_04">รีวิวมั่นใจ เน้นจุดขาย (คลิป 4)</option><option value="clip_05">แนะนำเป็นกันเอง (คลิป 5)</option><option value="baseline">เสียงอ้างอิง 25 ต.ค.</option></select><p id="styleBankStatus" class="helper">กำลังตรวจสอบคลังสไตล์เสียง...</p></div></div>
 <p class="helper">เมื่อเลือกคลิป 1–5 หรือเสียงอ้างอิง 25 ต.ค. ระบบจะใช้ไฟล์เสียงตัวอย่างและ Transcript ฉบับที่คุณตรวจแก้ไว้ของคลิปนั้นโดยอัตโนมัติ เพื่ออ้างอิงทั้งเสียงและจังหวะการพูด</p>
 <p class="privacy-note"><a href="https://voice-style-uploader.labpic555.workers.dev/?token=VCPM2_STYLEBANK_UPLOAD_2026_DEC09_7d2ef6a33cd44a849aca">อัปโหลดคลังสไตล์เสียง 5 คลิปลง R2</a> · ต้องอัปโหลด Multi-Style Pack ก่อนเลือกคลิป 1–5</p>
@@ -53,6 +53,12 @@ $("designMode").addEventListener("click",()=>setMode("design"));$("cloneMode").a
 function updateQuality(){const hifi=$("cloneQuality").value==="hifi";$("transcriptPanel").classList.toggle("hidden",!hifi);$("cloneEmotionWrap").classList.toggle("hidden",hifi);$("stylePanel").classList.toggle("hidden",hifi);$("uploadBox").classList.toggle("required-upload",hifi)}
 // Always start in saved-reference mode; do not restore a stale High-Fidelity selection from the mobile browser.
 $("cloneQuality").value="reference";
+$("referenceStyle").value="baseline";
+// Simple mode: use the saved baseline audio + its reviewed transcript automatically.
+$("stylePanel").classList.add("hidden");
+$("uploadBox").classList.add("hidden");
+$("cloneQuality").closest(".clone-options").classList.add("hidden");
+$("transcriptPanel").classList.add("hidden");
 $("cloneQuality").addEventListener("change",updateQuality);updateQuality();
 function clearReference(){referenceFile=null;referenceAudio.value="";referenceDetails.classList.add("hidden");if(referenceObjectUrl)URL.revokeObjectURL(referenceObjectUrl);referenceObjectUrl=null;referencePreview.removeAttribute("src");referencePreview.load();setMessage("จะใช้ My Voice ที่บันทึกไว้ในระบบ")}
 $("removeReference").addEventListener("click",clearReference);
@@ -69,7 +75,7 @@ if(clone&&quality==="hifi"&&!transcript)return setMessage("High-Fidelity ต้�
 button.disabled=true;button.innerHTML='<span class="spinner"></span> กำลังสร้างเสียง...';result.classList.add("hidden");
 setMessage(clone?(referenceFile?"กำลังส่งไฟล์เสียงใหม่ไปยัง VoxCPM2...":"กำลังเรียก My Voice จากคลังเสียงถาวร..."):"กำลังส่งคำขอไปยัง VoxCPM2...");
 try{const args={text,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:2.0,inference_steps:10,normalize_text:false,denoise:false};
-if(clone&&quality==="reference"&&$("referenceStyle").value)args.reference_style=$("referenceStyle").value;
+if(clone&&quality==="reference")args.reference_style="baseline";
 if(clone&&referenceFile){args.reference_audio_base64=await fileToBase64(referenceFile);args.reference_audio_mime_type=referenceFile.type||(referenceFile.name.toLowerCase().endsWith(".mp3")?"audio/mpeg":referenceFile.name.toLowerCase().endsWith(".flac")?"audio/flac":"audio/wav");args.reference_audio_filename=referenceFile.name}
 if(clone&&quality==="hifi")args.reference_transcript=transcript;
 const res=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:Date.now(),method:"tools/call",params:{name:"generate_thai_speech",arguments:args}})});
