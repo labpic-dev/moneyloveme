@@ -53,8 +53,8 @@ jobs:
           project = call("/api/new-project", {"name":"E2E Private Render Smoke"})
           pid = project["id"]
           cast = {
-              "host":{"base":"man_young","name":"ผู้เล่า","gender":"male","age_group":"adult","voice_style":"mature male"},
-              "spirit":{"base":"ghost_f","name":"เงาปริศนา","gender":"female","age_group":"adult","voice_style":"eerie feminine"}
+              "host":{"base":"man_young","name":"ผู้เล่า","top":"#31546A","style":"crop","outfit":"morhom"},
+              "spirit":{"base":"ghost_f","name":"เงาปริศนา"}
           }
           lines = [
               "เคยได้ยินไหมว่าห้องพักบางห้องมีเสียงเคาะ ทั้งที่ไม่มีใครยืนอยู่หน้าประตู",
@@ -72,19 +72,17 @@ jobs:
           ]
           bgs = ["th_room","th_room","village_night","th_room","th_room","th_room","th_room","haunted","th_room","th_room","th_room","th_room"]
           who = [
-              ["host:shock:talk::front"],["host:walk_in:walk_in::front"],["host:look:look::front"],
-              ["spirit:whisper:stand::back"],["host:look:look::front"],["spirit:whisper:stand::back"],
-              ["host:walk_in:walk_in::front"],["host:shock:look::front"],["host:walk_in:walk_in::front"],
-              ["host:look:look::front"],["host:think:think::front"],["host:talk:talk::front"]
+              ["host:shock:talk::front"],["host:calm:walk_in::front"],["host:calm:think::front"],
+              ["spirit:weak:idle::q"],["host:worry:point::front"],["spirit:weak:fly_in::q"],
+              ["host:calm:walk_in::front"],["host:shock:shrug::front"],["host:calm:walk_in::front"],
+              ["host:calm:think::front"],["host:calm:think::front"],["host:calm:talk::front"]
           ]
-          emotions = ["curious","calm","calm","suspense","fearful","suspense","serious","startled","fearful","thoughtful","relieved","warm"]
           music = ["mystery","calm","calm","scary","tense","scary","tense","scary","tense","mystery","warm","warm"]
           shots = []
           for i, line in enumerate(lines):
               shots.append({
                   "say":line,"bg":bgs[i],"who":who[i],"view":"mid" if i%3 else "close",
                   "move":["push","left","right","pull"][i%4],"music":music[i],"big":["คืนแรก","ห้องเก่า","ลมเงียบ","เสียงเคาะ","ไม่มีใคร","ดังอีกครั้ง","เปิดไฟ","เสียงในคลิป","ทางเดิน","บานประตู","คำอธิบาย","จบการทดสอบ"][i],
-                  "emotion":emotions[i]
               })
           story = {
               "title":"เสียงเคาะหลังเที่ยงคืน · E2E Smoke",
