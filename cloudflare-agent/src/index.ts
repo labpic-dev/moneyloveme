@@ -4,7 +4,7 @@ async function dispatch(env, inputs = {}) {
   const workflow = inputs.mode === "edit" ? "video-edit.yml" : env.GITHUB_WORKFLOW;
   const workflowInputs = {};
   if (inputs.mode === "edit") {
-    for (const key of ["source_key", "edit_id", "instruction"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
+    for (const key of ["source_key", "project_id", "edit_id", "instruction"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
   } else {
     for (const key of ["project_id", "tts_job_id", "tts_token", "variant"]) if (inputs[key]) workflowInputs[key] = String(inputs[key]);
   }
