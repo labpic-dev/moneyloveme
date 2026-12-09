@@ -79,31 +79,6 @@ referenceAudio.addEventListener("change",()=>{const f=referenceAudio.files?.[0];
 function fileToBase64(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(Error("อ่านไฟล์เสียงไม่สำเร็จ"));r.onload=()=>{const s=String(r.result||""),i=s.indexOf(",");if(i<0)reject(Error("แปลงไฟล์เสียงไม่สำเร็จ"));else resolve(s.slice(i+1))};r.readAsDataURL(file)})}
 function voiceInstruction(){return currentMode==="design"?$("voice").value+"; "+$("emotion").value:$("cloneEmotion").value||""}
 
-/* My Voice only: whitespace normalization based on reviewed Thai clip transcripts.
-   Keeps every spoken character; changes whitespace only. */
-function formatMyVoiceThaiSpacing(value){
- const text=String(value||"").replace(/[\t\r\n]+/g," ").replace(/\s+/g," ").trim();
- if(!text)return text;
- const punctuation=/^[,.;:!?…。，、！？]/u;
- let tokens=[];
- try{tokens=[...new Intl.Segmenter("th",{granularity:"word"}).segment(text)].map(x=>x.segment);}
- catch{return text.replace(/\s*([,.;:!?…。，、！？])/gu,"$1").replace(/([,.;:!?…。，、！？])(?!\s|$),/gu,"$1 ");}
- const out=[];let chunk="";
- const phraseEnds=/^(?:ครับ|ค่ะ|นะครับ|นะคะ|เลย|มาก|แล้ว|ก่อน|ด้วย|อ่ะ|อะ|ไหม|มั้ย|นะ|แต่|คือ|เพราะ|ถ้า|ซึ่ง|ส่วน)$/u;
- const joiners=/^(?:ที่|ใน|กับ|ของ|จาก|ให้|และ|หรือ|ก็|จะ|ได้|เป็น|มี|ว่า|ไป|มา|อยู่|ไม่)$/u;
- const flush=()=>{if(chunk){out.push(chunk.trim());chunk="";}};
- for(const token of tokens){
-  if(/^\s+$/u.test(token)){flush();continue;}
-  if(punctuation.test(token)){chunk=chunk.trimEnd()+token;flush();continue;}
-  const clean=token.trim();if(!clean)continue;
-  const last=chunk.split(/\s+/u).pop()||"";
-  if(chunk&&phraseEnds.test(last)&&!joiners.test(clean)&&[...chunk].length>=12)flush();
-  if(chunk&&[...chunk].length>=26&&!joiners.test(clean))flush();
-  chunk+=clean;
- }
- flush();
- return out.join(" ").replace(/\s+([,.;:!?…。，、！？])/gu,"$1");
-}
 function base64ToBytes(value){const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes}
 function encodeAudioBufferWav(buffer){
  const channels=buffer.numberOfChannels||1,sampleRate=buffer.sampleRate,length=buffer.length,dataBytes=length*channels*2,out=new ArrayBuffer(44+dataBytes),view=new DataView(out);
@@ -119,7 +94,7 @@ if(clone&&quality==="hifi"&&!referenceFile&&!$("referenceStyle").value)$("refere
 if(clone&&quality==="hifi"&&referenceFile&&!transcript)return setMessage("High-Fidelity สำหรับไฟล์ใหม่ ต้องใส่ Transcript ที่ตรงกับไฟล์เสียงต้นฉบับ",true);
 button.disabled=true;button.innerHTML='<span class="spinner"></span> กำลังสร้างเสียง...';result.classList.add("hidden");
 setMessage(clone?(referenceFile?"กำลังส่งไฟล์เสียงใหม่ไปยัง VoxCPM2...":"กำลังเรียก My Voice จากคลังเสียงถาวร..."):"กำลังส่งคำขอไปยัง VoxCPM2...");
-try{const speechText=clone&&!referenceFile?formatMyVoiceThaiSpacing(text):text;const args={text:speechText,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:2.0,inference_steps:10,normalize_text:false,denoise:false};
+try{const args={text,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:2.0,inference_steps:10,normalize_text:false,denoise:false};
 if(clone&&$("referenceStyle").value&&(!referenceFile||quality==="reference"))args.reference_style=$("referenceStyle").value;
 if(clone&&quality==="hifi"&&!referenceFile)args.reference_style="baseline";
 if(clone&&referenceFile){args.reference_audio_base64=await fileToBase64(referenceFile);args.reference_audio_mime_type=referenceFile.type||(referenceFile.name.toLowerCase().endsWith(".mp3")?"audio/mpeg":referenceFile.name.toLowerCase().endsWith(".flac")?"audio/flac":"audio/wav");args.reference_audio_filename=referenceFile.name}
