@@ -127,9 +127,72 @@ jobs:
           GOOGLE_CLOUD_TTS_API_KEY: ${{ secrets.GOOGLE_CLOUD_TTS_API_KEY }}
           GOOGLE_CLOUD_TTS_VOICE: ${{ vars.GOOGLE_CLOUD_TTS_VOICE || 'th-TH-Standard-A' }}
           GOOGLE_CLOUD_TTS_RATE: '1.0'
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
         run: |
-          test -n "$GOOGLE_CLOUD_TTS_API_KEY" || (echo 'Missing GOOGLE_CLOUD_TTS_API_KEY secret' && exit 3)
-          python - <<'PY'
+          if [ -n "$TTS_JOB_ID" ] && [ -n "$TTS_TOKEN" ]; then
+            python - <<'PY'
+          import json, os, subprocess, urllib.parse, urllib.request, wave
+          from pathlib import Path
+          project = Path('runtime/project')
+          work = project / 'work'
+          story = json.loads((project/'story.json').read_text(encoding='utf-8'))
+          shots = story.get('shots') or []
+          if not shots:
+              raise SystemExit('Story JSON ไม่มีฉากสำหรับสร้างเสียง')
+          concat = []
+          silence = work/'silence.wav'
+          subprocess.run(['ffmpeg','-y','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t','0.25','-c:a','pcm_s16le',str(silence)],check=True,capture_output=True)
+          silence_paths = {}
+          def silent(seconds):
+              key = f'{seconds:.2f}'
+              if key not in silence_paths:
+                  path = work/f'silence_{key.replace(".", "_")}.wav'
+                  subprocess.run(['ffmpeg','-y','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t',key,'-c:a','pcm_s16le',str(path)],check=True,capture_output=True)
+                  silence_paths[key] = path
+              return silence_paths[key]
+          concat.append(silence)
+          timeline=[]
+          cursor=0.25
+          base=os.environ['STUDIO_URL'].rstrip('/')
+          job=os.environ['TTS_JOB_ID']
+          token=os.environ['TTS_TOKEN']
+          for i, shot in enumerate(shots):
+              text=str(shot.get('say') or '').strip()
+              if not text:
+                  raise SystemExit(f'ฉากที่ {i+1} ไม่มีบทพูด')
+              query=urllib.parse.urlencode({'job':job,'token':token,'index':i})
+              url=f'{base}/api/tts/line?{query}'
+              req=urllib.request.Request(url,headers={'Accept':'audio/wav'})
+              with urllib.request.urlopen(req,timeout=240) as response:
+                  data=response.read()
+              raw=work/f'line_{i+1:04d}.wav'
+              raw.write_bytes(data)
+              clean=work/f'line_{i+1:04d}_48k.wav'
+              subprocess.run(['ffmpeg','-y','-i',str(raw),'-vn','-ac','1','-ar','48000','-c:a','pcm_s16le',str(clean)],check=True,capture_output=True)
+              with wave.open(str(clean),'rb') as wav:
+                  duration=wav.getnframes()/wav.getframerate()
+              t0=cursor
+              t1=cursor+duration
+              timeline.append({'t0':round(t0,3),'t1':round(t1,3),'spans':[[round(t0,3),round(t1,3)]]})
+              concat.append(clean)
+              cursor=t1
+              if i < len(shots)-1:
+                  gap=0.35+(0.85 if shots[i+1].get('chapter') else 0)
+                  concat.append(silent(gap))
+                  cursor+=gap
+          concat.append(silent(4.5))
+          listing=work/'narration-concat.txt'
+          listing.write_text(''.join("file '"+str(p.resolve())+"'\\n" for p in concat),encoding='utf-8')
+          narration=work/'narration.wav'
+          subprocess.run(['ffmpeg','-y','-f','concat','-safe','0','-i',str(listing),'-c:a','pcm_s16le',str(narration)],check=True,capture_output=True)
+          (work/'timeline.json').write_text(json.dumps({'lines':timeline,'end':timeline[-1]['t1'],'total':round(cursor+4.5,3)},ensure_ascii=False,indent=2),encoding='utf-8')
+          print(f'สร้างเสียงจาก Voice Lab สำเร็จ {len(timeline)} ฉาก')
+          PY
+          else
+            test -n "$GOOGLE_CLOUD_TTS_API_KEY" || (echo 'Missing GOOGLE_CLOUD_TTS_API_KEY secret' && exit 3)
+            python - <<'PY'
           import json, sys
           from pathlib import Path
           sys.path.insert(0, str(Path('studio').resolve()))
@@ -138,6 +201,7 @@ jobs:
           story=json.loads((project/'story.json').read_text(encoding='utf-8'))
           synthesize_story(project, story, print)
           PY
+          fi
           python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
           python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 120 --project runtime/project
       - name: Validate rendered MP4
@@ -169,7 +233,7 @@ jobs:
           if [ "$VARIANT" = "long" ]; then OUTPUT_NAME=Long; fi
           PROJECT_ID="$PROJECT_ID"
           if [ -z "$PROJECT_ID" ]; then PROJECT_ID=cloud-run; fi
-          OBJECT_KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
+          export OBJECT_KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
           TOKEN=$(curl --fail-with-body -sS \
             -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
