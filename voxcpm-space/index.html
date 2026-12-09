@@ -80,8 +80,52 @@ referenceAudio.addEventListener("change",()=>{const f=referenceAudio.files?.[0];
 function fileToBase64(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(Error("อ่านไฟล์เสียงไม่สำเร็จ"));r.onload=()=>{const s=String(r.result||""),i=s.indexOf(",");if(i<0)reject(Error("แปลงไฟล์เสียงไม่สำเร็จ"));else resolve(s.slice(i+1))};r.readAsDataURL(file)})}
 function voiceInstruction(){return currentMode==="design"?$("voice").value+"; "+$("emotion").value:$("cloneEmotion").value||""}
 function base64ToBytes(value){const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes}
-async function changeAudioSpeed(blob,rate){if(Math.abs(rate-1)<0.001)return blob;const AudioCtx=window.AudioContext||window.webkitAudioContext,Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AudioCtx||!Offline)throw Error("เบราว์เซอร์นี้ไม่รองรับการปรับความเร็วเสียง");const ctx=new AudioCtx();try{const decoded=await ctx.decodeAudioData(await blob.arrayBuffer()),out=new Offline(decoded.numberOfChannels,Math.max(1,Math.ceil(decoded.length/rate)),decoded.sampleRate),src=out.createBufferSource();src.buffer=decoded;src.playbackRate.value=rate;src.connect(out.destination);src.start(0);const rendered=await out.startRendering(),mono=new Float32Array(rendered.length);for(let ch=0;ch<rendered.numberOfChannels;ch++){const channel=rendered.getChannelData(ch);for(let i=0;i<channel.length;i++)mono[i]+=channel[i]/rendered.numberOfChannels;}return new Blob([encodeAudioBufferWav({sampleRate:rendered.sampleRate,getChannelData:()=>mono})],{type:"audio/wav"});}finally{await ctx.close()}}
-function encodeAudioBufferWav(buffer){const channels=1,sampleRate=buffer.sampleRate,samples=buffer.getChannelData(0),dataBytes=samples.length*2,out=new ArrayBuffer(44+dataBytes),view=new DataView(out);const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i))};write(0,"RIFF");view.setUint32(4,36+dataBytes,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,dataBytes,true);let p=44;for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));view.setInt16(p,s<0?s*32768:s*32767,true);p+=2}return out}
+// WSOLA time-stretch: changes duration while keeping the original pitch.
+async function changeAudioSpeed(blob,rate){
+ rate=Math.max(.75,Math.min(1.25,Number(rate)||1));
+ if(Math.abs(rate-1)<.001)return blob;
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;
+ if(!AudioCtx)throw Error("เบราว์เซอร์นี้ไม่รองรับการปรับความเร็วเสียง");
+ const ctx=new AudioCtx();
+ try{
+  const decoded=await ctx.decodeAudioData(await blob.arrayBuffer()),channels=decoded.numberOfChannels,sampleRate=decoded.sampleRate,inputLength=decoded.length;
+  const windowSize=Math.max(1024,Math.round(sampleRate*.04)),hop=Math.floor(windowSize/2),overlap=windowSize-hop,search=Math.max(32,Math.round(sampleRate*.006)),targetLength=Math.max(1,Math.ceil(inputLength/rate));
+  const input=Array.from({length:channels},(_,ch)=>decoded.getChannelData(ch)),output=Array.from({length:channels},()=>new Float32Array(targetLength));
+  const mono=new Float32Array(inputLength);for(let i=0;i<inputLength;i++){let v=0;for(let ch=0;ch<channels;ch++)v+=input[ch][i]/channels;mono[i]=v;}
+  const first=Math.min(windowSize,inputLength);for(let ch=0;ch<channels;ch++)output[ch].set(input[ch].subarray(0,first),0);
+  let previousInput=0,outputPos=hop,frame=1;
+  while(outputPos<targetLength&&previousInput+windowSize<inputLength){
+   const expected=Math.round(previousInput+hop*rate),low=Math.max(0,expected-search),high=Math.min(inputLength-windowSize,expected+search);
+   let best= Math.max(0,Math.min(inputLength-windowSize,expected)),bestScore=-Infinity;
+   const refEnd=Math.min(overlap,targetLength-outputPos);
+   for(let candidate=low;candidate<=high;candidate+=16){
+    let dot=0,a2=0,b2=0;
+    for(let i=0;i<refEnd;i++){const a=output[0][outputPos+i],b=mono[candidate+i];dot+=a*b;a2+=a*a;b2+=b*b;}
+    const score=dot/Math.sqrt(a2*b2+1e-12);if(score>bestScore){bestScore=score;best=candidate;}
+   }
+   const fineLow=Math.max(low,best-16),fineHigh=Math.min(high,best+16);
+   for(let candidate=fineLow;candidate<=fineHigh;candidate+=2){
+    let dot=0,a2=0,b2=0;for(let i=0;i<refEnd;i++){const a=output[0][outputPos+i],b=mono[candidate+i];dot+=a*b;a2+=a*a;b2+=b*b;}
+    const score=dot/Math.sqrt(a2*b2+1e-12);if(score>bestScore){bestScore=score;best=candidate;}
+   }
+   for(let ch=0;ch<channels;ch++){
+    const src=input[ch],dest=output[ch],available=Math.min(windowSize,inputLength-best,targetLength-outputPos);
+    for(let i=0;i<Math.min(overlap,available);i++){const t=(i+1)/(overlap+1);dest[outputPos+i]=dest[outputPos+i]*(1-t)+src[best+i]*t;}
+    if(available>overlap)dest.set(src.subarray(best+overlap,best+available),outputPos+overlap);
+   }
+   previousInput=best;outputPos+=hop;frame++;
+   if(frame>Math.ceil(targetLength/hop)+4)break;
+  }
+  const rendered={sampleRate,numberOfChannels:channels,length:targetLength,getChannelData:ch=>output[ch]};
+  return new Blob([encodeAudioBufferWav(rendered)],{type:"audio/wav"});
+ }finally{await ctx.close();}
+}
+function encodeAudioBufferWav(buffer){
+ const channels=buffer.numberOfChannels||1,sampleRate=buffer.sampleRate,length=buffer.length,dataBytes=length*channels*2,out=new ArrayBuffer(44+dataBytes),view=new DataView(out);
+ const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i))};
+ write(0,"RIFF");view.setUint32(4,36+dataBytes,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,dataBytes,true);
+ let p=44;for(let i=0;i<length;i++)for(let ch=0;ch<channels;ch++){const s=Math.max(-1,Math.min(1,buffer.getChannelData(ch)[i]));view.setInt16(p,s<0?s*32768:s*32767,true);p+=2;}return out;
+}
 async function combineAudioSegments(items){if(items.length===1){const item=items[0],mime=item.mimeType||"audio/wav";return new Blob([base64ToBytes(item.data)],{type:mime})}const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)throw Error("เบราว์เซอร์นี้ไม่รองรับการรวมเสียงหลายช่วง กรุณาเปิดด้วย Chrome");const ctx=new AudioCtx({sampleRate:24000});try{const decoded=[];for(const item of items){const bytes=base64ToBytes(item.data);decoded.push(await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))}const rate=ctx.sampleRate,gap=Math.round(rate*.12),length=decoded.reduce((n,b)=>n+b.length,0)+gap*(decoded.length-1),merged=ctx.createBuffer(1,length,rate),dest=merged.getChannelData(0);let cursor=0;for(const b of decoded){const mono=new Float32Array(b.length);for(let ch=0;ch<b.numberOfChannels;ch++){const src=b.getChannelData(ch);for(let i=0;i<src.length;i++)mono[i]+=src[i]/b.numberOfChannels}dest.set(mono,cursor);cursor+=b.length+gap}return new Blob([encodeAudioBufferWav(merged)],{type:"audio/wav"})}finally{await ctx.close()}}
 button.addEventListener("click",async()=>{const text=textBox.value.trim();if(!text)return setMessage("กรุณาพิมพ์ข้อความก่อนสร้างเสียง",true);if([...text].length>1200)return setMessage("ข้อความยาวเกิน 1,200 ตัวอักษร",true);
 const clone=currentMode==="clone",quality=$("cloneQuality").value,transcript=$("referenceTranscript").value.trim();
