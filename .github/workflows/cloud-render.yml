@@ -119,7 +119,7 @@ jobs:
           mkdir -p "studio/projects/$PROJECT_ID/work/$VARIANT"
           upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/work/$VARIANT/ปก.jpg" image/jpeg
           for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$VARIANT/$(basename "$FILE")" image/jpeg; done
-      - name: Download one expressive Thai narration track from ElevenLabs v4
+      - name: Download selected Thai narration track from Voice Lab (Google / Gemini / VoxCPM2)
         env:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
