@@ -47,16 +47,38 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
+            ffmpeg -version | head -1
+            exit 0
+          fi
+          mkdir -p "$HOME/.local/bin" /tmp/ffmpeg-static
+          curl --fail-with-body --retry 3 -L \
+            "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" \
+            -o /tmp/ffmpeg-static/ffmpeg.tar.xz
+          tar -xJf /tmp/ffmpeg-static/ffmpeg.tar.xz -C /tmp/ffmpeg-static
+          FF_DIR=$(find /tmp/ffmpeg-static -type f -name ffmpeg -printf '%h\n' | head -1)
+          test -n "$FF_DIR"
+          cp "$FF_DIR/ffmpeg" "$HOME/.local/bin/ffmpeg"
+          cp "$FF_DIR/ffprobe" "$HOME/.local/bin/ffprobe"
+          chmod +x "$HOME/.local/bin/ffmpeg" "$HOME/.local/bin/ffprobe"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/ffmpeg" -version | head -1
       - name: Download source video from R2
         env:
           SOURCE_KEY: ${{ inputs.source_key }}
           STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          STUDIO_URL: ${{ inputs.studio_url }}
+          PROJECT_ID: ${{ inputs.project_id }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
         run: |
           mkdir -p work
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
-          curl --fail-with-body --retry 3 -L -H "Authorization: Bearer $TOKEN" "$STORAGE/object?key=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SOURCE_KEY"],safe=""))')" -o work/source.mp4
+          if ! curl --fail-with-body --retry 3 --retry-all-errors -L -H "Authorization: Bearer $TOKEN" "$STORAGE/object?key=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SOURCE_KEY"],safe=""))')" -o work/source.mp4; then
+            SOURCE_PATH="${SOURCE_KEY#studio/projects/$PROJECT_ID/}"
+            ENCODED_PATH=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SOURCE_PATH"],safe=""))')
+            curl --fail-with-body --retry 3 -L "$STUDIO_URL/api/media?project=$PROJECT_ID&path=$ENCODED_PATH" -o work/source.mp4
+          fi
           ffprobe -v error -show_entries format=duration -of csv=p=0 work/source.mp4 > work/duration.txt
           test -s work/duration.txt
       - name: Download selected expressive character narration
@@ -66,6 +88,7 @@ jobs:
           TTS_JOB_ID: ${{ inputs.tts_job_id }}
           TTS_TOKEN: ${{ inputs.tts_token }}
         run: |
+          echo "::add-mask::$TTS_TOKEN"
           curl --fail-with-body --retry 3 -L \
             --get --data-urlencode "job=$TTS_JOB_ID" \
             --data-urlencode "token=$TTS_TOKEN" \
@@ -179,13 +202,23 @@ jobs:
         env:
           STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
           OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
+          STUDIO_URL: ${{ inputs.studio_url }}
           PROJECT_ID: ${{ inputs.project_id }}
           EDIT_ID: ${{ inputs.edit_id }}
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
         run: |
-          TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
-          export OBJECT_KEY="studio/projects/$PROJECT_ID/edits/$EDIT_ID.mp4"
-          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["OBJECT_KEY"],safe=""))')
-          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=$ENCODED_KEY"
+          if [ -n "$TTS_JOB_ID" ] && [ -n "$TTS_TOKEN" ]; then
+            echo "::add-mask::$TTS_TOKEN"
+            export UPLOAD_PATH="edits/$EDIT_ID.mp4"
+            QUERY=$(python -c 'import os,urllib.parse;print(urllib.parse.urlencode({"job":os.environ["TTS_JOB_ID"],"token":os.environ["TTS_TOKEN"],"project":os.environ["PROJECT_ID"],"path":os.environ["UPLOAD_PATH"]}))')
+            curl --fail-with-body --retry 3 -X PUT -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STUDIO_URL/api/media/upload?$QUERY"
+          else
+            TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
+            export OBJECT_KEY="studio/projects/$PROJECT_ID/edits/$EDIT_ID.mp4"
+            ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["OBJECT_KEY"],safe=""))')
+            curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/edited.mp4 "$STORAGE/upload?key=$ENCODED_KEY"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: moneyloveme-video-edit-${{ inputs.edit_id }}
