@@ -75,7 +75,7 @@ jobs:
           mkdir -p work
           TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
           if ! curl --fail-with-body --retry 3 --retry-all-errors -L -H "Authorization: Bearer $TOKEN" "$STORAGE/object?key=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SOURCE_KEY"],safe=""))')" -o work/source.mp4; then
-            SOURCE_PATH="${SOURCE_KEY#studio/projects/$PROJECT_ID/}"
+            export SOURCE_PATH="${SOURCE_KEY#studio/projects/$PROJECT_ID/}"
             ENCODED_PATH=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SOURCE_PATH"],safe=""))')
             curl --fail-with-body --retry 3 -L "$STUDIO_URL/api/media?project=$PROJECT_ID&path=$ENCODED_PATH" -o work/source.mp4
           fi
