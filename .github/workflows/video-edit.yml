@@ -1,4 +1,4 @@
-name: Money Love Me - Edit Existing Video
+name: Money Love Me - Edit Existing Video (OIDC verified)
 on:
   push:
     branches: [main]
