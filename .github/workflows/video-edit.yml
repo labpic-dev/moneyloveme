@@ -74,6 +74,8 @@ jobs:
           trim_end = float(plan.get('trim_end', 0.0))
           if not (0.5 <= speed <= 2.0 and 0.1 <= volume <= 3.0 and 0 <= trim_start <= 120 and 0 <= trim_end <= 120):
               raise SystemExit('แผนแก้คลิปมีค่าที่อยู่นอกขอบเขตความปลอดภัย')
+          if trim_start + trim_end >= duration - 0.5:
+              raise SystemExit('เวลาตัดต้นและท้ายรวมกันมากเกินไปเมื่อเทียบกับความยาวคลิป')
           if not (remove_silence or speed != 1.0 or volume != 1.0 or trim_start > 0 or trim_end > 0):
               raise SystemExit('ไม่พบการเปลี่ยนแปลงที่ต้องทำจากคำสั่งนี้')
 
