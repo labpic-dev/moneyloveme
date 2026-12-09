@@ -15,7 +15,7 @@ async function dispatch(env, inputs = {}) {
   let run_id = null;
   for (let i=0;i<8&&!run_id;i++) {
     await new Promise(resolve=>setTimeout(resolve,1200));
-    const q=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/workflows/"+env.GITHUB_WORKFLOW+"/runs?event=workflow_dispatch&per_page=5",{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});
+    const q=await fetch("https://api.github.com/repos/"+env.GITHUB_OWNER+"/"+env.GITHUB_REPO+"/actions/workflows/"+workflow+"/runs?event=workflow_dispatch&per_page=5",{headers:{"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json","User-Agent":"Money-Love-Me-Studio"}});
     if(q.ok){const d=await q.json();const found=(d.workflow_runs||[]).find(x=>x.created_at>=started);if(found)run_id=found.id;}
   }
   return {dispatched:true,workflow,ref:env.GITHUB_REF||"main",run_id};
