@@ -124,8 +124,8 @@ jobs:
               if run.get("status")=="completed":
                   if run.get("conclusion")!="success": raise RuntimeError("GitHub render failed: "+str(run.get("html_url")))
                   media_req=urllib.request.Request(base+"/api/media/list?project="+project_id,headers={"User-Agent":"Mozilla/5.0 MoneyLoveMe-E2E/1.0","Accept":"application/json"})
-              with urllib.request.urlopen(media_req,timeout=60) as r:
-                      media=json.loads(r.read()).get("files",[])
+        with urllib.request.urlopen(media_req,timeout=60) as r:
+            media=json.loads(r.read()).get("files",[])
                   names={x.get("name") for x in media}
                   required={"Long.mp4","ปก.jpg"}
                   if not required.issubset(names): raise RuntimeError("Render passed but R2 files missing: "+repr(required-names))
