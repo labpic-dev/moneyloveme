@@ -65,11 +65,11 @@ async function combineAudioSegments(items){if(items.length===1){const item=items
 button.addEventListener("click",async()=>{const text=textBox.value.trim();if(!text)return setMessage("กรุณาพิมพ์ข้อความก่อนสร้างเสียง",true);if([...text].length>1200)return setMessage("ข้อความยาวเกิน 1,200 ตัวอักษร",true);
 const clone=currentMode==="clone",quality=$("cloneQuality").value,transcript=$("referenceTranscript").value.trim();
 if(clone&&quality==="hifi"&&!referenceFile&&!$("referenceStyle").value)return setMessage("เลือกเสียงอ้างอิงที่บันทึกไว้ หรืออัปโหลดไฟล์เสียงต้นฉบับก่อน",true);
-if(clone&&quality==="hifi"&&!transcript)return setMessage("High-Fidelity ต้องใส่ Transcript ที่ตรงกับไฟล์เสียงต้นฉบับ",true);
+if(clone&&quality==="hifi"&&referenceFile&&!transcript)return setMessage("High-Fidelity สำหรับไฟล์ใหม่ ต้องใส่ Transcript ที่ตรงกับไฟล์เสียงต้นฉบับ",true);
 button.disabled=true;button.innerHTML='<span class="spinner"></span> กำลังสร้างเสียง...';result.classList.add("hidden");
 setMessage(clone?(referenceFile?"กำลังส่งไฟล์เสียงใหม่ไปยัง VoxCPM2...":"กำลังเรียก My Voice จากคลังเสียงถาวร..."):"กำลังส่งคำขอไปยัง VoxCPM2...");
 try{const args={text,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:2.0,inference_steps:10,normalize_text:false,denoise:false};
-if(clone&&quality==="reference"&&$("referenceStyle").value)args.reference_style=$("referenceStyle").value;
+if(clone&&$("referenceStyle").value&&(!referenceFile||quality==="reference"))args.reference_style=$("referenceStyle").value;
 if(clone&&referenceFile){args.reference_audio_base64=await fileToBase64(referenceFile);args.reference_audio_mime_type=referenceFile.type||(referenceFile.name.toLowerCase().endsWith(".mp3")?"audio/mpeg":referenceFile.name.toLowerCase().endsWith(".flac")?"audio/flac":"audio/wav");args.reference_audio_filename=referenceFile.name}
 if(clone&&quality==="hifi"&&referenceFile)args.reference_transcript=transcript;
 const res=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:Date.now(),method:"tools/call",params:{name:"generate_thai_speech",arguments:args}})});
