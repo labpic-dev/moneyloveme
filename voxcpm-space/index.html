@@ -19,8 +19,8 @@
 <section id="clonePanel">
 <div class="clone-intro"><h2>โคลนเสียงจาก My Voice</h2><p>ระบบจะใช้เสียงประจำตัวที่บันทึกไว้ใน R2 โดยอัตโนมัติ ไม่ต้องอัปโหลดซ้ำ</p></div>
 <div id="stylePanel" class="grid clone-options"><div><label for="referenceStyle">ปรับรูปแบบการพูด (ใช้เสียง My Voice เดิม)</label><select id="referenceStyle"><option value="">เสียง My Voice ต้นฉบับ</option><option value="clip_01">รีวิวตื่นเต้น มีปฏิกิริยา — คลิป 1</option><option value="clip_02">อธิบายสบายๆ ชัดเจน (คลิป 2)</option><option value="clip_03">สาธิตทีละขั้น (คลิป 3)</option><option value="clip_04">รีวิวมั่นใจ เน้นจุดขาย (คลิป 4)</option><option value="clip_05">แนะนำเป็นกันเอง — คลิป 5</option><option value="baseline">เสียงอ้างอิง 25 ต.ค.</option></select><p id="styleBankStatus" class="helper">กำลังตรวจสอบคลังสไตล์เสียง...</p></div></div>
-<p class="helper">ทุกแบบยึดเสียง My Voice ต้นฉบับเป็นเสียงหลัก ปรับเฉพาะจังหวะ อารมณ์ และวิธีเล่าเรื่อง</p>
-<p class="privacy-note"><a href="https://voice-style-uploader.labpic555.workers.dev/?token=VCPM2_STYLEBANK_UPLOAD_2026_DEC09_7d2ef6a33cd44a849aca">อัปโหลดคลังสไตล์เสียง 5 คลิปลง R2</a> · ต้องอัปโหลด Multi-Style Pack ก่อนเลือกคลิป 1–5</p>
+<p class="helper">ทุกแบบยึดเสียง My Voice ต้นฉบับเป็นเสียงหลัก ตัวเลือกคลิป 1–5 ใช้กำกับจังหวะและอารมณ์ โดยไม่สลับไฟล์เสียงผู้พูด</p>
+
 <label class="upload-box" for="referenceAudio" id="uploadBox"><span class="upload-icon">♫</span><strong>My Voice พร้อมใช้งานจากคลังเสียงถาวร</strong><span>กดสร้างเสียงพูดได้ทันที โดยไม่ต้องเลือกไฟล์</span><span class="upload-hint">หากต้องการเปลี่ยนเสียงต้นแบบชั่วคราว สามารถเลือกไฟล์ใหม่ได้ (ไม่บังคับ)</span><input id="referenceAudio" type="file" accept=".wav,.mp3,.flac,audio/wav,audio/mpeg,audio/flac"></label>
 <div id="referenceDetails" class="reference-details hidden"><div class="file-meta"><span class="file-dot"></span><span id="referenceName"></span><span id="referenceSize"></span></div><audio id="referencePreview" controls preload="metadata"></audio><button id="removeReference" class="remove-file" type="button">ใช้ My Voice ที่บันทึกไว้แทน</button></div>
 <div class="grid clone-options"><div><label for="cloneQuality">ความละเอียดการโคลน</label><select id="cloneQuality"><option value="reference">โคลนเสียง — รักษาเอกลักษณ์น้ำเสียง</option><option value="hifi">High-Fidelity — เน้นความเหมือนสูงสุด (ใช้ไฟล์ใหม่)</option></select></div><div id="cloneEmotionWrap"><label for="cloneEmotion">อารมณ์ในการพูด</label><select id="cloneEmotion"><option value="">คงสไตล์ตามเสียงต้นฉบับ</option><option value="Speak with a mysterious, suspenseful storytelling tone">ลึกลับ ชวนติดตาม</option><option value="Speak softly in a whisper">กระซิบเบา ๆ</option><option value="Speak with a shocked and frightened emotion">ตกใจ หวาดกลัว</option><option value="Speak sadly and emotionally">เศร้า สะเทือนอารมณ์</option><option value="Speak in an excited and energetic tone">ตื่นเต้น มีพลัง</option><option value="Speak calmly and reassuringly">สงบ อ่อนโยน</option></select></div></div>
@@ -36,9 +36,9 @@ const ENDPOINT="https://voxcpm-chat-tts.labpic555.workers.dev/mcp";
 fetch("https://voxcpm-chat-tts.labpic555.workers.dev/style-bank-status")
  .then(r=>r.json()).then(state=>{
   const status=$("styleBankStatus"),select=$("referenceStyle");
-  if(state.ready){status.textContent="คลังตัวอย่างสไตล์พร้อมใช้งานครบ 6 ชุด";status.style.color="green";}
+  if(state.ready){status.textContent="My Voice พร้อมใช้งาน และรูปแบบการพูดทั้งหมดพร้อมเลือก";status.style.color="green";}
   else{
-   status.textContent="คลังสไตล์เสียงยังไม่ถูกอัปโหลดครบ ตอนนี้เลือกได้เฉพาะ My Voice ต้นฉบับ";
+   status.textContent="ยังไม่พบ My Voice ในคลังเสียงถาวร กรุณาตรวจสอบเสียงต้นฉบับ";
    for(const option of select.options)if(option.value)option.disabled=true;
   }
  }).catch(()=>{$("styleBankStatus").textContent="ตรวจสอบคลังสไตล์เสียงไม่ได้ — ใช้ My Voice ต้นฉบับได้";});
