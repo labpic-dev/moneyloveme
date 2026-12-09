@@ -15,7 +15,11 @@ on:
         required: true
         type: string
       instruction:
-        description: Editing instruction
+        description: Original user editing instruction
+        required: true
+        type: string
+      plan_json:
+        description: AI-interpreted safe edit plan
         required: true
         type: string
 permissions:
@@ -43,6 +47,7 @@ jobs:
       - name: Interpret supported editing instructions and preserve source voices
         env:
           INSTRUCTION: ${{ inputs.instruction }}
+          PLAN_JSON: ${{ inputs.plan_json }}
         run: |
           python - <<'PY'
           import os, re, subprocess, json
@@ -53,41 +58,22 @@ jobs:
           instruction = os.environ.get('INSTRUCTION', '').strip()
           low = instruction.lower()
 
-          # Only execute operations explicitly requested; never silently claim unsupported work.
-          remove_silence = bool(re.search(r'เงียบ|dead\s*air|ช่วงว่าง|กระชับ|จังหวะ|สนุก|เว้นวรรค', low))
-          if re.search(r'ไม่ต้องตัดเงียบ|อย่าตัดเงียบ|เก็บช่วงเงียบ', low):
-              remove_silence = False
-
-          speed = 1.0
-          speed_match = re.search(r'(?:เร่ง|เร็ว|สปีด|speed)[^0-9]{0,12}(\d+(?:\.\d+)?)\s*(?:เท่า|x)?', low)
-          if speed_match:
-              speed = float(speed_match.group(1))
-          elif re.search(r'เร่ง|เร็วขึ้น|เร็วกว่าเดิม', low):
-              speed = 1.10
-          elif re.search(r'ช้าลง|slow', low):
-              speed = 0.90
-          speed = max(0.5, min(2.0, speed))
-
-          volume = 1.0
-          vol_match = re.search(r'(?:เพิ่มเสียง|ดังขึ้น|volume\s*\+?)[^0-9]{0,10}(\d+(?:\.\d+)?)\s*%', low)
-          if vol_match:
-              volume = 1 + float(vol_match.group(1)) / 100
-          elif re.search(r'เพิ่มเสียง|ดังขึ้น', low):
-              volume = 1.20
-          elif re.search(r'ลดเสียง|เบาลง', low):
-              volume = 0.80
-
-          trim_start = 0.0
-          trim_end = 0.0
-          m = re.search(r'(?:ตัด|trim)[^0-9]{0,14}(\d+(?:\.\d+)?)\s*(?:วินาที|วิ|seconds?|sec)\s*(?:แรก|ต้นคลิป|ตอนต้น)', low)
-          if m:
-              trim_start = float(m.group(1))
-          m = re.search(r'(?:ตัด|trim)[^0-9]{0,14}(\d+(?:\.\d+)?)\s*(?:วินาที|วิ|seconds?|sec)\s*(?:ท้าย|สุดท้าย|ท้ายคลิป)', low)
-          if m:
-              trim_end = float(m.group(1))
-
+          # The Studio AI planner converts the user's Thai instruction into this allow-listed plan.
+          try:
+              plan = json.loads(os.environ.get('PLAN_JSON', '{}'))
+          except Exception:
+              raise SystemExit('รูปแบบแผนแก้คลิปไม่ถูกต้อง')
+          if plan.get('supported') is not True:
+              raise SystemExit(str(plan.get('reason') or 'คำสั่งนี้ยังไม่รองรับ'))
+          remove_silence = bool(plan.get('remove_silence', False))
+          speed = float(plan.get('speed', 1.0))
+          volume = float(plan.get('volume', 1.0))
+          trim_start = float(plan.get('trim_start', 0.0))
+          trim_end = float(plan.get('trim_end', 0.0))
+          if not (0.5 <= speed <= 2.0 and 0.1 <= volume <= 3.0 and 0 <= trim_start <= 120 and 0 <= trim_end <= 120):
+              raise SystemExit('แผนแก้คลิปมีค่าที่อยู่นอกขอบเขตความปลอดภัย')
           if not (remove_silence or speed != 1.0 or volume != 1.0 or trim_start > 0 or trim_end > 0):
-              raise SystemExit('คำสั่งนี้ยังไม่อยู่ในชุดเครื่องมือที่รองรับ: ' + instruction + ' | รองรับ: ตัดช่วงเงียบ, เร่ง/ช้าคลิป, เพิ่ม/ลดเสียง, ตัดวินาทีต้นหรือท้ายคลิป')
+              raise SystemExit('ไม่พบการเปลี่ยนแปลงที่ต้องทำจากคำสั่งนี้')
 
           gaps = []
           if remove_silence:
