@@ -160,15 +160,16 @@ jobs:
           from pathlib import Path
           api="https://commons.wikimedia.org/w/api.php"
           # Chronological story buckets: search separately so one popular headshot cannot dominate.
+          # Use only Lisa/BLACKPINK-specific archival material. Never fill a missing era
+          # with unrelated city, product, or generic celebrity imagery.
           scenes=[
-            ("Thailand origins","Bangkok Thailand skyline"),
-            ("Early career archive","Lisa Manoban 2016 BLACKPINK debut"),
-            ("BLACKPINK early era","Lisa BLACKPINK 2017 performance"),
-            ("World tour era","Lisa BLACKPINK concert 2019"),
-            ("Solo debut","Lisa Lalisa 2021"),
-            ("Global stage","Lisa BLACKPINK Born Pink tour 2023"),
-            ("Rockstar era","Lisa Rockstar 2024"),
-            ("Acting era","Lalisa Manobal The White Lotus 2025")
+            ("Early career archive",'"Lisa Manoban" 2016'),
+            ("BLACKPINK early era",'"Lisa BLACKPINK" 2017'),
+            ("World tour era",'"Lisa BLACKPINK" 2019 concert'),
+            ("Solo debut",'"Lisa Lalisa" 2021'),
+            ("Global stage",'"Lisa BLACKPINK" 2023 tour'),
+            ("Rockstar era",'"Lisa Rockstar" 2024'),
+            ("Acting era",'"Lalisa Manobal" 2025')
           ]
           assets=[]; credits=[]; seen=set()
           def get(url):
@@ -198,13 +199,18 @@ jobs:
               candidates=list((data.get("query") or {}).get("pages",{}).values())
               added=0
               for page in candidates:
+                  title=page.get("title","")
+                  # Wikimedia file titles must explicitly identify Lisa or BLACKPINK.
+                  # This prevents irrelevant search matches (products, cityscapes, etc.).
+                  normalized=title.casefold().replace("_"," ")
+                  if not any(token in normalized for token in ("lisa","lalisa","manoban","manobal","blackpink")):
+                      continue
                   info=(page.get("imageinfo") or [{}])[0]
                   url=info.get("thumburl") or info.get("url")
                   if not url or url in seen: continue
                   meta=info.get("extmetadata") or {}
                   lic=(meta.get("LicenseShortName") or {}).get("value","")
                   if not any(x in lic.lower() for x in ["cc0","public domain","cc by","cc-by"]): continue
-                  title=page.get("title","")
                   raw=None
                   for attempt in range(4):
                       try:
@@ -264,23 +270,27 @@ jobs:
           subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","work/lisa-footage.mp4"],check=True)
           Path("work/visuals/edit-rhythm.json").write_text(json.dumps({"narration_duration":narration,"shots":len(chosen),"shot_durations":[round(x,3) for x in durations],"editing":"variable-duration documentary cuts"},indent=2))
           PY
-          cat > work/captions.srt <<'SRT'
-          1
-          00:00:00,000 --> 00:00:04,200
-          จากเด็กสาวชาวไทย สู่เวทีระดับโลก
-
-          2
-          00:00:04,200 --> 00:00:08,500
-          ลิซ่าเติบโตจากสมาชิก BLACKPINK
-
-          3
-          00:00:08,500 --> 00:00:13,000
-          ก่อนก้าวสู่เส้นทางศิลปินเดี่ยว
-
-          4
-          00:00:13,000 --> 00:00:18,400
-          และเปิดประตูสู่วงการการแสดง
-          SRT
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+          duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","work/narration.audio"],text=True).strip())
+          # Verbatim narration captions, divided into readable phrase-sized chunks.
+          phrases=[
+            "จากเด็กสาวชาวไทยที่เริ่มต้นบนเวที K-pop",
+            "ลิซ่าเติบโตจากสมาชิก BLACKPINK สู่ศิลปินเดี่ยวที่มีผลงานระดับโลก",
+            "เธอไม่ได้หยุดอยู่แค่เสียงเพลง แต่ยังขยายเส้นทางไปสู่วงการการแสดง",
+            "และปรากฏตัวในซีรีส์ The White Lotus ซีซันสาม",
+            "เรื่องราวของเธอจึงไม่ใช่แค่ความสำเร็จชั่วข้ามคืน",
+            "แต่คือการเดินหน้าสร้างตัวตนในหลายเวที"
+          ]
+          weights=[len(x) for x in phrases]; total=sum(weights); t=0.0; rows=[]
+          for i,(phrase,w) in enumerate(zip(phrases,weights),1):
+              end=duration*(sum(weights[:i])/total)
+              stamp=lambda x: f"{int(x//3600):02}:{int(x%3600//60):02}:{int(x%60):02},{int((x%1)*1000):03}"
+              rows += [str(i),f"{stamp(t)} --> {stamp(end)}",phrase,""]
+              t=end
+          Path("work/captions.srt").write_text("\n".join(rows),encoding="utf-8")
+          PY
           # Generate restrained whoosh/impact accents and sync selected hits to picture cuts.
           python - <<'PY'
           import json, subprocess
@@ -310,7 +320,7 @@ jobs:
           items=json.loads(Path("work/sfx-timing.json").read_text())
           args=["ffmpeg","-hide_banner","-y","-i","work/lisa-footage.mp4","-i","work/narration.audio"]
           for x in items: args += ["-i",x["file"]]
-          filters=["[0:v]subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=22,Outline=2,Shadow=1,Alignment=2,MarginV=170'[v]","[1:a]volume=1.0[voice]"]
+          filters=["[0:v]subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=17,Outline=2,Shadow=0,Alignment=2,MarginV=110,BorderStyle=3,BackColour=&H66000000'[v]","[1:a]volume=1.0[voice]"]
           mix=["[voice]"]
           for i,x in enumerate(items):
               delay=int(x["at"]*1000)
@@ -359,7 +369,7 @@ jobs:
             work/voice-clone-status.json
             work/voice-generation.json
             work/lisa-preview-probe.json
-            work/visuals/*\n            work/sfx-timing.json
+            work/visuals/\n            work/sfx-timing.json
             work/final-audio-probe.json
           retention-days: 7
   edit:
