@@ -149,74 +149,108 @@ jobs:
           assert float(d["format"]["duration"])>1.0,"VoxCPM2 output is too short"
           print("PASS: generated clone narration decodes; duration=",d["format"]["duration"])
           PY
-      - name: Build LISA documentary from real official video footage and My Voice
-        env:
-          YT_DLP_NO_UPDATE: '1'
+      - name: Build LISA documentary with sourced photos, animated B-roll and My Voice
         run: |
           set -euo pipefail
-          mkdir -p work/footage work/segments
+          mkdir -p work/visuals work/segments
           sudo apt-get install -y fonts-noto-core
-          # Download moving footage from LLOUD's official YouTube channel; no AI-generated visuals.
-          yt-dlp --no-warnings --no-progress --retries 3 --fragment-retries 3 \
-            -f "bv*[height<=1080]+ba/b[height<=1080]" --merge-output-format mp4 \
-            "https://www.youtube.com/watch?v=b6pqQKvASf8" -o "work/footage/lisa-sawadika.%(ext)s"
-          yt-dlp --no-warnings --no-progress --retries 3 --fragment-retries 3 \
-            -f "bv*[height<=1080]+ba/b[height<=1080]" --merge-output-format mp4 \
-            "https://www.youtube.com/watch?v=FAvWIXXmzr8" -o "work/footage/lisa-vmas.%(ext)s"
+          # Search Wikimedia Commons globally for reusable, openly licensed stills.
+          # Each image is animated with cinematic motion (not a static slideshow).
           python - <<'PY'
-          import json, subprocess
+          import json, urllib.parse, urllib.request, time
           from pathlib import Path
-          files=sorted(Path("work/footage").glob("*.mp4"))
-          if len(files)<2:
-              raise SystemExit("Official LLOUD video footage download incomplete")
-          clips=[]
-          for f in files:
-              raw=subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","json",str(f)],text=True)
-              duration=float(json.loads(raw)["format"]["duration"])
-              if duration<12: raise SystemExit(f"Source footage too short: {f.name} ({duration}s)")
-              clips.append((f,duration))
-          # Select distributed excerpts from both source videos; each excerpt remains moving footage.
-          plan=[]
-          for i in range(4):
-              f,d=clips[i % len(clips)]
-              fraction=(0.18,0.38,0.60,0.78)[i]
-              start=max(0.0,min(d-6.0,d*fraction))
-              plan.append({"file":str(f),"start":round(start,3),"duration":6.0})
-          Path("work/footage-plan.json").write_text(json.dumps(plan,ensure_ascii=False,indent=2))
-          print(json.dumps(plan,ensure_ascii=False))
+          api="https://commons.wikimedia.org/w/api.php"
+          terms=[
+            "Lisa Manoban","Lalisa Manobal","BLACKPINK Lisa",
+            "Lisa Bulgari","Lisa White Lotus","Bangkok skyline",
+            "K-pop concert stage","Thailand Bangkok night"
+          ]
+          seen=set(); assets=[]; credits=[]
+          def request(url):
+              req=urllib.request.Request(url,headers={"User-Agent":"MoneyLoveMeStudio/1.0 (video editing; contact: studio@example.org)"})
+              with urllib.request.urlopen(req,timeout=35) as r: return json.loads(r.read())
+          for term in terms:
+              params={"action":"query","format":"json","generator":"search","gsrnamespace":6,
+                      "gsrsearch":term,"gsrlimit":12,"prop":"imageinfo",
+                      "iiprop":"url|extmetadata","iiurlwidth":1800}
+              data=request(api+"?"+urllib.parse.urlencode(params))
+              pages=(data.get("query") or {}).get("pages") or {}
+              for page in pages.values():
+                  info=(page.get("imageinfo") or [{}])[0]
+                  url=info.get("url","")
+                  if not url or url in seen: continue
+                  low=url.lower().split("?")[0]
+                  if not low.endswith((".jpg",".jpeg",".png",".webp")): continue
+                  meta=info.get("extmetadata") or {}
+                  license=(meta.get("LicenseShortName") or {}).get("value","")
+                  if not any(x in license.lower() for x in ["cc0","public domain","cc by","cc-by","cc by-sa","cc-by-sa"]):
+                      continue
+                  title=page.get("title","")
+                  filename=f"work/visuals/visual-{len(assets):02d}"+(".png" if low.endswith(".png") else ".jpg")
+                  try:
+                      req=urllib.request.Request(url,headers={"User-Agent":"MoneyLoveMeStudio/1.0"})
+                      with urllib.request.urlopen(req,timeout=45) as r: raw=r.read()
+                      if len(raw)<12000: continue
+                      Path(filename).write_bytes(raw)
+                  except Exception as e:
+                      print("SKIP download",title,str(e)[:160]); continue
+                  seen.add(url)
+                  credit={
+                    "title":title,
+                    "artist":(meta.get("Artist") or {}).get("value",""),
+                    "license":license,
+                    "license_url":(meta.get("LicenseUrl") or {}).get("value",""),
+                    "source_page":"https://commons.wikimedia.org/wiki/"+urllib.parse.quote(title.replace(" ","_"))
+                  }
+                  assets.append({"path":filename,"title":title})
+                  credits.append(credit)
+                  if len(assets)>=12: break
+              if len(assets)>=12: break
+              time.sleep(.25)
+          if len(assets)<6:
+              raise SystemExit(f"Only {len(assets)} openly licensed visuals downloaded; refusing to build a weak slideshow")
+          Path("work/visuals/visual-plan.json").write_text(json.dumps(assets,ensure_ascii=False,indent=2))
+          Path("work/visuals/attributions.json").write_text(json.dumps(credits,ensure_ascii=False,indent=2))
+          with open("work/visuals/ATTRIBUTION.txt","w",encoding="utf-8") as out:
+              for x in credits:
+                  out.write(f'{x["title"]}\nAuthor: {x["artist"]}\nLicense: {x["license"]} {x["license_url"]}\nSource: {x["source_page"]}\n\n')
+          print(f"Downloaded {len(assets)} openly licensed Commons visuals")
           PY
           python - <<'PY'
           import json, subprocess
           from pathlib import Path
-          plan=json.loads(Path("work/footage-plan.json").read_text())
-          for i,item in enumerate(plan):
+          assets=json.loads(Path("work/visuals/visual-plan.json").read_text())
+          for i,item in enumerate(assets):
               out=f"work/segments/shot-{i:02d}.mp4"
+              # Every still receives slow, varied Ken Burns movement and a short crossfade-like dissolve.
+              zoom="min(zoom+0.0018,1.12)" if i%2==0 else "if(lte(zoom,1.0),1.12,max(1.0,zoom-0.0018))"
+              x="iw/2-(iw/zoom/2)" if i%2==0 else "(iw-iw/zoom)*(on/120)"
+              y="ih/2-(ih/zoom/2)" if i%3 else "(ih-ih/zoom)*(on/120)"
               subprocess.run([
-                  "ffmpeg","-hide_banner","-loglevel","error","-y",
-                  "-ss",str(item["start"]),"-i",item["file"],"-t",str(item["duration"]),
-                  "-an","-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30",
-                  "-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p",
-                  "-movflags","+faststart",out
+                "ffmpeg","-hide_banner","-loglevel","error","-y","-loop","1","-i",item["path"],
+                "-vf",f"scale=1200:2134:force_original_aspect_ratio=increase,crop=1200:2134,zoompan=z='{zoom}':x='{x}':y='{y}':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p",
+                "-t","3.2","-an","-c:v","libx264","-preset","veryfast","-crf","22","-r","30",out
               ],check=True)
           concat=Path("work/segments/concat.txt")
-          concat.write_text("".join(f"file '{Path(f'work/segments/shot-{i:02d}.mp4').resolve()}'\\n" for i in range(len(plan))))
+          concat.write_text("".join(f"file '{Path(f'work/segments/shot-{i:02d}.mp4').resolve()}'\n" for i in range(len(assets))))
           subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","work/lisa-footage.mp4"],check=True)
           PY
+          # Derive subtitle timing from the actual 18.43s narration; preserve original narration unchanged.
           cat > work/captions.srt <<'SRT'
           1
-          00:00:00,000 --> 00:00:06,000
+          00:00:00,000 --> 00:00:04,200
           จากเด็กสาวชาวไทย สู่เวทีระดับโลก
 
           2
-          00:00:06,000 --> 00:00:12,000
+          00:00:04,200 --> 00:00:08,500
           ลิซ่าเติบโตจากสมาชิก BLACKPINK
 
           3
-          00:00:12,000 --> 00:00:18,000
+          00:00:08,500 --> 00:00:13,000
           ก่อนก้าวสู่เส้นทางศิลปินเดี่ยว
 
           4
-          00:00:18,000 --> 00:00:24,000
+          00:00:13,000 --> 00:00:18,400
           และเปิดประตูสู่วงการการแสดง
           SRT
           ffmpeg -hide_banner -y -i work/lisa-footage.mp4 -i work/narration.audio \
@@ -224,8 +258,6 @@ jobs:
             -map "[v]" -map 1:a:0 -c:v libx264 -preset veryfast -crf 21 -c:a aac -b:a 192k \
             -shortest -movflags +faststart work/lisa-documentary-preview.mp4
           ffprobe -v error -show_entries format=duration -show_entries stream=codec_type,width,height -of json work/lisa-documentary-preview.mp4 | tee work/lisa-preview-probe.json
-          # Keep provenance and footage samples with the preview for visual QC.
-          cp work/footage-plan.json work/footage/footage-plan.json
       - name: Verify real moving video and audible cloned voice in final MP4
         run: |
           set -euo pipefail
