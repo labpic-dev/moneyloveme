@@ -26,6 +26,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install system fonts and media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
       - name: Install pinned Remotion and graphics dependencies
         run: npm install --no-audit --no-fund
       - name: Verify Remotion compositions
