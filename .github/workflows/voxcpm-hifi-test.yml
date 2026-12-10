@@ -85,9 +85,17 @@ jobs:
           PY
       - name: Verify generated audio
         run: |
+          python -m pip install --quiet mutagen
           FILE=$(find voxcpm-output -maxdepth 1 -name 'narration.*' -print -quit)
           test -n "$FILE"
-          ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,sample_rate,channels -of json "$FILE"
+          python - "$FILE" <<'PY'
+          import sys
+          from mutagen import File
+          media = File(sys.argv[1])
+          if media is None or not media.info or not getattr(media.info, "length", 0):
+              raise SystemExit("Generated audio is not readable or has zero duration")
+          print({"duration_seconds": round(media.info.length, 2), "bitrate": getattr(media.info, "bitrate", None)})
+          PY
       - name: Save private test artifact
         uses: actions/upload-artifact@v4
         with:
