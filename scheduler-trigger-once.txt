@@ -1,1 +1,1 @@
-Retry one-time Staging E2E verification after enabling the Staging R2 storage worker endpoint.
+Retry Staging auto-publish after fixing the slot initialization bug in Worker version 183.
