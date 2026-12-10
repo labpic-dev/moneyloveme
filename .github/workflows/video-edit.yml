@@ -177,7 +177,7 @@ jobs:
             work/final-audio-probe.json
           retention-days: 7
   edit:
-    if: github.event_name == 'push' || inputs.voice_test != true
+    if: github.event_name == 'workflow_dispatch' && inputs.voice_test != true
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
