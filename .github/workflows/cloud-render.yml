@@ -243,6 +243,49 @@ jobs:
             -H 'Content-Type: video/mp4' \
             --data-binary "@$FILE" \
             "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
+      - name: Publish verified render to YouTube
+        if: steps.dedupe.outputs.duplicate != 'true' && inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != ''
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          PROJECT_ID: ${{ inputs.project_id }}
+          VARIANT: ${{ inputs.variant || 'shorts' }}
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          story=json.loads(Path('runtime/project/story.json').read_text(encoding='utf-8'))
+          title=str((story.get('caption') or {}).get('titles',[story.get('title','Podcastology')])[0] or story.get('title') or 'Podcastology')[:95]
+          variant=os.environ.get('VARIANT','shorts')
+          video_path='output/Long.mp4' if variant=='long' else 'output/Shorts.mp4'
+          body={
+            'project':os.environ['PROJECT_ID'],
+            'videoPath':video_path,
+            'privacyStatus':'public',
+            'title':title,
+            'tts_job_id':os.environ['TTS_JOB_ID'],
+            'tts_token':os.environ['TTS_TOKEN']
+          }
+          req=urllib.request.Request(
+            os.environ['STUDIO_URL'].rstrip('/')+'/api/youtube/publish',
+            data=json.dumps(body,ensure_ascii=False).encode('utf-8'),
+            headers={'Content-Type':'application/json','Accept':'application/json'},
+            method='POST'
+          )
+          try:
+            with urllib.request.urlopen(req,timeout=600) as response:
+              result=json.loads(response.read().decode('utf-8'))
+          except Exception as exc:
+            if hasattr(exc,'read'):
+              detail=exc.read().decode('utf-8','replace')[:1200]
+              raise SystemExit(f'YouTube publish failed: {exc} · {detail}')
+            raise
+          if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
+            raise SystemExit('YouTube publish was not verified: '+json.dumps(result,ensure_ascii=False)[:1200])
+          print('YOUTUBE_VIDEO_URL='+result.get('url',''))
+          print('YouTube upload verified: '+result['video_id'])
+          PY
       - name: Persist completed fingerprint
         if: steps.dedupe.outputs.duplicate != 'true'
         env:
