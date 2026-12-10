@@ -226,24 +226,33 @@ jobs:
           ffprobe -v error -show_entries format=duration -show_entries stream=codec_type,width,height -of json work/lisa-documentary-preview.mp4 | tee work/lisa-preview-probe.json
           # Keep provenance and footage samples with the preview for visual QC.
           cp work/footage-plan.json work/footage/footage-plan.json
-      - name: Verify cloned audio is present in the final MP4
+      - name: Verify real moving video and audible cloned voice in final MP4
         run: |
           set -euo pipefail
+          ffprobe -v error -show_entries stream=codec_type,width,height,avg_frame_rate -show_entries format=duration -of json work/lisa-documentary-preview.mp4 | tee work/final-video-probe.json
+          ffmpeg -hide_banner -v error -i work/lisa-documentary-preview.mp4 -map 0:v:0 -f null -
+          ffmpeg -hide_banner -v error -i work/lisa-documentary-preview.mp4 -map 0:v:0 -f framemd5 work/frame-hashes.txt
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration -of json work/lisa-documentary-preview.mp4 | tee work/final-audio-probe.json
           ffmpeg -hide_banner -i work/lisa-documentary-preview.mp4 -map 0:a:0 -f s16le -ac 1 -ar 16000 work/final-audio.pcm -y
           python - <<'PY'
-          import json, math
+          import json, math, array
           from pathlib import Path
-          probe=json.loads(Path('work/final-audio-probe.json').read_text())
+          video=json.loads(Path('work/final-video-probe.json').read_text())
+          audio=json.loads(Path('work/final-audio-probe.json').read_text())
+          assert any(s.get('codec_type')=='video' and s.get('width')==1080 and s.get('height')==1920 for s in video.get('streams',[])), 'Final video is not 1080x1920'
+          assert any(s.get('codec_type')=='audio' for s in audio.get('streams',[])), 'Final MP4 has no audio stream'
+          hashes=[]
+          for line in Path('work/frame-hashes.txt').read_text().splitlines():
+              if not line.startswith('#') and line.strip():
+                  hashes.append(line.rsplit(',',1)[-1].strip())
+          assert len(set(hashes))>20, f'Video appears static; only {len(set(hashes))} unique frame hashes'
           pcm=Path('work/final-audio.pcm').read_bytes()
-          assert probe.get('streams'), 'Final MP4 has no audio stream'
           assert len(pcm)>32000, 'Final MP4 audio is empty or too short'
-          import array
           samples=array.array('h'); samples.frombytes(pcm)
           rms=math.sqrt(sum(x*x for x in samples)/len(samples))
           assert rms>20, f'Final MP4 audio is silent (RMS={rms:.2f})'
-          assert float(probe['format']['duration'])>1.0, 'Final MP4 duration invalid'
-          print(f'PASS: MP4 contains audible cloned voice audio; RMS={rms:.1f}; duration={probe["format"]["duration"]}s')
+          assert float(video['format']['duration'])>1.0, 'Final MP4 duration invalid'
+          print(f'PASS: moving 1080x1920 footage decoded; unique_frames={len(set(hashes))}; audible audio RMS={rms:.1f}; duration={video["format"]["duration"]}s')
           PY
       - uses: actions/upload-artifact@v4
         with:
