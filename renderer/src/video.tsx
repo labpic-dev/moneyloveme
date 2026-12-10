@@ -3,6 +3,7 @@ import {
   AbsoluteFill,
   Audio,
   Img,
+  OffthreadVideo,
   Sequence,
   interpolate,
   spring,
@@ -45,7 +46,7 @@ const Shot: React.FC<{shot: DocumentaryShot; index: number}> = ({shot, index}) =
         <Img src={shot.imageUrl} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})`, opacity: 0.82}} />
       ) : null}
       {shot.videoUrl ? (
-        <video src={shot.videoUrl} style={{position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', opacity: 0.82}} />
+        <OffthreadVideo src={shot.videoUrl} style={{position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', opacity: 0.82}} />
       ) : null}
       <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(5,10,20,.12) 0%, rgba(5,10,20,.18) 38%, rgba(5,10,20,.94) 100%)'}} />
       <div style={{position: 'absolute', top: '7%', left: '7%', right: '7%', color: '#f8fafc', fontFamily: 'Arial, sans-serif', fontSize: 22, letterSpacing: 4, fontWeight: 800, opacity: enter}}>
