@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - studio-zero-cost-20261208
+      - fix/voice-studio-self-healing-20261210
     paths:
       - 'cloudflare-main/worker.js'
       - 'studio/**'
