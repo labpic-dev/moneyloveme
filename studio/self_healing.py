@@ -42,6 +42,8 @@ def repair_project(project: Path) -> dict:
     before=inspect_project(project)
     if any(c["status"]=="error" for c in before["checks"]):
         raise RuntimeError("Self-Healing หยุด: โครงสร้างบทมีข้อผิดพลาดที่ไม่สามารถซ่อมแบบปลอดภัยได้")
+    if not (project/"story.json").exists():
+        raise RuntimeError("ยังไม่มี story.json จึงไม่มีข้อมูลให้ซ่อม")
     story_path=project/"story.json"
     story=json.loads(story_path.read_text(encoding="utf-8"))
     repairs=[]
