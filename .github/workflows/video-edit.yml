@@ -184,7 +184,7 @@ jobs:
         run: |
           set -euo pipefail
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration -of json work/lisa-documentary-preview.mp4 | tee work/final-audio-probe.json
-          ffmpeg -hide_banner -i work/r2-cloned-voice-remotion.mp4 -map 0:a:0 -f s16le -ac 1 -ar 16000 work/final-audio.pcm -y
+          ffmpeg -hide_banner -i work/lisa-documentary-preview.mp4 -map 0:a:0 -f s16le -ac 1 -ar 16000 work/final-audio.pcm -y
           python - <<'PY'
           import json, math
           from pathlib import Path
@@ -203,7 +203,7 @@ jobs:
         with:
           name: lisa-documentary-real-preview
           path: |
-            work/r2-cloned-voice-remotion.mp4
+            work/lisa-documentary-preview.mp4
             work/narration.audio
             work/source-audio-probe.json
             work/voice-clone-status.json
