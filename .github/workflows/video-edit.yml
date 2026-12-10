@@ -171,13 +171,13 @@ jobs:
             ("Rockstar era",'"Lisa Rockstar" 2024'),
             ("Acting era",'"Lalisa Manobal" 2025')
           ]
-          assets=[]; credits=[]; seen=set()
+          assets=[]; credits=[]; seen=set(); hashes=[]
+          from PIL import Image
+          import io
+          import cv2, numpy as np
           def get(url):
               req=urllib.request.Request(url,headers={"User-Agent":"MoneyLoveMeStudio/1.0 (https://github.com/labpic-dev/moneyloveme; video editor)"})
               with urllib.request.urlopen(req,timeout=40) as r: return r.read()
-              from PIL import Image
-          import io
-          import cv2, numpy as np
           face_cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_frontalface_default.xml")
           eye_cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_eye.xml")
           def visual_signature(raw):
@@ -198,7 +198,6 @@ jobs:
               med=np.median(low); value=0
               for bit in (low>med): value=(value<<1)|int(bit)
               return value
-          hashes=[]
           for scene,term in scenes:
               params={"action":"query","format":"json","generator":"search","gsrnamespace":6,
                       "gsrsearch":term,"gsrlimit":50,"prop":"imageinfo",
