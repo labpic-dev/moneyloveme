@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 PROFILE_NAME = "Single Thai narrator · automatic TTS fallback"
-VOICE_NAME = "Thai male narrator · provider fallback"
+VOICE_NAME = "My Voice · VoxCPM2 default"
 LANGUAGE_CODE = "th"
 SR = 48000
 LEAD = 0.22
@@ -68,7 +68,7 @@ def synthesize_story(project: Path, story: dict, log) -> dict:
 
     work = project / "work"
     provider_file = work / "narration_provider.txt"
-    provider = provider_file.read_text(encoding="utf-8").strip() if provider_file.exists() else "Google Cloud TTS · Chirp 3 HD"
+    provider = provider_file.read_text(encoding="utf-8").strip() if provider_file.exists() else "VoxCPM2 · default provider"
     converted = work / "narration_source_48k.wav"
     if not converted.exists() or converted.stat().st_mtime < full_audio.stat().st_mtime:
         log("กำลังแปลงเสียงบรรยายรวมเป็น 48kHz")
@@ -114,5 +114,5 @@ def status() -> dict:
 
 def ensure_profile(log=None) -> str:
     if log:
-        log("ระบบเลือก Google Chirp 3 HD ก่อน แล้วสำรอง Edge TTS และ eSpeak NG เมื่อบริการหลักไม่พร้อม")
+        log("ระบบใช้ VoxCPM2 เป็นเสียงเริ่มต้น และใช้ Edge TTS / eSpeak NG เฉพาะเมื่อเสียงหลักไม่พร้อม")
     return VOICE_NAME
