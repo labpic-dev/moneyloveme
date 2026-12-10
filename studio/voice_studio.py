@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-PROFILE_NAME = "Single Thai narrator · automatic TTS fallback"
+PROFILE_NAME = "My Voice · VoxCPM2 default"
 VOICE_NAME = "My Voice · VoxCPM2 default"
 LANGUAGE_CODE = "th"
 SR = 48000
