@@ -306,6 +306,10 @@ def assistant_chat(message: str) -> dict:
                 if story is None or (last_error and validate_story(story) if story else True):
                     raise RuntimeError(f"สร้างบทที่พร้อมผลิตไม่สำเร็จหลังลองแก้ 2 รอบ: {last_error}")
                 (p / "story.json").write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                from self_healing import repair_project
+                heal_report = repair_project(p)
+                repair_count = heal_report.get("repair_count", 0)
+                log(f"Self-Healing ตรวจบทแล้ว · ซ่อมเฉพาะจุดที่ยืนยันได้ {repair_count} จุด")
                 set_topic_stage(topic, "script_ready", project["id"])
                 log(f"บทพร้อมแล้ว {len(story['shots'])} ฉาก")
 
@@ -937,6 +941,24 @@ class Handler(BaseHTTPRequestHandler):
                         "pack_ready": (PACK / "SKILL.md").exists(), "projects": list_projects(), "youtube": ch,
                         "assistant": load_assistant_state()["schedule"], "voice": __import__("voice_studio").status(), "data_dir": str(DATA)})
             return
+        if u.path == "/api/voice/reference":
+            voice_dir = SETTINGS / "voice"
+            candidates = sorted(voice_dir.glob("my_voice_reference.*")) if voice_dir.exists() else []
+            if not candidates:
+                self._json({"saved": False, "error": "ยังไม่มีไฟล์เสียงอ้างอิง"}, 404)
+                return
+            target = max(candidates, key=lambda item: item.stat().st_mtime)
+            data = target.read_bytes()
+            ctype = mimetypes.guess_type(target.name)[0] or "audio/wav"
+            self._headers(200, ctype, len(data))
+            self.wfile.write(data)
+            return
+        if u.path == "/api/self-heal/status":
+            q = parse_qs(u.query)
+            p = project_path(q.get("project", [""])[0])
+            from self_healing import inspect_project
+            self._json(inspect_project(p))
+            return
         if u.path == "/api/story":
             q = parse_qs(u.query)
             try:
@@ -1017,6 +1039,13 @@ class Handler(BaseHTTPRequestHandler):
                     connect(profile, log)
                     return {"connected": True}
                 jid = _start_callable_job("assistant-connect", work)
+                self._json({"job_id": jid})
+                return
+            if u.path == "/api/self-heal/run":
+                d = self._body_json()
+                p = project_path(d.get("project", ""))
+                from self_healing import repair_project
+                jid = _start_callable_job("self-healing", lambda log: (log("ตรวจสอบและซ่อมเฉพาะกฎที่ยืนยันแล้ว"), repair_project(p))[1])
                 self._json({"job_id": jid})
                 return
             if u.path == "/api/voice/reference":
