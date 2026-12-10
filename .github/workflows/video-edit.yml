@@ -259,7 +259,7 @@ jobs:
           video=json.loads(Path('work/final-video-probe.json').read_text())
           audio=json.loads(Path('work/final-audio-probe.json').read_text())
           assert any(s.get('codec_type')=='video' and s.get('width')==1080 and s.get('height')==1920 for s in video.get('streams',[])), 'Final video is not 1080x1920'
-          assert any(s.get('codec_type')=='audio' for s in audio.get('streams',[])), 'Final MP4 has no audio stream'
+          assert any(s.get('codec_name') for s in audio.get('streams',[])), 'Final MP4 has no audio stream'
           hashes=[]
           for line in Path('work/frame-hashes.txt').read_text().splitlines():
               if not line.startswith('#') and line.strip():
