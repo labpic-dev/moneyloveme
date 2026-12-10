@@ -175,30 +175,29 @@ jobs:
           def get(url):
               req=urllib.request.Request(url,headers={"User-Agent":"MoneyLoveMeStudio/1.0 (https://github.com/labpic-dev/moneyloveme; video editor)"})
               with urllib.request.urlopen(req,timeout=40) as r: return r.read()
-          try:
               from PIL import Image
-              import io
-              import cv2, numpy as np
-              face_cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_frontalface_default.xml")
-              eye_cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_eye.xml")
-              def visual_signature(raw):
-                  arr=np.frombuffer(raw,dtype=np.uint8)
-                  img=cv2.imdecode(arr,cv2.IMREAD_COLOR)
-                  if img is None: return None
-                  h,w=img.shape[:2]
-                  gray=cv2.cvtColor(img,cv2.COLOR_BGR2GRAY)
-                  faces=face_cascade.detectMultiScale(gray,scaleFactor=1.08,minNeighbors=5,minSize=(max(48,w//18),max(48,h//18)))
-                  if len(faces)!=1: return None
-                  x,y,fw,fh=faces[0]
-                  if (fw*fh)/(w*h)<0.012: return None
-                  face_crop=gray[y:y+fh,x:x+fw]
-                  if len(eye_cascade.detectMultiScale(face_crop,1.08,4))<1: return None
-                  thumb=cv2.resize(gray,(32,32),interpolation=cv2.INTER_AREA)
-                  d=cv2.dct(np.float32(thumb))
-                  low=d[:8,:8].flatten()[1:]
-                  med=np.median(low); value=0
-                  for bit in (low>med): value=(value<<1)|int(bit)
-                  return value
+          import io
+          import cv2, numpy as np
+          face_cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_frontalface_default.xml")
+          eye_cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_eye.xml")
+          def visual_signature(raw):
+              arr=np.frombuffer(raw,dtype=np.uint8)
+              img=cv2.imdecode(arr,cv2.IMREAD_COLOR)
+              if img is None: return None
+              h,w=img.shape[:2]
+              gray=cv2.cvtColor(img,cv2.COLOR_BGR2GRAY)
+              faces=face_cascade.detectMultiScale(gray,scaleFactor=1.08,minNeighbors=5,minSize=(max(48,w//18),max(48,h//18)))
+              if len(faces)!=1: return None
+              x,y,fw,fh=faces[0]
+              if (fw*fh)/(w*h)<0.012: return None
+              face_crop=gray[y:y+fh,x:x+fw]
+              if len(eye_cascade.detectMultiScale(face_crop,1.08,4))<1: return None
+              thumb=cv2.resize(gray,(32,32),interpolation=cv2.INTER_AREA)
+              d=cv2.dct(np.float32(thumb))
+              low=d[:8,:8].flatten()[1:]
+              med=np.median(low); value=0
+              for bit in (low>med): value=(value<<1)|int(bit)
+              return value
           hashes=[]
           for scene,term in scenes:
               params={"action":"query","format":"json","generator":"search","gsrnamespace":6,
