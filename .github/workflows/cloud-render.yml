@@ -313,6 +313,35 @@ jobs:
           print('YOUTUBE_VIDEO_URL='+result.get('url',''))
           print('Verified YouTube video ID: '+result['video_id'])
           PY
+      - name: Report failed auto-publish job to Staging
+        if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          PROJECT_ID: ${{ github.event.inputs.project_id }}
+          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
+          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          body={
+            'project':os.environ['PROJECT_ID'],
+            'tts_job_id':os.environ['TTS_JOB_ID'],
+            'tts_token':os.environ['TTS_TOKEN'],
+            'error':'Render/Publish failed. Inspect: '+os.environ['RUN_URL']
+          }
+          req=urllib.request.Request(
+            os.environ['STUDIO_URL'].rstrip('/')+'/api/automation/failure',
+            data=json.dumps(body).encode(),
+            headers={'Content-Type':'application/json','Accept':'application/json'},
+            method='POST'
+          )
+          with urllib.request.urlopen(req,timeout=30) as response:
+            result=json.loads(response.read().decode())
+          if not result.get('ok'):
+            raise SystemExit('Staging failure callback was not accepted: '+json.dumps(result))
+          print('Staging quota and retry state updated: '+json.dumps(result))
+          PY
       - name: Explain render failure and next safe action
         if: ${{ failure() }}
         env:
