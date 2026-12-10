@@ -84,70 +84,38 @@ jobs:
           set -euo pipefail
           mkdir -p work
           curl --fail-with-body --silent --show-error --retry 2 --max-time 30 "$VOICE_STATUS_URL" -o work/voice-clone-status.json
-                    python - <<'PY'
+          python - <<'PY'
           import json
           from pathlib import Path
-          status = json.loads(Path("work/voice-clone-status.json").read_text(encoding="utf-8"))
+          status=json.loads(Path("work/voice-clone-status.json").read_text(encoding="utf-8"))
           if not status.get("primary_ready") or not status.get("high_fidelity_ready"):
-              raise SystemExit("VoxCPM2 R2 My Voice / High-Fidelity transcript is not ready: " + json.dumps(status, ensure_ascii=False))
-          payload = {
-              "jsonrpc": "2.0",
-              "id": 1,
-              "method": "tools/call",
-              "params": {
-                  "name": "generate_thai_speech",
-                  "arguments": {
-                      "text": "นี่คือการทดสอบการเชื่อมต่อเสียงโคลน My Voice จากคลัง R2 เข้าสู่ระบบเรนเดอร์ โดยต้องเป็นเสียงของเจ้าของโปรไฟล์เดิมเท่านั้น",
-                      "clone_mode": "hifi",
-                      "cfg_value": 2.0,
-                      "inference_steps": 10,
-                      "normalize_text": False,
-                      "denoise": False
-                  }
-              }
+              raise SystemExit("VoxCPM2 R2 My Voice / High-Fidelity transcript is not ready: "+json.dumps(status,ensure_ascii=False))
+          payload={
+              "jsonrpc":"2.0","id":1,"method":"tools/call",
+              "params":{"name":"generate_thai_speech","arguments":{
+                  "text":"นี่คือการทดสอบการเชื่อมต่อเสียงโคลน My Voice จากคลัง R2 เข้าสู่ระบบเรนเดอร์ โดยต้องเป็นเสียงของเจ้าของโปรไฟล์เดิมเท่านั้น",
+                  "clone_mode":"hifi","cfg_value":2.0,"inference_steps":10,
+                  "normalize_text":False,"denoise":False
+              }}
           }
-          Path("work/voice-generation-request.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-          if result.get("error"):
-              raise SystemExit("VoxCPM2 MCP error: " + json.dumps(result["error"], ensure_ascii=False))
-          contents = (result.get("result") or {}).get("content") or []
-          if (result.get("result") or {}).get("isError"):
-              raise SystemExit("VoxCPM2 generation failed: " + json.dumps(contents, ensure_ascii=False))
-          segments = [item for item in contents if item.get("type") == "audio" and item.get("data")]
-          if not segments:
-              raise SystemExit("VoxCPM2 returned no audio segments: " + json.dumps(contents, ensure_ascii=False)[:1500])
-          import base64
-          audio = b"".join(base64.b64decode(item["data"]) for item in segments)
-          if len(audio) < 4000:
-              raise SystemExit("VoxCPM2 audio output is unexpectedly small")
-          Path("work/narration.audio").write_bytes(audio)
-          Path("work/voice-generation.json").write_text(json.dumps({
-              "provider":"VoxCPM2",
-              "clone_mode":"hifi",
-              "reference":"R2 voice-profiles/user-primary.mp3",
-              "primary_transcript_from_r2":True,
-              "segments":len(segments),
-              "mime_types":[item.get("mimeType") for item in segments],
-              "audio_bytes":len(audio)
-          }, ensure_ascii=False, indent=2), encoding="utf-8")
-          print("PASS: VoxCPM2 generated cloned narration using the saved R2 My Voice profile; bytes=", len(audio))
+          Path("work/voice-generation-request.json").write_text(json.dumps(payload,ensure_ascii=False),encoding="utf-8")
           PY
           curl --fail-with-body --silent --show-error --retry 1 --max-time 600 \
             -H "Content-Type: application/json" -H "Accept: application/json" \
             --data-binary @work/voice-generation-request.json "$VOXCPM_ENDPOINT" \
             -o work/voice-generation-response.json
           python - <<'PY'
-          import json
+          import json,base64
           from pathlib import Path
           result=json.loads(Path("work/voice-generation-response.json").read_text(encoding="utf-8"))
           if result.get("error"):
-              raise SystemExit("VoxCPM2 MCP error: " + json.dumps(result["error"], ensure_ascii=False))
+              raise SystemExit("VoxCPM2 MCP error: "+json.dumps(result["error"],ensure_ascii=False))
           contents=(result.get("result") or {}).get("content") or []
           if (result.get("result") or {}).get("isError"):
-              raise SystemExit("VoxCPM2 generation failed: " + json.dumps(contents, ensure_ascii=False))
+              raise SystemExit("VoxCPM2 generation failed: "+json.dumps(contents,ensure_ascii=False))
           segments=[item for item in contents if item.get("type")=="audio" and item.get("data")]
           if not segments:
-              raise SystemExit("VoxCPM2 returned no audio segments: " + json.dumps(contents, ensure_ascii=False)[:1500])
-          import base64
+              raise SystemExit("VoxCPM2 returned no audio segments: "+json.dumps(contents,ensure_ascii=False)[:1500])
           audio=b"".join(base64.b64decode(item["data"]) for item in segments)
           if len(audio)<4000:
               raise SystemExit("VoxCPM2 audio output is unexpectedly small")
@@ -165,10 +133,10 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          d=json.loads(Path('work/source-audio-probe.json').read_text())
-          assert d.get('streams'), 'VoxCPM2 output has no audio stream'
-          assert float(d['format']['duration']) > 1.0, 'VoxCPM2 output is too short'
-          print('PASS: generated clone narration decodes; duration=',d['format']['duration'])
+          d=json.loads(Path("work/source-audio-probe.json").read_text())
+          assert d.get("streams"),"VoxCPM2 output has no audio stream"
+          assert float(d["format"]["duration"])>1.0,"VoxCPM2 output is too short"
+          print("PASS: generated clone narration decodes; duration=",d["format"]["duration"])
           PY
       - name: Render Remotion composition and mux generated My Voice narration
         run: |
