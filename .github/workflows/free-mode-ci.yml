@@ -84,6 +84,8 @@ jobs:
           assert "env.GROQ_API_KEY" in ai_block
           assert "env.GEMINI_API_KEY" in ai_block
           assert '["voxcpm","gemini","elevenlabs","google"].includes(cfg.voice_provider)?cfg.voice_provider:"voxcpm"' in voice_block
+          assert 'cfg.voice_provider="voxcpm"' in worker
+          assert 'cfg.voice_provider="gemini"' not in worker
           assert 'provider==="voxcpm"' in worker
           assert "async function synthesizeVoxCpm" in worker
           assert "async def _edge_synthesize" in Path("studio/prefetch_tts.py").read_text(encoding="utf-8")
