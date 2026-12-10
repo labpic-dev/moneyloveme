@@ -191,7 +191,7 @@ jobs:
           hashes=[]
           for scene,term in scenes:
               params={"action":"query","format":"json","generator":"search","gsrnamespace":6,
-                      "gsrsearch":term,"gsrlimit":30,"prop":"imageinfo",
+                      "gsrsearch":term,"gsrlimit":50,"prop":"imageinfo",
                       "iiprop":"url|extmetadata","iiurlwidth":1400}
               try: data=json.loads(get(api+"?"+urllib.parse.urlencode(params)))
               except Exception as ex:
@@ -259,11 +259,11 @@ jobs:
                     "source_page":"https://commons.wikimedia.org/wiki/"+urllib.parse.quote(title.replace(" ","_"))
                   })
                   added+=1
-                  if added>=1: break
+                  if added>=2: break
                   time.sleep(1.5)
               print(f"{scene}: selected {added} distinct asset(s)")
               time.sleep(2)
-          if len(assets)<4: raise SystemExit(f"Only {len(assets)} distinct, quality-checked licensed Lisa visuals downloaded")
+          if len(assets)<6: raise SystemExit(f"Only {len(assets)} distinct, quality-checked licensed Lisa visuals downloaded; require at least 6")
           Path("work/visuals/visual-plan.json").write_text(json.dumps(assets,ensure_ascii=False,indent=2))
           Path("work/visuals/attributions.json").write_text(json.dumps(credits,ensure_ascii=False,indent=2))
           with open("work/visuals/ATTRIBUTION.txt","w",encoding="utf-8") as out:
@@ -275,7 +275,7 @@ jobs:
           import json, subprocess
           from pathlib import Path
           assets=json.loads(Path("work/visuals/visual-plan.json").read_text())
-          if len(assets)<4: raise SystemExit("Not enough distinct source visuals after quality checks")
+          if len(assets)<6: raise SystemExit("Not enough distinct source visuals after quality checks")
           weights=[0.72,0.95,0.68,1.08,0.78,0.92,0.70,1.12,0.82,1.00,0.74,0.96]
           narration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","work/narration.audio"],text=True).strip())
           chosen=assets[:min(len(assets),len(weights))]
