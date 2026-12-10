@@ -260,7 +260,7 @@ jobs:
                 "-vf",f"scale=1200:2134:force_original_aspect_ratio=increase,crop=1200:2134,zoompan=z='{z}':x='{x}':y='{y}':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p",
                 "-t",f"{duration:.3f}","-an","-c:v","libx264","-preset","veryfast","-crf","21","-r","30",out],check=True)
           concat=Path("work/segments/concat.txt")
-          concat.write_text("".join("file '"+str(Path(f"work/segments/shot-{i:02d}.mp4").resolve())+"'\\n" for i in range(len(chosen))))
+          concat.write_text("".join("file '"+str(Path(f"work/segments/shot-{i:02d}.mp4").resolve())+"'\n" for i in range(len(chosen))))
           subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","work/lisa-footage.mp4"],check=True)
           Path("work/visuals/edit-rhythm.json").write_text(json.dumps({"narration_duration":narration,"shots":len(chosen),"shot_durations":[round(x,3) for x in durations],"editing":"variable-duration documentary cuts"},indent=2))
           PY
