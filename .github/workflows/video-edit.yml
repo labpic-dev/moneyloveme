@@ -149,16 +149,59 @@ jobs:
           assert float(d["format"]["duration"])>1.0,"VoxCPM2 output is too short"
           print("PASS: generated clone narration decodes; duration=",d["format"]["duration"])
           PY
-      - name: Build real LISA documentary preview with real photographs and My Voice
+      - name: Build LISA documentary from real official video footage and My Voice
+        env:
+          YT_DLP_NO_UPDATE: '1'
         run: |
           set -euo pipefail
-          mkdir -p work/images renderer/public
+          mkdir -p work/footage work/segments
           sudo apt-get install -y fonts-noto-core
-          curl --fail --location --retry 3 'https://media.vanityfair.com/photos/671aac8454b355aab0b021f4/1:1/w_1471,h_1471,c_limit/VF1224-VF-Hollywood-Portfolio-13.jpg' -o work/images/lisa-vanityfair.jpg
-          curl --fail --location --retry 3 'https://media.glamour.mx/photos/67c4eb2961e5518f2a1b6ed3/1:1/w_1999,h_1999,c_limit/lisa%20premios%20oscar%202025%20portada.jpg' -o work/images/lisa-oscars.jpg
-          curl --fail --location --retry 3 'https://imgix.bustle.com/uploads/image/2024/7/23/47052622/celebrity_lisa_announcement_visual_1080x1350_08.png?crop=focalpoint&fit=crop&fm=jpg&fp-x=0.4688&fp-y=0.23&h=1200&w=1200' -o work/images/lisa-lv.jpg
-          curl --fail --location --retry 3 'https://sportsseoulweb.jp/files/user/2025/2025090801783408760837481753.jpg?v=1757300917' -o work/images/lisa-vma.jpg
-          for f in work/images/*; do test "$(stat -c%s "$f")" -gt 10000; done
+          # Download moving footage from LLOUD's official YouTube channel; no AI-generated visuals.
+          yt-dlp --no-warnings --no-progress --retries 3 --fragment-retries 3 \
+            -f "bv*[height<=1080]+ba/b[height<=1080]" --merge-output-format mp4 \
+            "https://www.youtube.com/watch?v=b6pqQKvASf8" -o "work/footage/lisa-sawadika.%(ext)s"
+          yt-dlp --no-warnings --no-progress --retries 3 --fragment-retries 3 \
+            -f "bv*[height<=1080]+ba/b[height<=1080]" --merge-output-format mp4 \
+            "https://www.youtube.com/watch?v=FAvWIXXmzr8" -o "work/footage/lisa-vmas.%(ext)s"
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          files=sorted(Path("work/footage").glob("*.mp4"))
+          if len(files)<2:
+              raise SystemExit("Official LLOUD video footage download incomplete")
+          clips=[]
+          for f in files:
+              raw=subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","json",str(f)],text=True)
+              duration=float(json.loads(raw)["format"]["duration"])
+              if duration<12: raise SystemExit(f"Source footage too short: {f.name} ({duration}s)")
+              clips.append((f,duration))
+          # Select distributed excerpts from both source videos; each excerpt remains moving footage.
+          plan=[]
+          for i in range(4):
+              f,d=clips[i % len(clips)]
+              fraction=(0.18,0.38,0.60,0.78)[i]
+              start=max(0.0,min(d-6.0,d*fraction))
+              plan.append({"file":str(f),"start":round(start,3),"duration":6.0})
+          Path("work/footage-plan.json").write_text(json.dumps(plan,ensure_ascii=False,indent=2))
+          print(json.dumps(plan,ensure_ascii=False))
+          PY
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          plan=json.loads(Path("work/footage-plan.json").read_text())
+          for i,item in enumerate(plan):
+              out=f"work/segments/shot-{i:02d}.mp4"
+              subprocess.run([
+                  "ffmpeg","-hide_banner","-loglevel","error","-y",
+                  "-ss",str(item["start"]),"-i",item["file"],"-t",str(item["duration"]),
+                  "-an","-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30",
+                  "-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p",
+                  "-movflags","+faststart",out
+              ],check=True)
+          concat=Path("work/segments/concat.txt")
+          concat.write_text("".join(f"file '{Path(f'work/segments/shot-{i:02d}.mp4').resolve()}'\\n" for i in range(len(plan))))
+          subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","work/lisa-footage.mp4"],check=True)
+          PY
           cat > work/captions.srt <<'SRT'
           1
           00:00:00,000 --> 00:00:06,000
@@ -175,22 +218,14 @@ jobs:
           4
           00:00:18,000 --> 00:00:24,000
           และเปิดประตูสู่วงการการแสดง
-
-          5
-          00:00:24,000 --> 00:00:30,000
-          นี่คือเรื่องราวของการไม่หยุดพัฒนาตัวเอง
           SRT
-          ffmpeg -hide_banner -y \
-            -loop 1 -t 7.5 -i work/images/lisa-vanityfair.jpg \
-            -loop 1 -t 7.5 -i work/images/lisa-oscars.jpg \
-            -loop 1 -t 7.5 -i work/images/lisa-lv.jpg \
-            -loop 1 -t 7.5 -i work/images/lisa-vma.jpg \
-            -filter_complex "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,trim=duration=7.5,setpts=PTS-STARTPTS[v0];[1:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,trim=duration=7.5,setpts=PTS-STARTPTS[v1];[2:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,trim=duration=7.5,setpts=PTS-STARTPTS[v2];[3:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,trim=duration=7.5,setpts=PTS-STARTPTS[v3];[v0][v1][v2][v3]concat=n=4:v=1:a=0,subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=22,Outline=2,Shadow=1,Alignment=2,MarginV=130'[v]" \
-            -map "[v]" -an -c:v libx264 -preset ultrafast -threads 2 -crf 22 -pix_fmt yuv420p -r 30 work/lisa-documentary-video.mp4
-          ffmpeg -hide_banner -y -i work/lisa-documentary-video.mp4 -i work/narration.audio \
-            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
+          ffmpeg -hide_banner -y -i work/lisa-footage.mp4 -i work/narration.audio \
+            -filter_complex "[0:v]subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=22,Outline=2,Shadow=1,Alignment=2,MarginV=130'[v]" \
+            -map "[v]" -map 1:a:0 -c:v libx264 -preset veryfast -crf 21 -c:a aac -b:a 192k \
             -shortest -movflags +faststart work/lisa-documentary-preview.mp4
           ffprobe -v error -show_entries format=duration -show_entries stream=codec_type,width,height -of json work/lisa-documentary-preview.mp4 | tee work/lisa-preview-probe.json
+          # Keep provenance and footage samples with the preview for visual QC.
+          cp work/footage-plan.json work/footage/footage-plan.json
       - name: Verify cloned audio is present in the final MP4
         run: |
           set -euo pipefail
