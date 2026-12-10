@@ -154,7 +154,7 @@ jobs:
           set -euo pipefail
           mkdir -p work/visuals work/segments
           sudo apt-get install -y fonts-noto-core
-          python -m pip install --user --upgrade pillow
+          python -m pip install --user --upgrade pillow opencv-python-headless
           python - <<'PY'
           import json, urllib.parse, urllib.request, time
           from pathlib import Path
@@ -178,16 +178,27 @@ jobs:
           try:
               from PIL import Image
               import io
-              def dhash(raw):
-                  im=Image.open(io.BytesIO(raw)).convert("L").resize((9,8))
-                  px=list(im.getdata()); bits=[]
-                  for y in range(8):
-                      for x in range(8): bits.append(px[y*9+x]>px[y*9+x+1])
-                  n=0
-                  for bit in bits: n=(n<<1)|int(bit)
-                  return n
-          except Exception:
-              raise SystemExit("Pillow required for visual duplicate detection")
+              import cv2, numpy as np
+              face_cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_frontalface_default.xml")
+              eye_cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_eye.xml")
+              def visual_signature(raw):
+                  arr=np.frombuffer(raw,dtype=np.uint8)
+                  img=cv2.imdecode(arr,cv2.IMREAD_COLOR)
+                  if img is None: return None
+                  h,w=img.shape[:2]
+                  gray=cv2.cvtColor(img,cv2.COLOR_BGR2GRAY)
+                  faces=face_cascade.detectMultiScale(gray,scaleFactor=1.08,minNeighbors=5,minSize=(max(48,w//18),max(48,h//18)))
+                  if len(faces)!=1: return None
+                  x,y,fw,fh=faces[0]
+                  if (fw*fh)/(w*h)<0.012: return None
+                  face_crop=gray[y:y+fh,x:x+fw]
+                  if len(eye_cascade.detectMultiScale(face_crop,1.08,4))<1: return None
+                  thumb=cv2.resize(gray,(32,32),interpolation=cv2.INTER_AREA)
+                  d=cv2.dct(np.float32(thumb))
+                  low=d[:8,:8].flatten()[1:]
+                  med=np.median(low); value=0
+                  for bit in (low>med): value=(value<<1)|int(bit)
+                  return value
           hashes=[]
           for scene,term in scenes:
               params={"action":"query","format":"json","generator":"search","gsrnamespace":6,
@@ -200,10 +211,9 @@ jobs:
               added=0
               for page in candidates:
                   title=page.get("title","")
-                  # Wikimedia file titles must explicitly identify Lisa or BLACKPINK.
-                  # This prevents irrelevant search matches (products, cityscapes, etc.).
+                  # Require an individual Lisa identity in filename; BLACKPINK alone is too broad.
                   normalized=title.casefold().replace("_"," ")
-                  if not any(token in normalized for token in ("lisa","lalisa","manoban","manobal","blackpink")):
+                  if not any(token in normalized for token in ("lisa","lalisa","manoban","manobal")):
                       continue
                   info=(page.get("imageinfo") or [{}])[0]
                   url=info.get("thumburl") or info.get("url")
@@ -244,10 +254,10 @@ jobs:
                       col_jumps=[abs(cols[i+1]-cols[i]) for i in range(95)]
                       if max(row_jumps)>58 and sum(v>24 for v in row_jumps)>5: continue
                       if max(col_jumps)>58 and sum(v>24 for v in col_jumps)>5: continue
-                      h=dhash(raw)
+                      h=visual_signature(raw)
+                      if h is None: continue
                   except Exception: continue
-                  # Reject near-identical portraits across all eras.
-                  if any((h^old).bit_count()<10 for old in hashes): continue
+                  if any((h^old).bit_count()<18 for old in hashes): continue
                   suffix=".png" if ".png" in url.lower() else ".jpg"
                   dest=f"work/visuals/visual-{len(assets):02d}{suffix}"
                   Path(dest).write_bytes(raw); seen.add(url); hashes.append(h)
@@ -263,7 +273,7 @@ jobs:
                   time.sleep(1.5)
               print(f"{scene}: selected {added} distinct asset(s)")
               time.sleep(2)
-          if len(assets)<6: raise SystemExit(f"Only {len(assets)} distinct, quality-checked licensed Lisa visuals downloaded; require at least 6")
+          if len(assets)<6: raise SystemExit(f"Only {len(assets)} distinct solo-face, quality-checked licensed Lisa visuals downloaded; require at least 6")
           Path("work/visuals/visual-plan.json").write_text(json.dumps(assets,ensure_ascii=False,indent=2))
           Path("work/visuals/attributions.json").write_text(json.dumps(credits,ensure_ascii=False,indent=2))
           with open("work/visuals/ATTRIBUTION.txt","w",encoding="utf-8") as out:
@@ -275,7 +285,7 @@ jobs:
           import json, subprocess
           from pathlib import Path
           assets=json.loads(Path("work/visuals/visual-plan.json").read_text())
-          if len(assets)<6: raise SystemExit("Not enough distinct source visuals after quality checks")
+          if len(assets)<6: raise SystemExit("Not enough distinct solo-face source visuals after quality checks")
           weights=[0.72,0.95,0.68,1.08,0.78,0.92,0.70,1.12,0.82,1.00,0.74,0.96]
           narration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","work/narration.audio"],text=True).strip())
           chosen=assets[:min(len(assets),len(weights))]
@@ -393,7 +403,10 @@ jobs:
             work/voice-clone-status.json
             work/voice-generation.json
             work/lisa-preview-probe.json
-            work/visuals/\n            work/sfx-timing.json\n            work/captions.srt\n            work/final-video-probe.json
+            work/visuals/
+            work/sfx-timing.json
+            work/captions.srt
+            work/final-video-probe.json
             work/final-audio-probe.json
           retention-days: 7
   edit:
