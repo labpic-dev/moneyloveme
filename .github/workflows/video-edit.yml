@@ -210,18 +210,24 @@ jobs:
           import json, subprocess
           from pathlib import Path
           assets=json.loads(Path("work/visuals/visual-plan.json").read_text())
-          for i,item in enumerate(assets):
+          if len(assets)<5: raise SystemExit("Not enough distinct source visuals")
+          weights=[0.72,0.95,0.68,1.08,0.78,0.92,0.70,1.12,0.82,1.00,0.74,0.96]
+          narration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","work/narration.audio"],text=True).strip())
+          chosen=assets[:min(len(assets),len(weights))]
+          total=sum(weights[:len(chosen)])
+          durations=[narration*w/total for w in weights[:len(chosen)]]
+          for i,(item,duration) in enumerate(zip(chosen,durations)):
               out=f"work/segments/shot-{i:02d}.mp4"
-              # Animated pan/zoom on every source image, varied direction and scale.
-              z="min(zoom+0.0015,1.10)" if i%2==0 else "max(1.0,zoom-0.0015)"
+              z="min(zoom+0.0022,1.12)" if i%2==0 else "min(zoom+0.0016,1.10)"
               x="(iw-iw/zoom)*on/96" if i%2==0 else "(iw-iw/zoom)*(1-on/96)"
               y="(ih-ih/zoom)*(on/96)" if i%3==0 else "ih/2-ih/zoom/2"
               subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-loop","1","-i",item["path"],
                 "-vf",f"scale=1200:2134:force_original_aspect_ratio=increase,crop=1200:2134,zoompan=z='{z}':x='{x}':y='{y}':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p",
-                "-t","3.2","-an","-c:v","libx264","-preset","veryfast","-crf","22","-r","30",out],check=True)
+                "-t",f"{duration:.3f}","-an","-c:v","libx264","-preset","veryfast","-crf","21","-r","30",out],check=True)
           concat=Path("work/segments/concat.txt")
-          concat.write_text("".join(f"file '{Path(f'work/segments/shot-{i:02d}.mp4').resolve()}'\n" for i in range(len(assets))))
+          concat.write_text("".join(f"file '{Path(f'work/segments/shot-{i:02d}.mp4').resolve()}'\\n" for i in range(len(chosen))))
           subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","work/lisa-footage.mp4"],check=True)
+          Path("work/visuals/edit-rhythm.json").write_text(json.dumps({"narration_duration":narration,"shots":len(chosen),"shot_durations":[round(x,3) for x in durations],"editing":"variable-duration documentary cuts"},indent=2))
           PY
           cat > work/captions.srt <<'SRT'
           1
@@ -240,10 +246,45 @@ jobs:
           00:00:13,000 --> 00:00:18,400
           และเปิดประตูสู่วงการการแสดง
           SRT
-          ffmpeg -hide_banner -y -i work/lisa-footage.mp4 -i work/narration.audio \
-            -filter_complex "[0:v]subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=22,Outline=2,Shadow=1,Alignment=2,MarginV=130'[v]" \
-            -map "[v]" -map 1:a:0 -c:v libx264 -preset veryfast -crf 21 -c:a aac -b:a 192k \
-            -shortest -movflags +faststart work/lisa-documentary-preview.mp4
+          # Generate restrained whoosh/impact accents and sync selected hits to picture cuts.
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          rhythm=json.loads(Path("work/visuals/edit-rhythm.json").read_text())
+          starts=[]; t=0.0
+          for d in rhythm["shot_durations"][:-1]:
+              t+=d; starts.append(t)
+          selected=starts[::2][:5]
+          records=[]
+          for i,at in enumerate(selected):
+              kind="whoosh" if i%2==0 else "impact"
+              if kind=="whoosh":
+                  src="anoisesrc=color=pink:sample_rate=48000:duration=0.42:amplitude=0.28"
+                  filt="highpass=f=450,lowpass=f=7000,afade=t=in:st=0:d=0.04,afade=t=out:st=0.12:d=0.30,volume=0.42"
+              else:
+                  src="sine=frequency=78:sample_rate=48000:duration=0.32"
+                  filt="afade=t=in:st=0:d=0.008,afade=t=out:st=0.05:d=0.27,volume=0.55"
+              path=f"work/sfx-{i}.wav"
+              subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","lavfi","-i",src,"-af",filt,"-c:a","pcm_s16le",path],check=True)
+              records.append({"file":path,"at":round(at,3),"type":kind})
+          Path("work/sfx-timing.json").write_text(json.dumps(records,indent=2))
+          PY
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          items=json.loads(Path("work/sfx-timing.json").read_text())
+          args=["ffmpeg","-hide_banner","-y","-i","work/lisa-footage.mp4","-i","work/narration.audio"]
+          for x in items: args += ["-i",x["file"]]
+          filters=["[0:v]subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=22,Outline=2,Shadow=1,Alignment=2,MarginV=170'[v]","[1:a]volume=1.0[voice]"]
+          mix=["[voice]"]
+          for i,x in enumerate(items):
+              delay=int(x["at"]*1000)
+              filters.append(f"[{i+2}:a]volume=0.24,adelay={delay}|{delay}[s{i}]")
+              mix.append(f"[s{i}]")
+          filters.append("".join(mix)+f"amix=inputs={len(mix)}:duration=first:dropout_transition=0,alimiter=limit=0.95[a]")
+          args += ["-filter_complex",";".join(filters),"-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","21","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart","work/lisa-documentary-preview.mp4"]
+          subprocess.run(args,check=True)
+          PY
           ffprobe -v error -show_entries format=duration -show_entries stream=codec_type,width,height -of json work/lisa-documentary-preview.mp4 | tee work/lisa-preview-probe.json
       - name: Verify real moving video and audible cloned voice in final MP4
         run: |
@@ -283,7 +324,7 @@ jobs:
             work/voice-clone-status.json
             work/voice-generation.json
             work/lisa-preview-probe.json
-            work/images/*.jpg
+            work/visuals/*\n            work/sfx-timing.json
             work/final-audio-probe.json
           retention-days: 7
   edit:
