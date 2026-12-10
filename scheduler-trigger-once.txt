@@ -1,1 +1,1 @@
-Retry Staging auto-publish with Workers AI SEA-LION fallback and browser-compatible publish callback.
+Retry Staging auto-publish using compact JSON script generation with corrected schema and topic briefs.
