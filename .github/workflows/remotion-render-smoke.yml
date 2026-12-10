@@ -1,0 +1,45 @@
+name: Remotion Documentary Renderer Smoke Test
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'renderer/**'
+      - '.github/workflows/remotion-render-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remotion-render-smoke
+  cancel-in-progress: true
+
+jobs:
+  install-and-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: renderer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Remotion and graphics dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify Remotion compositions
+        run: npx remotion compositions src/index.ts --log=error
+      - name: Ensure Chromium
+        run: npx remotion browser ensure
+      - name: Render documentary smoke video
+        run: npm run render:smoke -- --log=error
+      - name: Validate MP4 output
+        run: |
+          test -s out/documentary-smoke.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 out/documentary-smoke.mp4 | grep -q '[0-9]'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remotion-documentary-smoke
+          path: renderer/out/documentary-smoke.mp4
+          retention-days: 7
