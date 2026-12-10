@@ -301,7 +301,7 @@ jobs:
           variant=os.environ['VARIANT']
           name='Long' if variant=='long' else 'Shorts'
           body={'project':os.environ['PROJECT_ID'],'videoPath':'output/'+name+'.mp4','privacyStatus':'public','title':title,'tts_job_id':os.environ['TTS_JOB_ID'],'tts_token':os.environ['TTS_TOKEN']}
-          req=urllib.request.Request(os.environ['STUDIO_URL'].rstrip('/')+'/api/youtube/publish',data=json.dumps(body,ensure_ascii=False).encode('utf-8'),headers={'Content-Type':'application/json','Accept':'application/json'},method='POST')
+          req=urllib.request.Request(os.environ['STUDIO_URL'].rstrip('/')+'/api/youtube/publish',data=json.dumps(body,ensure_ascii=False).encode('utf-8'),headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'},method='POST')
           try:
               with urllib.request.urlopen(req,timeout=600) as response:
                   result=json.loads(response.read().decode('utf-8'))
@@ -333,7 +333,7 @@ jobs:
           req=urllib.request.Request(
             os.environ['STUDIO_URL'].rstrip('/')+'/api/automation/failure',
             data=json.dumps(body).encode(),
-            headers={'Content-Type':'application/json','Accept':'application/json'},
+            headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'},
             method='POST'
           )
           with urllib.request.urlopen(req,timeout=30) as response:
