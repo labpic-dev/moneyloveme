@@ -1,1 +1,1 @@
-Retry Staging auto-publish using compact JSON script generation with corrected schema and topic briefs.
+Retry auto-publisher after relaxing individual line-length checks while enforcing full-script length.
