@@ -66,6 +66,16 @@ jobs:
           sudo apt-get install -y ffmpeg
           cd renderer
           npm install --no-audit --no-fund
+      - name: Diagnose VoxCPM2 Worker reachability (read-only)
+        run: |
+          set +e
+          for path in /health /style-bank-status; do
+            echo "===== GET ${path} ====="
+            curl --silent --show-error --max-time 30 --dump-header /tmp/headers.txt --output /tmp/body.txt --write-out "HTTP_STATUS=%{http_code} REMOTE_IP=%{remote_ip}\n" "https://voxcpm-chat-tts.labpic555.workers.dev${path}"
+            cat /tmp/headers.txt
+            head -c 2000 /tmp/body.txt
+            echo
+          done
       - name: Generate narration with the saved R2 My Voice through VoxCPM2 High-Fidelity
         env:
           VOXCPM_ENDPOINT: https://voxcpm-chat-tts.labpic555.workers.dev/mcp
