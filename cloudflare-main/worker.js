@@ -145,7 +145,8 @@ function makeChirpSsml(text,shot={}){const clean=String(text||"").replace(/[&<>"
 function chooseNarratorVoice(story,topic){
  const narrator=String(story?.narrator_id||"host"),cfg=story?.cast?.[narrator];
  if(!cfg||typeof cfg!=="object")return null;
- // Studio must never use the owner's personal reference or High-Fidelity clone.
+ // Preserve explicitly selected API providers; never use personal reference/High-Fidelity cloning in Studio.
+ if(["google","gemini","elevenlabs"].includes(String(cfg.voice_provider||"").toLowerCase()))return null;
  const source=[topic,story.title,story.genre,story.caption?.description,...(story.shots||[]).slice(0,6).map(x=>x.say)].filter(Boolean).join(" ").toLowerCase();
  const female=["woman_young","ghost_f","villager_old_f","grandma"].includes(String(cfg.base||"").toLowerCase());
  const rules=[
