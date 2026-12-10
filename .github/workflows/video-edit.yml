@@ -93,7 +93,7 @@ jobs:
           payload={
               "jsonrpc":"2.0","id":1,"method":"tools/call",
               "params":{"name":"generate_thai_speech","arguments":{
-                  "text":"นี่คือการทดสอบการเชื่อมต่อเสียงโคลน My Voice จากคลัง R2 เข้าสู่ระบบเรนเดอร์ โดยต้องเป็นเสียงของเจ้าของโปรไฟล์เดิมเท่านั้น",
+                  "text":"จากเด็กสาวชาวไทยที่เริ่มต้นบนเวที K-pop ลิซ่าเติบโตจากสมาชิก BLACKPINK สู่ศิลปินเดี่ยวที่มีผลงานระดับโลก เธอไม่ได้หยุดอยู่แค่เสียงเพลง แต่ยังขยายเส้นทางไปสู่วงการการแสดง และปรากฏตัวในซีรีส์ The White Lotus ซีซันสาม เรื่องราวของเธอจึงไม่ใช่แค่ความสำเร็จชั่วข้ามคืน แต่คือการเดินหน้าสร้างตัวตนในหลายเวที",
                   "clone_mode":"hifi","cfg_value":2.0,"inference_steps":10,
                   "normalize_text":False,"denoise":False
               }}
@@ -138,21 +138,52 @@ jobs:
           assert float(d["format"]["duration"])>1.0,"VoxCPM2 output is too short"
           print("PASS: generated clone narration decodes; duration=",d["format"]["duration"])
           PY
-      - name: Render Remotion composition and mux generated My Voice narration
+      - name: Build real LISA documentary preview with real photographs and My Voice
         run: |
           set -euo pipefail
-          cd renderer
-          npx remotion compositions src/index.ts --log=error
-          npx remotion browser ensure
-          npm run render:smoke -- --log=error
-          cd ..
-          ffmpeg -y -i renderer/out/documentary-smoke.mp4 -i work/narration.audio \
+          mkdir -p work/images renderer/public
+          sudo apt-get install -y fonts-noto-core
+          curl --fail --location --retry 3 'https://media.vanityfair.com/photos/671aac8454b355aab0b021f4/1:1/w_1471,h_1471,c_limit/VF1224-VF-Hollywood-Portfolio-13.jpg' -o work/images/lisa-vanityfair.jpg
+          curl --fail --location --retry 3 'https://media.glamour.mx/photos/67c4eb2961e5518f2a1b6ed3/1:1/w_1999,h_1999,c_limit/lisa%20premios%20oscar%202025%20portada.jpg' -o work/images/lisa-oscars.jpg
+          curl --fail --location --retry 3 'https://imgix.bustle.com/uploads/image/2024/7/23/47052622/celebrity_lisa_announcement_visual_1080x1350_08.png?crop=focalpoint&fit=crop&fm=jpg&fp-x=0.4688&fp-y=0.23&h=1200&w=1200' -o work/images/lisa-lv.jpg
+          curl --fail --location --retry 3 'https://sportsseoulweb.jp/files/user/2025/2025090801783408760837481753.jpg?v=1757300917' -o work/images/lisa-vma.jpg
+          for f in work/images/*; do test "$(stat -c%s "$f")" -gt 10000; done
+          cat > work/captions.srt <<'SRT'
+          1
+          00:00:00,000 --> 00:00:06,000
+          จากเด็กสาวชาวไทย สู่เวทีระดับโลก
+
+          2
+          00:00:06,000 --> 00:00:12,000
+          ลิซ่าเติบโตจากสมาชิก BLACKPINK
+
+          3
+          00:00:12,000 --> 00:00:18,000
+          ก่อนก้าวสู่เส้นทางศิลปินเดี่ยว
+
+          4
+          00:00:18,000 --> 00:00:24,000
+          และเปิดประตูสู่วงการการแสดง
+
+          5
+          00:00:24,000 --> 00:00:30,000
+          นี่คือเรื่องราวของการไม่หยุดพัฒนาตัวเอง
+          SRT
+          ffmpeg -hide_banner -y \
+            -loop 1 -t 7.5 -i work/images/lisa-vanityfair.jpg \
+            -loop 1 -t 7.5 -i work/images/lisa-oscars.jpg \
+            -loop 1 -t 7.5 -i work/images/lisa-lv.jpg \
+            -loop 1 -t 7.5 -i work/images/lisa-vma.jpg \
+            -filter_complex "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=225:s=1080x1920:fps=30,setsar=1[v0];[1:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=225:s=1080x1920:fps=30,setsar=1[v1];[2:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=225:s=1080x1920:fps=30,setsar=1[v2];[3:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=225:s=1080x1920:fps=30,setsar=1[v3];[v0][v1][v2][v3]concat=n=4:v=1:a=0,subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=22,Outline=2,Shadow=1,Alignment=2,MarginV=130'[v]" \
+            -map "[v]" -an -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -r 30 work/lisa-documentary-video.mp4
+          ffmpeg -hide_banner -y -i work/lisa-documentary-video.mp4 -i work/narration.audio \
             -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
-            -shortest -movflags +faststart work/r2-cloned-voice-remotion.mp4
+            -shortest -movflags +faststart work/lisa-documentary-preview.mp4
+          ffprobe -v error -show_entries format=duration -show_entries stream=codec_type,width,height -of json work/lisa-documentary-preview.mp4 | tee work/lisa-preview-probe.json
       - name: Verify cloned audio is present in the final MP4
         run: |
           set -euo pipefail
-          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration -of json work/r2-cloned-voice-remotion.mp4 | tee work/final-audio-probe.json
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration -of json work/lisa-documentary-preview.mp4 | tee work/final-audio-probe.json
           ffmpeg -hide_banner -i work/r2-cloned-voice-remotion.mp4 -map 0:a:0 -f s16le -ac 1 -ar 16000 work/final-audio.pcm -y
           python - <<'PY'
           import json, math
@@ -170,13 +201,15 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: r2-cloned-voice-remotion-verification
+          name: lisa-documentary-real-preview
           path: |
             work/r2-cloned-voice-remotion.mp4
             work/narration.audio
             work/source-audio-probe.json
             work/voice-clone-status.json
             work/voice-generation.json
+            work/lisa-preview-probe.json
+            work/images/*.jpg
             work/final-audio-probe.json
           retention-days: 7
   edit:
