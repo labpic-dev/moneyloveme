@@ -39,6 +39,11 @@ on:
         required: false
         default: https://moneyloveme-staging.labpic555.workers.dev
         type: string
+      voice_test:
+        description: Run the private R2 cloned-voice to Remotion MP4 verification
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
   id-token: write
@@ -46,7 +51,94 @@ concurrency:
   group: moneyloveme-video-edit
   cancel-in-progress: false
 jobs:
+  voice-clone-render-test:
+    if: github.event_name == 'push' || inputs.voice_test == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install FFmpeg and renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          cd renderer
+          npm install --no-audit --no-fund
+      - name: Download the saved cloned voice from private R2
+        env:
+          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
+          VOICE_KEY: voice-profiles/user-primary.mp3
+        run: |
+          set -euo pipefail
+          mkdir -p renderer/public work
+          TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
+          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["VOICE_KEY"],safe=""))')
+          curl --fail-with-body --retry 3 -L -H "Authorization: Bearer $TOKEN" "$STORAGE/object?key=$ENCODED_KEY" -o work/user-primary.mp3
+          test -s work/user-primary.mp3
+          SIZE=$(wc -c < work/user-primary.mp3)
+          test "$SIZE" -gt 10000
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration -of json work/user-primary.mp3 | tee work/source-audio-probe.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path('work/source-audio-probe.json').read_text())
+          assert d.get('streams'), 'R2 object has no audio stream'
+          assert float(d['format']['duration']) > 1.0, 'R2 audio duration is too short'
+          print('PASS: private R2 clone audio downloaded and decoded; bytes=',Path('work/user-primary.mp3').stat().st_size)
+          PY
+          sha256sum work/user-primary.mp3 | tee work/source-audio-sha256.txt
+      - name: Render Remotion visual and mux the exact R2 clone audio
+        run: |
+          set -euo pipefail
+          cd renderer
+          npx remotion compositions src/index.ts --log=error
+          npx remotion browser ensure
+          npm run render:smoke -- --log=error
+          cd ..
+          ffmpeg -y -i renderer/out/documentary-smoke.mp4 -i work/user-primary.mp3 \\
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \\
+            -shortest -movflags +faststart work/r2-cloned-voice-remotion.mp4
+      - name: Verify cloned audio is present in the final MP4
+        run: |
+          set -euo pipefail
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration -of json work/r2-cloned-voice-remotion.mp4 | tee work/final-audio-probe.json
+          ffmpeg -hide_banner -i work/r2-cloned-voice-remotion.mp4 -map 0:a:0 -f s16le -ac 1 -ar 16000 work/final-audio.pcm -y
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          probe=json.loads(Path('work/final-audio-probe.json').read_text())
+          pcm=Path('work/final-audio.pcm').read_bytes()
+          assert probe.get('streams'), 'Final MP4 has no audio stream'
+          assert len(pcm)>32000, 'Final MP4 audio is empty or too short'
+          import array
+          samples=array.array('h'); samples.frombytes(pcm)
+          rms=math.sqrt(sum(x*x for x in samples)/len(samples))
+          assert rms>20, f'Final MP4 audio is silent (RMS={rms:.2f})'
+          assert float(probe['format']['duration'])>1.0, 'Final MP4 duration invalid'
+          print(f'PASS: MP4 contains audible cloned voice audio; RMS={rms:.1f}; duration={probe["format"]["duration"]}s')
+          PY
+      - name: Upload verified voice-render test to private R2
+        env:
+          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
+        run: |
+          set -euo pipefail
+          TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
+          curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: video/mp4' --data-binary @work/r2-cloned-voice-remotion.mp4 "$STORAGE/upload?key=studio%2Fprojects%2Fvoice-clone-verification%2Foutput%2Fremotion-voice-test.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r2-cloned-voice-remotion-verification
+          path: |
+            work/r2-cloned-voice-remotion.mp4
+            work/source-audio-probe.json
+            work/source-audio-sha256.txt
+            work/final-audio-probe.json
+          retention-days: 7
   edit:
+    if: github.event_name == 'push' || inputs.voice_test != true
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
