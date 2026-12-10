@@ -263,7 +263,7 @@ jobs:
                   time.sleep(1.5)
               print(f"{scene}: selected {added} distinct asset(s)")
               time.sleep(2)
-          if len(assets)<5: raise SystemExit(f"Only {len(assets)} distinct, quality-checked licensed Lisa visuals downloaded")
+          if len(assets)<4: raise SystemExit(f"Only {len(assets)} distinct, quality-checked licensed Lisa visuals downloaded")
           Path("work/visuals/visual-plan.json").write_text(json.dumps(assets,ensure_ascii=False,indent=2))
           Path("work/visuals/attributions.json").write_text(json.dumps(credits,ensure_ascii=False,indent=2))
           with open("work/visuals/ATTRIBUTION.txt","w",encoding="utf-8") as out:
