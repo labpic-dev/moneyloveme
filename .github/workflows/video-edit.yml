@@ -174,8 +174,8 @@ jobs:
             -loop 1 -t 7.5 -i work/images/lisa-oscars.jpg \
             -loop 1 -t 7.5 -i work/images/lisa-lv.jpg \
             -loop 1 -t 7.5 -i work/images/lisa-vma.jpg \
-            -filter_complex "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=225:s=1080x1920:fps=30,setsar=1[v0];[1:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=225:s=1080x1920:fps=30,setsar=1[v1];[2:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=225:s=1080x1920:fps=30,setsar=1[v2];[3:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=225:s=1080x1920:fps=30,setsar=1[v3];[v0][v1][v2][v3]concat=n=4:v=1:a=0,subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=22,Outline=2,Shadow=1,Alignment=2,MarginV=130'[v]" \
-            -map "[v]" -an -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -r 30 work/lisa-documentary-video.mp4
+            -filter_complex "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,trim=duration=7.5,setpts=PTS-STARTPTS[v0];[1:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,trim=duration=7.5,setpts=PTS-STARTPTS[v1];[2:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,trim=duration=7.5,setpts=PTS-STARTPTS[v2];[3:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,trim=duration=7.5,setpts=PTS-STARTPTS[v3];[v0][v1][v2][v3]concat=n=4:v=1:a=0,subtitles=work/captions.srt:force_style='FontName=Noto Sans Thai,FontSize=22,Outline=2,Shadow=1,Alignment=2,MarginV=130'[v]" \
+            -map "[v]" -an -c:v libx264 -preset ultrafast -threads 2 -crf 22 -pix_fmt yuv420p -r 30 work/lisa-documentary-video.mp4
           ffmpeg -hide_banner -y -i work/lisa-documentary-video.mp4 -i work/narration.audio \
             -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
             -shortest -movflags +faststart work/lisa-documentary-preview.mp4
