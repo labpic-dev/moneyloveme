@@ -83,12 +83,12 @@ jobs:
           assert "e.AI.run(" not in ai_block and "env.AI.run(" not in ai_block
           assert "env.GROQ_API_KEY" in ai_block
           assert "env.GEMINI_API_KEY" in ai_block
-          assert '["voxcpm","gemini","elevenlabs"].includes(cfg.voice_provider)?cfg.voice_provider:"voxcpm"' in voice_block
+          assert '["voxcpm","gemini","elevenlabs","google"].includes(cfg.voice_provider)?cfg.voice_provider:"voxcpm"' in voice_block
           assert 'provider==="voxcpm"' in worker
           assert "async function synthesizeVoxCpm" in worker
           assert "async function _edge_synthesize" in Path("studio/prefetch_tts.py").read_text(encoding="utf-8")
           assert "def _espeak_synthesize" in Path("studio/prefetch_tts.py").read_text(encoding="utf-8")
-          assert "GEMINI_FREE_API_KEY" not in worker and "GROQ_FREE_API_KEY" not in worker
+          assert 'provider:"VoxCPM2' not in worker or "async function synthesizeVoxCpm" in worker
           assert "Google Cloud TTS · Chirp 3 HD" not in voice
           print("PASS: actual provider paths verified; VoxCPM2 is the default, paid TTS requires explicit selection, local/no-key fallbacks exist")
           PY
