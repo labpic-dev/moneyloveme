@@ -66,41 +66,79 @@ jobs:
           sudo apt-get install -y ffmpeg
           cd renderer
           npm install --no-audit --no-fund
-      - name: Download the saved cloned voice from private R2
+      - name: Generate narration with the saved R2 My Voice through VoxCPM2 High-Fidelity
         env:
-          STORAGE: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
-          OIDC_AUDIENCE: https://staging-money-love-me-storage.labpic555.workers.dev
-          VOICE_KEY: voice-profiles/user-primary.mp3
+          VOXCPM_ENDPOINT: https://voxcpm-chat-tts.labpic555.workers.dev/mcp
+          VOICE_STATUS_URL: https://voxcpm-chat-tts.labpic555.workers.dev/style-bank-status
         run: |
           set -euo pipefail
-          mkdir -p renderer/public work
-          TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys;print(json.load(sys.stdin)['value'])")
-          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["VOICE_KEY"],safe=""))')
-          curl --fail-with-body --retry 3 -L -H "Authorization: Bearer $TOKEN" "$STORAGE/object?key=$ENCODED_KEY" -o work/user-primary.mp3
-          test -s work/user-primary.mp3
-          SIZE=$(wc -c < work/user-primary.mp3)
-          test "$SIZE" -gt 10000
-          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration -of json work/user-primary.mp3 | tee work/source-audio-probe.json
+          mkdir -p work
+          python - <<'PY'
+          import json, urllib.request
+          from pathlib import Path
+          status_url = "https://voxcpm-chat-tts.labpic555.workers.dev/style-bank-status"
+          with urllib.request.urlopen(status_url, timeout=30) as response:
+              status = json.loads(response.read())
+          if not status.get("primary_ready") or not status.get("high_fidelity_ready"):
+              raise SystemExit("VoxCPM2 R2 My Voice / High-Fidelity transcript is not ready: " + json.dumps(status, ensure_ascii=False))
+          Path("work/voice-clone-status.json").write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
+          payload = {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "tools/call",
+              "params": {
+                  "name": "generate_thai_speech",
+                  "arguments": {
+                      "text": "นี่คือการทดสอบการเชื่อมต่อเสียงโคลน My Voice จากคลัง R2 เข้าสู่ระบบเรนเดอร์ โดยต้องเป็นเสียงของเจ้าของโปรไฟล์เดิมเท่านั้น",
+                      "clone_mode": "hifi",
+                      "cfg_value": 2.0,
+                      "inference_steps": 10,
+                      "normalize_text": False,
+                      "denoise": False
+                  }
+              }
+          }
+          req = urllib.request.Request(
+              "https://voxcpm-chat-tts.labpic555.workers.dev/mcp",
+              data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+              headers={"Content-Type":"application/json","Accept":"application/json"},
+              method="POST"
+          )
+          with urllib.request.urlopen(req, timeout=600) as response:
+              result = json.loads(response.read())
+          if result.get("error"):
+              raise SystemExit("VoxCPM2 MCP error: " + json.dumps(result["error"], ensure_ascii=False))
+          contents = (result.get("result") or {}).get("content") or []
+          if (result.get("result") or {}).get("isError"):
+              raise SystemExit("VoxCPM2 generation failed: " + json.dumps(contents, ensure_ascii=False))
+          segments = [item for item in contents if item.get("type") == "audio" and item.get("data")]
+          if not segments:
+              raise SystemExit("VoxCPM2 returned no audio segments: " + json.dumps(contents, ensure_ascii=False)[:1500])
+          import base64
+          audio = b"".join(base64.b64decode(item["data"]) for item in segments)
+          if len(audio) < 4000:
+              raise SystemExit("VoxCPM2 audio output is unexpectedly small")
+          Path("work/narration.audio").write_bytes(audio)
+          Path("work/voice-generation.json").write_text(json.dumps({
+              "provider":"VoxCPM2",
+              "clone_mode":"hifi",
+              "reference":"R2 voice-profiles/user-primary.mp3",
+              "primary_transcript_from_r2":True,
+              "segments":len(segments),
+              "mime_types":[item.get("mimeType") for item in segments],
+              "audio_bytes":len(audio)
+          }, ensure_ascii=False, indent=2), encoding="utf-8")
+          print("PASS: VoxCPM2 generated cloned narration using the saved R2 My Voice profile; bytes=", len(audio))
+          PY
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration -of json work/narration.audio | tee work/source-audio-probe.json
           python - <<'PY'
           import json
           from pathlib import Path
           d=json.loads(Path('work/source-audio-probe.json').read_text())
-          assert d.get('streams'), 'R2 object has no audio stream'
-          assert float(d['format']['duration']) > 1.0, 'R2 audio duration is too short'
-          print('PASS: private R2 clone audio downloaded and decoded; bytes=',Path('work/user-primary.mp3').stat().st_size)
+          assert d.get('streams'), 'VoxCPM2 output has no audio stream'
+          assert float(d['format']['duration']) > 1.0, 'VoxCPM2 output is too short'
+          print('PASS: generated clone narration decodes; duration=',d['format']['duration'])
           PY
-          sha256sum work/user-primary.mp3 | tee work/source-audio-sha256.txt
-      - name: Render Remotion visual and mux the exact R2 clone audio
-        run: |
-          set -euo pipefail
-          cd renderer
-          npx remotion compositions src/index.ts --log=error
-          npx remotion browser ensure
-          npm run render:smoke -- --log=error
-          cd ..
-          ffmpeg -y -i renderer/out/documentary-smoke.mp4 -i work/user-primary.mp3 \\
-            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \\
-            -shortest -movflags +faststart work/r2-cloned-voice-remotion.mp4
       - name: Verify cloned audio is present in the final MP4
         run: |
           set -euo pipefail
@@ -134,7 +172,8 @@ jobs:
           path: |
             work/r2-cloned-voice-remotion.mp4
             work/source-audio-probe.json
-            work/source-audio-sha256.txt
+            work/voice-clone-status.json
+            work/voice-generation.json
             work/final-audio-probe.json
           retention-days: 7
   edit:
