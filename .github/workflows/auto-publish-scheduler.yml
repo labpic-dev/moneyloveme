@@ -1,0 +1,56 @@
+name: Money Love Me Staging Auto Publisher
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scheduler-trigger-once.txt'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: money-love-me-staging-auto-publisher
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip consumed one-shot trigger
+        if: github.event_name == 'push' && hashFiles('scheduler-trigger-once.txt') == ''
+        run: echo "One-shot verification trigger already consumed; skipping."
+      - name: Request GitHub OIDC token for Staging
+        if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != ''
+        id: oidc
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+        run: |
+          set -euo pipefail
+          TOKEN=$(curl --fail-with-body -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STUDIO_URL" \
+            | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+      - name: Start one idempotent Staging publish slot
+        if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != ''
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+        run: |
+          set -euo pipefail
+          RESPONSE=$(curl --fail-with-body -sS --retry 2 --retry-delay 3 \
+            -X POST \
+            -H "Authorization: Bearer $OIDC_TOKEN" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            -d "{\"source\":\"github-actions\",\"run_id\":\"$GITHUB_RUN_ID\",\"run_attempt\":\"$GITHUB_RUN_ATTEMPT\"}" \
+            "$STUDIO_URL/api/automation/run")
+          echo "$RESPONSE" | python -m json.tool
+          python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d; assert d.get("started") or d.get("skipped"), d' <<< "$RESPONSE"
