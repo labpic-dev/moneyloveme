@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - studio-zero-cost-20261208
+      - fix/voice-studio-self-healing-20261210
     paths:
       - 'cloudflare-main/worker.js'
       - 'studio/**'
@@ -42,7 +43,7 @@ jobs:
           work = project / "work"
           work.mkdir(parents=True, exist_ok=True)
           rate = 24000
-          path = work / "gemini_tts_full.wav"
+          path = work / "narration_source.wav"
           with wave.open(str(path), "wb") as wav:
               wav.setnchannels(1)
               wav.setsampwidth(2)
@@ -74,12 +75,22 @@ jobs:
           from pathlib import Path
           worker = Path("cloudflare-main/worker.js").read_text(encoding="utf-8")
           voice = Path("studio/voice_studio.py").read_text(encoding="utf-8")
-          ai_block = worker[worker.index("async function ai(e,p"):worker.index("function parseStoryResponse")]
-          assert "e.AI.run(" not in ai_block
-          assert "texttospeech.googleapis.com" not in worker
-          assert "GEMINI_FREE_API_KEY" in ai_block
-          assert "GROQ_FREE_API_KEY" in ai_block
-          assert "GEMINI_FREE_API_KEY" in worker
-          assert "Paid fallback" not in voice
-          print("PASS: no Workers AI or Google Cloud TTS paid fallback in production path")
+          ai_start = worker.index("async function ai(env,prompt)")
+          ai_end = worker.index("async function aiReview", ai_start)
+          ai_block = worker[ai_start:ai_end]
+          voice_start = worker.index("function voiceForShot(")
+          voice_end = worker.index("async function synthesizeGemini", voice_start)
+          voice_block = worker[voice_start:voice_end]
+          assert "e.AI.run(" not in ai_block and "env.AI.run(" not in ai_block
+          assert "env.GROQ_API_KEY" in ai_block
+          assert "env.GEMINI_API_KEY" in ai_block
+          assert '["voxcpm","gemini","elevenlabs","google"].includes(cfg.voice_provider)?cfg.voice_provider:"voxcpm"' in voice_block
+          assert 'cfg.voice_provider="voxcpm"' in worker
+          assert 'cfg.voice_provider="gemini"' not in worker
+          assert 'provider==="voxcpm"' in worker
+          assert "async function synthesizeVoxCpm" in worker
+          assert "async def _edge_synthesize" in Path("studio/prefetch_tts.py").read_text(encoding="utf-8")
+          assert "def _espeak_synthesize" in Path("studio/prefetch_tts.py").read_text(encoding="utf-8")
+          assert "Google Cloud TTS · Chirp 3 HD" not in voice
+          print("PASS: actual provider paths verified; VoxCPM2 is the default, paid TTS requires explicit selection, local/no-key fallbacks exist")
           PY

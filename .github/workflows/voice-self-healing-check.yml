@@ -1,0 +1,35 @@
+name: Voice Studio and Self-Healing Checks
+on:
+  push:
+    branches:
+      - "fix/**"
+  pull_request:
+    branches:
+      - "studio-release-candidate-20261208"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Studio Python modules
+        run: python -m py_compile studio/app.py studio/voice_studio.py studio/self_healing.py
+      - name: Test reversible self-healing rules
+        env:
+          PYTHONPATH: studio
+        run: python -m unittest discover -s tests -p "test_self_healing.py" -v
+      - name: Check inline UI JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("studio/ui/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
+          assert scripts, "No inline UI script found"
+          Path("/tmp/studio-ui.js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/studio-ui.js
