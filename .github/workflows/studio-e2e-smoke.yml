@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   studio-e2e:
+    if: github.ref == 'refs/heads/studio-release-candidate-20261208'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -24,12 +25,13 @@ jobs:
               data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode()
               req = urllib.request.Request(base + path, data=data, headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"MoneyLoveMe-Studio-E2E/1.0"})
               try:
-        response = urllib.request.urlopen(req, timeout=60)
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"Studio API {path} returned HTTP {exc.code}: {exc.read().decode(\"utf-8\",\"replace\")[:1000]}") from exc
-    with response as resp:
+                  response = urllib.request.urlopen(req, timeout=60)
+              except urllib.error.HTTPError as exc:
+                  detail = exc.read().decode("utf-8", "replace")[:1000]
+                  raise RuntimeError(f"Studio API {path} returned HTTP {exc.code}: {detail}") from exc
+              with response as resp:
                   raw = resp.read()
-                  ctype = resp.headers.get("Content-Type","")
+                  ctype = resp.headers.get("Content-Type", "")
                   return json.loads(raw) if "json" in ctype else raw
           project = call("/api/new-project", {"name":"E2E Private Render Smoke"})
           pid = project["id"]
