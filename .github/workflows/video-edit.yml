@@ -220,7 +220,31 @@ jobs:
                           if attempt==3: print("skip",title,str(ex)[:100])
                           time.sleep(2*(attempt+1))
                   if not raw or len(raw)<=12000: continue
-                  try: h=dhash(raw)
+                  try:
+                      im=Image.open(io.BytesIO(raw)).convert("RGB")
+                      w,hgt=im.size
+                      if w<700 or hgt<500: continue
+                      ratio=w/hgt
+                      if ratio<0.58 or ratio>1.95: continue
+                      # Reject logos/title cards and mostly-black images.
+                      thumb=im.resize((96,96))
+                      pix=list(thumb.getdata())
+                      dark=sum(1 for r,g,b in pix if max(r,g,b)<24)/len(pix)
+                      bright=sum(1 for r,g,b in pix if max(r,g,b)>235 and min(r,g,b)>220)/len(pix)
+                      if dark>0.22: continue
+                      if bright>0.88: continue
+                      # Reject obvious multi-panel collages using strong, repeated
+                      # seams across the center rows/columns.
+                      import statistics
+                      gray=thumb.convert("L")
+                      vals=list(gray.getdata())
+                      rows=[sum(vals[y*96:(y+1)*96])/96 for y in range(96)]
+                      cols=[sum(vals[y*96+x] for y in range(96))/96 for x in range(96)]
+                      row_jumps=[abs(rows[i+1]-rows[i]) for i in range(95)]
+                      col_jumps=[abs(cols[i+1]-cols[i]) for i in range(95)]
+                      if max(row_jumps)>58 and sum(v>24 for v in row_jumps)>5: continue
+                      if max(col_jumps)>58 and sum(v>24 for v in col_jumps)>5: continue
+                      h=dhash(raw)
                   except Exception: continue
                   # Reject near-identical portraits across all eras.
                   if any((h^old).bit_count()<10 for old in hashes): continue
@@ -235,11 +259,11 @@ jobs:
                     "source_page":"https://commons.wikimedia.org/wiki/"+urllib.parse.quote(title.replace(" ","_"))
                   })
                   added+=1
-                  if added>=2: break
+                  if added>=1: break
                   time.sleep(1.5)
               print(f"{scene}: selected {added} distinct asset(s)")
               time.sleep(2)
-          if len(assets)<5: raise SystemExit(f"Only {len(assets)} distinct licensed visuals downloaded")
+          if len(assets)<5: raise SystemExit(f"Only {len(assets)} distinct, quality-checked licensed Lisa visuals downloaded")
           Path("work/visuals/visual-plan.json").write_text(json.dumps(assets,ensure_ascii=False,indent=2))
           Path("work/visuals/attributions.json").write_text(json.dumps(credits,ensure_ascii=False,indent=2))
           with open("work/visuals/ATTRIBUTION.txt","w",encoding="utf-8") as out:
@@ -369,7 +393,7 @@ jobs:
             work/voice-clone-status.json
             work/voice-generation.json
             work/lisa-preview-probe.json
-            work/visuals/\n            work/sfx-timing.json
+            work/visuals/\n            work/sfx-timing.json\n            work/captions.srt\n            work/final-video-probe.json
             work/final-audio-probe.json
           retention-days: 7
   edit:
