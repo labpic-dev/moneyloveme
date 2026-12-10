@@ -1,1 +1,1 @@
-One-time Staging auto-publish end-to-end verification trigger. Remove after the first successful scheduler dispatch.
+Retry one-time Staging E2E verification after enabling the Staging R2 storage worker endpoint.
