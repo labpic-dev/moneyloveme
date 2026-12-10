@@ -308,7 +308,8 @@ def assistant_chat(message: str) -> dict:
                 (p / "story.json").write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 from self_healing import repair_project
                 heal_report = repair_project(p)
-                log(f"Self-Healing ตรวจบทแล้ว · ซ่อมเฉพาะจุดที่ยืนยันได้ {heal_report[\"repair_count\"]} จุด")
+                repair_count = heal_report.get("repair_count", 0)
+                log(f"Self-Healing ตรวจบทแล้ว · ซ่อมเฉพาะจุดที่ยืนยันได้ {repair_count} จุด")
                 set_topic_stage(topic, "script_ready", project["id"])
                 log(f"บทพร้อมแล้ว {len(story['shots'])} ฉาก")
 
@@ -946,7 +947,7 @@ class Handler(BaseHTTPRequestHandler):
             if not candidates:
                 self._json({"saved": False, "error": "ยังไม่มีไฟล์เสียงอ้างอิง"}, 404)
                 return
-            target = candidates[-1]
+            target = max(candidates, key=lambda item: item.stat().st_mtime)
             data = target.read_bytes()
             ctype = mimetypes.guess_type(target.name)[0] or "audio/wav"
             self._headers(200, ctype, len(data))
