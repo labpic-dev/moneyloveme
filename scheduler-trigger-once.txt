@@ -1,1 +1,1 @@
-Retry Staging auto-publish after fixing the slot initialization bug in Worker version 183.
+Retry Staging auto-publish with Workers AI SEA-LION fallback and browser-compatible publish callback.
