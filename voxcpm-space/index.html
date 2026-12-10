@@ -81,6 +81,8 @@ function fileToBase64(file){return new Promise((resolve,reject)=>{const r=new Fi
 function voiceInstruction(){
  if(currentMode!=="design")return $("cloneEmotion").value||"";
  const voice=$("voice").value,emotion=$("emotion").value;
+ // Preserve the original student profile instruction exactly; it was the most natural reference voice.
+ if(voice==="A frightened young Thai student, trembling voice, speaking quickly")return voice+"; "+emotion;
  const voicePrompts={
   "A warm Thai woman speaking naturally":"Use a realistic adult Thai woman voice, like an ordinary person talking face to face. Keep it warm, relaxed and conversational, with natural Thai sentence melody, small changes in pitch, connected words and comfortable breathing. Do not perform a character, do not sound like an advertisement or presenter, and do not make every sentence end with the same rising tone.",
   "A young Thai man speaking naturally and clearly":"Use a realistic young adult Thai man voice, like a person explaining something naturally to a friend. Keep a clear but relaxed speaking voice, natural Thai intonation, connected phrasing, gentle pitch movement and varied sentence endings. Avoid a formal announcer or newsreader style, forced deep voice, and identical rhythm in every sentence.",
