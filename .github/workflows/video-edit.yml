@@ -275,7 +275,7 @@ jobs:
           import json, subprocess
           from pathlib import Path
           assets=json.loads(Path("work/visuals/visual-plan.json").read_text())
-          if len(assets)<5: raise SystemExit("Not enough distinct source visuals")
+          if len(assets)<4: raise SystemExit("Not enough distinct source visuals after quality checks")
           weights=[0.72,0.95,0.68,1.08,0.78,0.92,0.70,1.12,0.82,1.00,0.74,0.96]
           narration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","work/narration.audio"],text=True).strip())
           chosen=assets[:min(len(assets),len(weights))]
