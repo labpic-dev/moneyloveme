@@ -43,3 +43,11 @@
 - VoxCPM2 Worker `voxcpm-chat-tts` and the Hugging Face Space were not modified.
 - Existing R2 voice assets and OAuth files were preserved.
 - No R2 objects were deleted.
+
+## Final follow-up — OAuth scope and pending correction
+- Staging Worker version 201 is now active at 100% traffic (deployment `1028a323-9e42-478d-b683-94023314da9b`).
+- The existing YouTube OAuth refresh token still lacks `youtube.force-ssl`; this was confirmed by reading only the stored scope field (no token value was exposed).
+- Updated the Staging OAuth connect flow to request `youtube.force-ssl` on the next user-approved reauthorization. Existing OAuth credentials were preserved; no silent reauthorization was attempted.
+- Added `youtube-pending-corrections.json` to the main repository. The GitHub scheduler retries the privacy correction before each scheduled publish. Once the owner reauthorizes the channel from Studio's YouTube/Intelligence connection control and grants the added scope, the next scheduler run can set `nxDSZD-6Uiw` to private and reconcile its history/quota automatically.
+- Until that reauthorization occurs, `nxDSZD-6Uiw` remains public. The corrected replacement `aH6eUOV7Zoo` is public and verified.
+- One-time force/correction trigger files were removed; only the persistent pending-correction manifest remains.
