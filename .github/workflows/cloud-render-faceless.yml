@@ -26,6 +26,7 @@ on:
 permissions:
   contents: read
   actions: read
+  id-token: write
 
 concurrency:
   group: money-love-me-faceless-render
