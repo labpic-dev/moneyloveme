@@ -1,0 +1,93 @@
+name: Money Love Me Faceless Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      style:
+        description: Faceless style
+        required: true
+        default: inside-out
+        type: choice
+        options: [deep-dive, night-file, inside-out, stick-story, paper-atlas, tall-tale]
+      script_json:
+        description: Optional script.json content to replace the example
+        required: false
+        default: ''
+      project_id:
+        description: Studio project ID for storing the finished MP4
+        required: false
+        type: string
+      variant:
+        description: shorts or long output
+        required: false
+        default: shorts
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: money-love-me-faceless-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+      - name: Cache Whisper model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-small-${{ runner.os }}
+      - name: Prepare Faceless Shorts pack
+        run: |
+          mkdir -p runtime/pack
+          unzip -q resources/faceless-shorts-th.zip -d runtime/pack
+          test -f runtime/pack/faceless-shorts-th/SKILL.md
+      - name: Setup Faceless environment
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          cd runtime/pack/faceless-shorts-th
+          bash scripts/setup.sh
+      - name: Render Faceless short
+        env:
+          STYLE: ${{ inputs.style }}
+          SCRIPT_JSON: ${{ inputs.script_json }}
+          CHROME: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          PACK="$GITHUB_WORKSPACE/runtime/pack/faceless-shorts-th"
+          cd "$PACK"
+          NAME="cloud-${GITHUB_RUN_NUMBER}"
+          bash scripts/new_video.sh "$STYLE" "$NAME"
+          PROJ="$HOME/faceless-shorts/$NAME"
+          if [ -n "${SCRIPT_JSON:-}" ]; then printf '%s' "$SCRIPT_JSON" > "$PROJ/script.json"; fi
+          bash scripts/py scripts/voice.py "$PROJ"
+          bash scripts/py scripts/words.py "$PROJ"
+          cd "$PROJ"
+          node tools/capture.mjs check
+          node tools/capture.mjs cues
+          "$PACK/scripts/py" tools/mix.py .
+          node tools/capture.mjs video "renders/$NAME.mp4"
+          echo "MP4=$PROJ/renders/$NAME.mp4"
+      - name: Upload rendered video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: money-love-me-faceless-${{ github.run_number }}
+          path: ~/faceless-shorts/cloud-${{ github.run_number }}/renders/*.mp4
+          if-no-files-found: error
+          retention-days: 14
