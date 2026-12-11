@@ -293,21 +293,28 @@ jobs:
           TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
           TTS_TOKEN: ${{ github.event.inputs.tts_token }}
         run: |
+          set -euo pipefail
           python - <<'PY'
-          import json, os, urllib.request
+          import json, os
           from pathlib import Path
           story=json.loads(Path('runtime/project/story.json').read_text(encoding='utf-8'))
           title=str((story.get('caption') or {}).get('titles',[story.get('title','Podcastology')])[0] or story.get('title') or 'Podcastology')[:95]
           variant=os.environ['VARIANT']
           name='Long' if variant=='long' else 'Shorts'
           body={'project':os.environ['PROJECT_ID'],'videoPath':'output/'+name+'.mp4','privacyStatus':'public','title':title,'tts_job_id':os.environ['TTS_JOB_ID'],'tts_token':os.environ['TTS_TOKEN']}
-          req=urllib.request.Request(os.environ['STUDIO_URL'].rstrip('/')+'/api/youtube/publish',data=json.dumps(body,ensure_ascii=False).encode('utf-8'),headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'},method='POST')
-          try:
-              with urllib.request.urlopen(req,timeout=600) as response:
-                  result=json.loads(response.read().decode('utf-8'))
-          except Exception as exc:
-              detail=exc.read().decode('utf-8','replace')[:1200] if hasattr(exc,'read') else str(exc)
-              raise SystemExit('YouTube publish failed: '+detail)
+          Path('/tmp/youtube-publish.json').write_text(json.dumps(body,ensure_ascii=False),encoding='utf-8')
+          PY
+          curl --fail-with-body -sS --retry 2 --retry-delay 3 \
+            -X POST \
+            -H "User-Agent: curl/8.7.1" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/youtube-publish.json \
+            "$STUDIO_URL/api/youtube/publish" \
+            -o /tmp/youtube-publish-response.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          result=json.loads(Path('/tmp/youtube-publish-response.json').read_text(encoding='utf-8'))
           if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
               raise SystemExit('YouTube upload not verified: '+json.dumps(result,ensure_ascii=False)[:1200])
           print('YOUTUBE_VIDEO_URL='+result.get('url',''))
@@ -342,6 +349,28 @@ jobs:
             raise SystemExit('Staging failure callback was not accepted: '+json.dumps(result))
           print('Staging quota and retry state updated: '+json.dumps(result))
           PY
+      - name: Report failed auto-publish job to Staging
+        if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          PROJECT_ID: ${{ github.event.inputs.project_id }}
+          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
+          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          body={'project':os.environ['PROJECT_ID'],'tts_job_id':os.environ['TTS_JOB_ID'],'tts_token':os.environ['TTS_TOKEN'],'error':'Render/Publish failed. Inspect: '+os.environ['RUN_URL']}
+          Path('/tmp/studio-failure.json').write_text(json.dumps(body),encoding='utf-8')
+          PY
+          curl --fail-with-body -sS \
+            -X POST \
+            -H "User-Agent: curl/8.7.1" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/studio-failure.json \
+            "$STUDIO_URL/api/automation/failure"
       - name: Explain render failure and next safe action
         if: ${{ failure() }}
         env:
