@@ -7,6 +7,8 @@ on:
   push:
     paths:
       - 'scheduler-trigger-once.txt'
+      - 'scheduler-force-once.txt'
+      - 'youtube-correction-once.json'
 
 permissions:
   contents: read
@@ -23,10 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Skip consumed one-shot trigger
-        if: github.event_name == 'push' && hashFiles('scheduler-trigger-once.txt') == ''
+        if: github.event_name == 'push' && hashFiles('scheduler-trigger-once.txt') == '' && hashFiles('scheduler-force-once.txt') == '' && hashFiles('youtube-correction-once.json') == ''
         run: echo "One-shot verification trigger already consumed; skipping."
       - name: Request GitHub OIDC token for Staging
-        if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != ''
+        if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != '' || hashFiles('scheduler-force-once.txt') != '' || hashFiles('youtube-correction-once.json') != ''
         id: oidc
         env:
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
@@ -38,19 +40,39 @@ jobs:
             | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
           echo "::add-mask::$TOKEN"
           echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
-      - name: Start one idempotent Staging publish slot
-        if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != ''
+      - name: Correct the previous Blue Diamond upload and set it private
+        if: github.event_name == 'push' && hashFiles('youtube-correction-once.json') != ''
         env:
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
           OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
         run: |
           set -euo pipefail
+          RESPONSE=$(curl --fail-with-body -sS \
+            -X POST \
+            -H "Authorization: Bearer $OIDC_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @youtube-correction-once.json \
+            "$STUDIO_URL/api/youtube/update")
+          echo "$RESPONSE" | python -m json.tool
+          python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") and d.get("verified") and d.get("privacyStatus") == "private", d' <<< "$RESPONSE"
+      - name: Start one idempotent Staging publish slot
+        if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != '' || hashFiles('scheduler-force-once.txt') != ''
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          body={'source':'github-actions','run_id':os.environ['GITHUB_RUN_ID'],'run_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'force':os.path.exists('scheduler-force-once.txt')}
+          with open('/tmp/staging-auto-publish.json','w') as f: json.dump(body,f)
+          PY
           RESPONSE=$(curl --fail-with-body -sS --retry 2 --retry-delay 3 \
             -X POST \
             -H "Authorization: Bearer $OIDC_TOKEN" \
             -H "Content-Type: application/json" \
             -H "Accept: application/json" \
-            -d "{\"source\":\"github-actions\",\"run_id\":\"$GITHUB_RUN_ID\",\"run_attempt\":\"$GITHUB_RUN_ATTEMPT\"}" \
+            --data-binary @/tmp/staging-auto-publish.json \
             "$STUDIO_URL/api/automation/run")
           echo "$RESPONSE" | python -m json.tool
           python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d; assert d.get("started") or d.get("skipped"), d' <<< "$RESPONSE"
