@@ -51,3 +51,5 @@
 - Added `youtube-pending-corrections.json` to the main repository. The GitHub scheduler retries the privacy correction before each scheduled publish. Once the owner reauthorizes the channel from Studio's YouTube/Intelligence connection control and grants the added scope, the next scheduler run can set `nxDSZD-6Uiw` to private and reconcile its history/quota automatically.
 - Until that reauthorization occurs, `nxDSZD-6Uiw` remains public. The corrected replacement `aH6eUOV7Zoo` is public and verified.
 - One-time force/correction trigger files were removed; only the persistent pending-correction manifest remains.
+
+- Final Staging Worker version 202 is active at 100% traffic (deployment `58905aa7-9f9c-46dc-85cd-f6057a734a69`). The pending privacy correction route is idempotent: once the existing video is private and metadata matches, later four-hour runs skip another YouTube update call.
