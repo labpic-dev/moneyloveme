@@ -41,7 +41,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Prepare source story
@@ -101,7 +101,11 @@ jobs:
         run: |
           cd runtime/pack/blocky3d-story-pack
           python make.py sheet --story ../../project/story.json || true
-          python make.py video --story ../../project/story.json --budget 0
+          for i in 1 2 3; do
+            python make.py video --story ../../project/story.json --budget 900 || true
+            FILE=$(find output -maxdepth 1 -name '*.mp4' -print -quit)
+            if [ -n "$FILE" ]; then echo "rendered: $FILE"; break; fi
+          done
       - name: Validate rendered MP4
         run: |
           FILE=$(find runtime/pack/blocky3d-story-pack/output -maxdepth 1 -name '*.mp4' -print -quit)
