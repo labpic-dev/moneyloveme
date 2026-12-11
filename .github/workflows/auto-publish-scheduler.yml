@@ -8,7 +8,7 @@ on:
     paths:
       - 'scheduler-trigger-once.txt'
       - 'scheduler-force-once.txt'
-      - 'youtube-correction-once.json'
+      - 'youtube-pending-corrections.json'
 
 permissions:
   contents: read
@@ -25,10 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Skip consumed one-shot trigger
-        if: github.event_name == 'push' && hashFiles('scheduler-trigger-once.txt') == '' && hashFiles('scheduler-force-once.txt') == '' && hashFiles('youtube-correction-once.json') == ''
+        if: github.event_name == 'push' && hashFiles('scheduler-trigger-once.txt') == '' && hashFiles('scheduler-force-once.txt') == '' && hashFiles('youtube-pending-corrections.json') == ''
         run: echo "One-shot verification trigger already consumed; skipping."
       - name: Request GitHub OIDC token for Staging
-        if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != '' || hashFiles('scheduler-force-once.txt') != '' || hashFiles('youtube-correction-once.json') != ''
+        if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != '' || hashFiles('scheduler-force-once.txt') != '' || hashFiles('youtube-pending-corrections.json') != ''
         id: oidc
         env:
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
@@ -43,7 +43,7 @@ jobs:
       - name: Correct the previous Blue Diamond upload and set it private
         id: youtube_correction
         continue-on-error: true
-        if: github.event_name == 'push' && hashFiles('youtube-correction-once.json') != ''
+        if: hashFiles('youtube-pending-corrections.json') != ''
         env:
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
           OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
@@ -53,7 +53,7 @@ jobs:
             -X POST \
             -H "Authorization: Bearer $OIDC_TOKEN" \
             -H "Content-Type: application/json" \
-            --data-binary @youtube-correction-once.json \
+            --data-binary @youtube-pending-corrections.json \
             "$STUDIO_URL/api/youtube/update")
           cat /tmp/youtube-update-response.json | python -m json.tool || cat /tmp/youtube-update-response.json
           echo "HTTP_CODE=$HTTP" >> "$GITHUB_ENV"
