@@ -47,14 +47,21 @@ jobs:
           OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
         run: |
           set -euo pipefail
-          RESPONSE=$(curl --fail-with-body -sS \
+          HTTP=$(curl -sS -o /tmp/youtube-update-response.json -w "%{http_code}" \
             -X POST \
             -H "Authorization: Bearer $OIDC_TOKEN" \
             -H "Content-Type: application/json" \
             --data-binary @youtube-correction-once.json \
             "$STUDIO_URL/api/youtube/update")
-          echo "$RESPONSE" | python -m json.tool
-          python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") and d.get("verified") and d.get("privacyStatus") == "private", d' <<< "$RESPONSE"
+          cat /tmp/youtube-update-response.json | python -m json.tool || cat /tmp/youtube-update-response.json
+          echo "HTTP_CODE=$HTTP" >> "$GITHUB_ENV"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          data=json.loads(Path('/tmp/youtube-update-response.json').read_text())
+          if os.environ.get('HTTP_CODE') != '200' or not data.get('ok') or not data.get('verified') or data.get('privacyStatus') != 'private':
+            raise SystemExit('YouTube privacy correction failed: '+json.dumps(data,ensure_ascii=False))
+          PY
       - name: Start one idempotent Staging publish slot
         if: github.event_name != 'push' || hashFiles('scheduler-trigger-once.txt') != '' || hashFiles('scheduler-force-once.txt') != ''
         env:
