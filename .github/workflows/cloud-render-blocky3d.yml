@@ -1,0 +1,166 @@
+name: Money Love Me Blocky 3D Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      story_file:
+        description: Blocky story JSON path in repository
+        required: false
+        default: ''
+      story_json:
+        description: Blocky story JSON content from Studio
+        required: false
+        default: ''
+      project_id:
+        description: Studio project ID for storing the finished MP4
+        required: false
+        type: string
+      variant:
+        description: shorts or long output
+        required: false
+        default: shorts
+        type: string
+      tts_job_id:
+        description: Optional Studio TTS job ID
+        required: false
+        type: string
+      tts_token:
+        description: Optional Studio TTS job token
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+concurrency:
+  group: money-love-me-blocky-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare source story
+        env:
+          STORY_FILE: ${{ github.event.inputs.story_file }}
+          STORY_JSON: ${{ github.event.inputs.story_json }}
+        run: |
+          mkdir -p runtime/project runtime/pack
+          unzip -q resources/blocky3d-story-pack_v1.2.zip -d runtime/pack
+          if [ -n "$STORY_JSON" ]; then
+            printf '%s' "$STORY_JSON" > runtime/project/story.json
+          elif [ -n "$STORY_FILE" ]; then
+            cp "$STORY_FILE" runtime/project/story.json
+          else
+            cp runtime/pack/blocky3d-story-pack/examples/story_example.json runtime/project/story.json
+          fi
+          python -c 'import json;d=json.load(open("runtime/project/story.json"));print("story:",d.get("title"),"shots:",len(d.get("shots") or []))'
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Lint Blocky story
+        run: |
+          cd runtime/pack/blocky3d-story-pack
+          python make.py lint --story ../../project/story.json
+      - name: Synthesize narration lines from Studio TTS job
+        if: inputs.tts_job_id != '' && inputs.tts_token != ''
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, urllib.parse, urllib.request
+          from pathlib import Path
+          story=json.loads(Path('runtime/project/story.json').read_text(encoding='utf-8'))
+          shots=story.get('shots') or []
+          voice=Path('runtime/pack/blocky3d-story-pack/voice'); voice.mkdir(parents=True,exist_ok=True)
+          base=os.environ['STUDIO_URL'].rstrip('/');job=os.environ['TTS_JOB_ID'];token=os.environ['TTS_TOKEN']
+          for i,shot in enumerate(shots):
+              text=str(shot.get('line') or shot.get('say') or '').strip()
+              if not text: raise SystemExit(f'ฉากที่ {i+1} ไม่มีบทพูด')
+              query=urllib.parse.urlencode({'job':job,'token':token,'index':i})
+              req=urllib.request.Request(f'{base}/api/tts/line?{query}',headers={'Accept':'audio/wav'})
+              with urllib.request.urlopen(req,timeout=240) as response: data=response.read()
+              raw=voice/f'{i+1:02d}.raw'; raw.write_bytes(data)
+              subprocess.run(['ffmpeg','-y','-i',str(raw),'-vn','-ac','1','-ar','48000','-c:a','pcm_s16le',str(voice/f'{i+1:02d}.wav')],check=True,capture_output=True)
+              raw.unlink()
+          print(f'สร้างเสียงครบ {len(shots)} บรรทัด')
+          PY
+      - name: Render Blocky 3D MP4
+        run: |
+          cd runtime/pack/blocky3d-story-pack
+          python make.py sheet --story ../../project/story.json || true
+          python make.py video --story ../../project/story.json --budget 0
+      - name: Validate rendered MP4
+        run: |
+          FILE=$(find runtime/pack/blocky3d-story-pack/output -maxdepth 1 -name '*.mp4' -print -quit)
+          test -n "$FILE"
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$FILE" | grep -q '[0-9]'
+          echo "MP4=$FILE"
+      - name: Upload rendered video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: money-love-me-blocky-${{ github.run_number }}
+          path: runtime/pack/blocky3d-story-pack/output/*.mp4
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
+        if: inputs.project_id != ''
+        env:
+          R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
+          PROJECT_ID: ${{ inputs.project_id }}
+          VARIANT: ${{ inputs.variant || 'shorts' }}
+        run: |
+          FILE=$(find runtime/pack/blocky3d-story-pack/output -maxdepth 1 -name '*.mp4' -print -quit)
+          test -n "$FILE"
+          OUTPUT_NAME=Shorts
+          if [ "$VARIANT" = "long" ]; then OUTPUT_NAME=Long; fi
+          export OBJECT_KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
+          TOKEN=$(curl --fail-with-body -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["OBJECT_KEY"],safe=""))')
+          curl --fail-with-body --retry 3 -X PUT \
+            -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: video/mp4' \
+            --data-binary "@$FILE" \
+            "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
+      - name: Publish verified render to YouTube
+        if: inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != ''
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          PROJECT_ID: ${{ inputs.project_id }}
+          VARIANT: ${{ inputs.variant || 'shorts' }}
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          story=json.loads(Path('runtime/project/story.json').read_text(encoding='utf-8'))
+          title=str(story.get('title') or 'Podcastology')[:95]
+          variant=os.environ.get('VARIANT','shorts')
+          video_path='output/Long.mp4' if variant=='long' else 'output/Shorts.mp4'
+          body={'project':os.environ['PROJECT_ID'],'videoPath':video_path,'privacyStatus':'public','title':title,'tts_job_id':os.environ['TTS_JOB_ID'],'tts_token':os.environ['TTS_TOKEN']}
+          req=urllib.request.Request(os.environ['STUDIO_URL'].rstrip('/')+'/api/youtube/publish',data=json.dumps(body,ensure_ascii=False).encode('utf-8'),headers={'Content-Type':'application/json','Accept':'application/json'},method='POST')
+          try:
+              with urllib.request.urlopen(req,timeout=600) as response: result=json.loads(response.read().decode('utf-8'))
+          except Exception as exc:
+              if hasattr(exc,'read'): raise SystemExit(f'YouTube publish failed: {exc} · '+exc.read().decode('utf-8','replace')[:1200])
+              raise
+          if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
+              raise SystemExit('YouTube publish was not verified: '+json.dumps(result,ensure_ascii=False)[:1200])
+          print('YOUTUBE_VIDEO_URL='+result.get('url',''))
+          PY
