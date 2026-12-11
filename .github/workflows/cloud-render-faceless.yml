@@ -57,6 +57,20 @@ jobs:
           mkdir -p runtime/pack
           unzip -q resources/faceless-shorts-th.zip -d runtime/pack
           test -f runtime/pack/faceless-shorts-th/SKILL.md
+      - name: Make Faceless styles script-agnostic
+        run: |
+          cd runtime/pack/faceless-shorts-th
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          for f in Path('styles').glob('*/example/src/core/timing.js'):
+              s=f.read_text(encoding='utf-8')
+              s=re.sub(r"if \(!found\) throw new Error\([^;]*\);", "if (!found) { const l = T.lines[line] || T.lines[0] || {start:0,end:T.dur||0}; return which === 'e' ? l.end : l.start; }", s)
+              s=s.replace("if (!l) throw new Error(`no line ${i}`); return l.start;","if (!l) return T.dur || 0; return l.start;")
+              s=s.replace("if (!l) throw new Error(`no line ${i}`); return l.end;","if (!l) return T.dur || 0; return l.end;")
+              f.write_text(s,encoding='utf-8')
+              print('patched',f)
+          PY
       - name: Setup Faceless environment
         env:
           CHROME: /usr/bin/google-chrome
