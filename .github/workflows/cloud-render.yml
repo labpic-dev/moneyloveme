@@ -215,6 +215,7 @@ jobs:
           python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
           python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
       - name: Upload cover and scene previews to private R2
+        continue-on-error: true
         env:
           R2_WORKER_URL: https://money-love-me-storage-staging.labpic555.workers.dev
           PROJECT_ID: ${{ github.event.inputs.project_id }}
@@ -329,6 +330,7 @@ jobs:
           print('Verified YouTube video ID: '+result['video_id'])
           PY
       - name: Report failed auto-publish job to Staging
+        continue-on-error: true
         if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
@@ -358,6 +360,7 @@ jobs:
           print('Staging quota and retry state updated: '+json.dumps(result))
           PY
       - name: Report failed auto-publish job to Staging
+        continue-on-error: true
         if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
         env:
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
