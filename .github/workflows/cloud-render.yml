@@ -79,14 +79,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/ms-playwright
+          key: ubuntu-latest-python-3.12-moneyloveme-render-v1
       - name: Install system dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra espeak-ng
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! fc-match "Noto Sans Thai" >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg fonts-noto-core
+          fi
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install numpy scipy playwright requests edge-tts
+          pip install numpy scipy playwright requests
           python -m playwright install --with-deps chromium
       - name: Prepare project and Cartoon Story Pack
         env:
