@@ -120,6 +120,15 @@ jobs:
         if: steps.dedupe.outputs.duplicate != 'true'
         run: |
           unzip -q resources/cartoon-story-pack.zip -d runtime/pack
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('runtime/pack/cartoon-story-pack/film/cine.js')
+          s = p.read_text(encoding='utf-8')
+          old = "if (!l.speaker || l.speaker === 'narrator') return;"
+          if old in s:
+              s = s.replace(old, "if (!l.speaker || l.speaker === 'narrator' || ST.narration_mode === 'single_narrator') return;", 1)
+              p.write_text(s, encoding='utf-8')
+          PY
           printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
       - name: Synthesize narration and render MP4
         if: steps.dedupe.outputs.duplicate != 'true'
