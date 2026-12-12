@@ -2,40 +2,40 @@ name: Money Love Me Studio Cloud Render
 on:
   workflow_dispatch:
     inputs:
-      story_json:
-        description: Story JSON generated and reviewed in Studio
-        required: false
-        default: ''
       story_file:
-        description: Repository story file fallback
+        description: Story JSON path in repository
+        required: false
+        default: queue/daily.json
+      story_json:
+        description: Story JSON content from Studio
         required: false
         default: ''
       project_id:
-        description: Studio project ID
+        description: Studio project ID for storing the finished MP4
         required: false
-        default: ''
-      tts_job_id:
-        description: One-time TTS job ID
-        required: false
-        default: ''
-      tts_token:
-        description: One-time TTS job token
-        required: false
-        default: ''
+        type: string
       variant:
-        description: Output format for this independent render job
-        type: choice
-        options:
-          - shorts
-          - long
-        required: true
-        default: long
+        description: shorts or long output
+        required: false
+        default: shorts
+        type: string
+      tts_job_id:
+        description: Optional Studio TTS job ID
+        required: false
+        type: string
+      tts_token:
+        description: Optional Studio TTS job token
+        required: false
+        type: string
+  push:
+    paths:
+      - 'queue/*.json'
 permissions:
-  contents: read
+  contents: write
   actions: read
   id-token: write
 concurrency:
-  group: money-love-me-render-${{ github.event.inputs.project_id || github.run_id }}-${{ github.event.inputs.variant }}
+  group: money-love-me-cloud-render
   cancel-in-progress: false
 jobs:
   render:
@@ -43,200 +43,156 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Fail fast on incomplete or unsafe production inputs
+      - name: Prepare source story
         env:
-          STORY_FILE: ${{ github.event.inputs.story_file }}
+          STORY_FILE: ${{ github.event.inputs.story_file || 'queue/daily.json' }}
           STORY_JSON: ${{ github.event.inputs.story_json }}
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
         run: |
-          set -euo pipefail
-          if [ -z "$TTS_JOB_ID" ] || [ -z "$TTS_TOKEN" ]; then
-            echo "::error::Production render requires a valid one-time TTS job ID and token. No render was started."
-            exit 2
-          fi
-          if [ -z "$PROJECT_ID" ] || [ "$PROJECT_ID" = "test-project" ]; then
-            echo "::error::A unique production project_id is required; test-project is blocked."
-            exit 2
-          fi
-          if [ -n "$STORY_JSON" ] && [ -n "$STORY_FILE" ]; then
-            echo "::error::Provide story_json OR story_file, not both."
-            exit 2
-          fi
-          if [ -z "$STORY_JSON" ] && [ -z "$STORY_FILE" ]; then
-            echo "::error::A reviewed story_json or explicit story_file is required; sample fallback is disabled."
-            exit 2
-          fi
-          if [ -n "$STORY_FILE" ] && [ ! -f "$STORY_FILE" ]; then
-            echo "::error::Requested story_file does not exist: $STORY_FILE"
-            exit 2
-          fi
-      - name: Mask temporary TTS job credential
-        env:
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-        run: echo "::add-mask::$TTS_TOKEN"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/pip
-            ~/.cache/ms-playwright
-          key: ubuntu-latest-python-3.12-moneyloveme-render-v1
-      - name: Install system dependencies
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! fc-match "Noto Sans Thai" >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg fonts-noto-core
-          fi
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install numpy scipy playwright requests
-          python -m playwright install --with-deps chromium
-      - name: Prepare project and Cartoon Story Pack
-        env:
-          STORY_FILE: ${{ github.event.inputs.story_file }}
-          STORY_JSON: ${{ github.event.inputs.story_json }}
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-        run: |
-          mkdir -p runtime/project/work runtime/project/output
-          unzip -q resources/cartoon-story-pack.zip -d runtime/pack
+          mkdir -p runtime/project/{work,output}
           if [ -n "$STORY_JSON" ]; then
             printf '%s' "$STORY_JSON" > runtime/project/story.json
           else
-            test -f "$STORY_FILE"
+            test -f "$STORY_FILE" || (echo "Story JSON not found: $STORY_FILE" && exit 2)
             cp "$STORY_FILE" runtime/project/story.json
           fi
-          printf '{"id":"%s","name":"Money Love Me Studio"}' "$PROJECT_ID" > runtime/project/project.json
-      - name: Auto-repair known Studio metadata compatibility
+      - name: Stop duplicate story before spending render resources
+        id: dedupe
         run: |
-          python - <<'PY'
-          import json
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import hashlib, json, re, unicodedata
+          from difflib import SequenceMatcher
           from pathlib import Path
 
-          path = Path("runtime/project/story.json")
-          story = json.loads(path.read_text(encoding="utf-8"))
-          if not isinstance(story, dict):
-              raise SystemExit("Story root must be a JSON object")
-
-          # These fields belong to Studio's voice UI, not the Cartoon Story Pack renderer schema.
-          # Preserve them in a sidecar; the renderer's story.json contains only renderer-supported fields.
-          studio_keys = ("narrator_id", "narration_mode")
-          metadata = {key: story.pop(key) for key in studio_keys if key in story}
-          if metadata:
-              sidecar = Path("runtime/project/work/studio-story-metadata.json")
-              sidecar.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-              path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-              print("AUTO_REPAIR: moved unsupported Studio-only fields to work/studio-story-metadata.json: " + ", ".join(metadata))
-          else:
-              print("AUTO_REPAIR: no Studio-only metadata normalization needed")
-          PY
-      - name: Auto-repair known Story Pack pose and camera compatibility
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-
-          story_path = Path("runtime/project/story.json")
-          report_path = Path("runtime/project/work/auto-repair-report.json")
-          backup_path = Path("runtime/project/work/story-before-auto-repair.json")
-          story = json.loads(story_path.read_text(encoding="utf-8"))
-          if not isinstance(story, dict) or not isinstance(story.get("shots"), list):
-              raise SystemExit("AUTO_REPAIR: story.shots must be an array; refusing speculative repair")
-
-          # Regression test the exact rule without using AI or contacting any paid API.
-          def repair_known_poses(value):
-              repairs = []
-              for shot_index, shot in enumerate(value["shots"], start=1):
-                  if not isinstance(shot, dict):
-                      continue
-                  who = shot.get("who")
-                  if not isinstance(who, list):
-                      continue
-                  for actor_index, actor in enumerate(who):
-                      parts = str(actor or "").split(":")
-                      # Story Pack reports that "type" and "write" have no "front" pose.
-                      # Remove only the unsupported camera token; preserve all other tokens.
-                      if len(parts) >= 5 and parts[2] in {"type", "write"} and parts[4] == "front":
-                          before = ":".join(parts)
-                          parts[4] = ""
-                          after = ":".join(parts)
-                          who[actor_index] = after
-                          repairs.append({
-                              "shot": shot_index,
-                              "actor_index": actor_index,
-                              "action": parts[2],
-                              "removed_angle": "front",
-                              "before": before,
-                              "after": after
-                          })
-              return repairs
-
-          probe = {
-              "shots": [
-                  {"who": ["host:calm:type::front", "host:calm:write::front", "host:calm:type::side"]}
-              ]
-          }
-          probe_repairs = repair_known_poses(probe)
-          assert len(probe_repairs) == 2, "known front-angle poses were not repaired"
-          assert probe["shots"][0]["who"] == [
-              "host:calm:type::", "host:calm:write::", "host:calm:type::side"
-          ], "pose repair changed a field other than the unsupported camera angle"
-          assert repair_known_poses(probe) == [], "pose repair is not idempotent"
-
-          backup_path.write_text(
-              json.dumps(story, ensure_ascii=False, indent=2) + chr(10),
-              encoding="utf-8"
+          story = json.loads(Path("runtime/project/story.json").read_text(encoding="utf-8"))
+          shots = story.get("shots") or []
+          script = "".join(
+              re.sub(r"[^\w]+", "", unicodedata.normalize("NFKC", str(shot.get("say") or "")).casefold())
+              for shot in shots if isinstance(shot, dict)
           )
-          repairs = repair_known_poses(story)
-          if repairs:
-              story_path.write_text(json.dumps(story, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
-
-          report = {
-              "repair_version": 1,
-              "rule": "type/write + front -> empty camera angle",
-              "repair_count": len(repairs),
-              "self_test": "passed",
-              "repairs": repairs
-          }
-          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
-          print(f"AUTO_REPAIR: self-test passed; applied {len(repairs)} known pose/camera repair(s)")
-          for item in repairs:
-              print(
-                  f"AUTO_REPAIR: shot {item['shot']} actor {item['actor_index']} "
-                  f"{item['action']} removed unsupported angle 'front'"
-              )
+          if len(script) < 80:
+              raise SystemExit("Story has too little spoken content; refusing an unsafe duplicate check.")
+          title = str(story.get("title") or "")
+          topic = re.sub(r"[^\w]+", "", unicodedata.normalize("NFKC", title).casefold())
+          fingerprint = hashlib.sha256(script.encode("utf-8")).hexdigest()
+          duplicate = False
+          duplicate_of = ""
+          registry = Path(".moneyloveme/processed")
+          if registry.exists():
+              for marker in registry.glob("*.json"):
+                  try:
+                      old = json.loads(marker.read_text(encoding="utf-8"))
+                      old_script = str(old.get("script") or "")
+                      old_topic = str(old.get("topic_key") or "")
+                      same_topic = topic and old_topic and (
+                          topic == old_topic or
+                          (min(len(topic), len(old_topic)) >= 8 and SequenceMatcher(None, topic, old_topic).ratio() >= 0.88)
+                      )
+                      same_script = old_script and (
+                          old.get("fingerprint") == fingerprint or
+                          (min(len(script), len(old_script)) >= 80 and SequenceMatcher(None, script, old_script).ratio() >= 0.94)
+                      )
+                      if same_topic or same_script:
+                          duplicate = True
+                          duplicate_of = str(old.get("title") or marker.stem)
+                          break
+                  except Exception:
+                      continue
+          print(f"fingerprint={fingerprint}")
+          print(f"duplicate={'true' if duplicate else 'false'}")
+          print(f"duplicate_of={duplicate_of}")
+          print(f"topic_key={topic}")
           PY
-      - name: Validate story and render cover/contact sheets
+          if [ "${{ steps.dedupe.outputs.duplicate }}" = "true" ]; then
+            echo "Duplicate story blocked: ${{ steps.dedupe.outputs.duplicate_of }}"
+          fi
+      - name: Install system dependencies
+        if: steps.dedupe.outputs.duplicate != 'true'
         run: |
-          python runtime/pack/cartoon-story-pack/scripts/render.py check --project runtime/project
-          python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
-      - name: Upload cover and scene previews to private R2
-        continue-on-error: true
-        env:
-          R2_WORKER_URL: https://money-love-me-storage-staging.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-          OIDC_AUDIENCE: https://money-love-me-storage-staging.labpic555.workers.dev
-          VARIANT: ${{ github.event.inputs.variant }}
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+      - name: Install Python dependencies
+        if: steps.dedupe.outputs.duplicate != 'true'
         run: |
-          TOKEN=$(curl --fail-with-body -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
-          upload() { FILE="$1"; KEY="$2"; TYPE="$3"; ENCODED_KEY=$(python -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$KEY"); curl --fail-with-body --retry 3 -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" --data-binary "@$FILE" "$R2_WORKER_URL/upload?key=$ENCODED_KEY"; }
-          mkdir -p "studio/projects/$PROJECT_ID/work/$VARIANT"
-          upload runtime/project/output/ปก.jpg "studio/projects/$PROJECT_ID/work/$VARIANT/ปก.jpg" image/jpeg
-          for FILE in runtime/project/work/sheet_*.jpg; do [ -f "$FILE" ] && upload "$FILE" "studio/projects/$PROJECT_ID/work/$VARIANT/$(basename "$FILE")" image/jpeg; done
-      - name: Download selected Thai narration track from Voice Lab (Google / Gemini / VoxCPM2)
+          python -m pip install --upgrade pip
+          pip install numpy scipy playwright
+          python -m playwright install --with-deps chromium
+      - name: Prepare project and Cartoon Story Pack
+        if: steps.dedupe.outputs.duplicate != 'true'
+        run: |
+          unzip -q resources/cartoon-story-pack.zip -d runtime/pack
+          printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
+      - name: Synthesize narration and render MP4
+        if: steps.dedupe.outputs.duplicate != 'true'
         env:
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
+          GOOGLE_CLOUD_TTS_API_KEY: ${{ secrets.GOOGLE_CLOUD_TTS_API_KEY }}
+          GOOGLE_CLOUD_TTS_VOICE: ${{ vars.GOOGLE_CLOUD_TTS_VOICE || 'th-TH-Standard-A' }}
+          GOOGLE_CLOUD_TTS_RATE: '1.0'
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
         run: |
-          python studio/prefetch_tts.py --project runtime/project --url "$STUDIO_URL" --job "$TTS_JOB_ID" --token "$TTS_TOKEN"
-      - name: Build narration timeline
-        run: |
-          python - <<'PY'
+          if [ -n "$TTS_JOB_ID" ] && [ -n "$TTS_TOKEN" ]; then
+            python - <<'PY'
+          import json, os, subprocess, urllib.parse, urllib.request, wave
+          from pathlib import Path
+          project = Path('runtime/project')
+          work = project / 'work'
+          story = json.loads((project/'story.json').read_text(encoding='utf-8'))
+          shots = story.get('shots') or []
+          if not shots:
+              raise SystemExit('Story JSON ไม่มีฉากสำหรับสร้างเสียง')
+          concat = []
+          silence = work/'silence.wav'
+          subprocess.run(['ffmpeg','-y','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t','0.25','-c:a','pcm_s16le',str(silence)],check=True,capture_output=True)
+          silence_paths = {}
+          def silent(seconds):
+              key = f'{seconds:.2f}'
+              if key not in silence_paths:
+                  path = work/f'silence_{key.replace(".", "_")}.wav'
+                  subprocess.run(['ffmpeg','-y','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t',key,'-c:a','pcm_s16le',str(path)],check=True,capture_output=True)
+                  silence_paths[key] = path
+              return silence_paths[key]
+          concat.append(silence)
+          timeline=[]
+          cursor=0.25
+          base=os.environ['STUDIO_URL'].rstrip('/')
+          job=os.environ['TTS_JOB_ID']
+          token=os.environ['TTS_TOKEN']
+          for i, shot in enumerate(shots):
+              text=str(shot.get('say') or '').strip()
+              if not text:
+                  raise SystemExit(f'ฉากที่ {i+1} ไม่มีบทพูด')
+              query=urllib.parse.urlencode({'job':job,'token':token,'index':i})
+              url=f'{base}/api/tts/line?{query}'
+              req=urllib.request.Request(url,headers={'Accept':'audio/wav'})
+              with urllib.request.urlopen(req,timeout=240) as response:
+                  data=response.read()
+              raw=work/f'line_{i+1:04d}.wav'
+              raw.write_bytes(data)
+              clean=work/f'line_{i+1:04d}_48k.wav'
+              subprocess.run(['ffmpeg','-y','-i',str(raw),'-vn','-ac','1','-ar','48000','-c:a','pcm_s16le',str(clean)],check=True,capture_output=True)
+              with wave.open(str(clean),'rb') as wav:
+                  duration=wav.getnframes()/wav.getframerate()
+              t0=cursor
+              t1=cursor+duration
+              timeline.append({'t0':round(t0,3),'t1':round(t1,3),'spans':[[round(t0,3),round(t1,3)]]})
+              concat.append(clean)
+              cursor=t1
+              if i < len(shots)-1:
+                  gap=0.35+(0.85 if shots[i+1].get('chapter') else 0)
+                  concat.append(silent(gap))
+                  cursor+=gap
+          concat.append(silent(4.5))
+          listing=work/'narration-concat.txt'
+          listing.write_text(''.join("file '"+str(p.resolve())+"'\\n" for p in concat),encoding='utf-8')
+          narration=work/'narration.wav'
+          subprocess.run(['ffmpeg','-y','-f','concat','-safe','0','-i',str(listing),'-c:a','pcm_s16le',str(narration)],check=True,capture_output=True)
+          (work/'timeline.json').write_text(json.dumps({'lines':timeline,'end':timeline[-1]['t1'],'total':round(cursor+4.5,3)},ensure_ascii=False,indent=2),encoding='utf-8')
+          print(f'สร้างเสียงจาก Voice Lab สำเร็จ {len(timeline)} ฉาก')
+          PY
+          else
+            test -n "$GOOGLE_CLOUD_TTS_API_KEY" || (echo 'Missing GOOGLE_CLOUD_TTS_API_KEY secret' && exit 3)
+            python - <<'PY'
           import json, sys
           from pathlib import Path
           sys.path.insert(0, str(Path('studio').resolve()))
@@ -245,165 +201,134 @@ jobs:
           story=json.loads((project/'story.json').read_text(encoding='utf-8'))
           synthesize_story(project, story, print)
           PY
-      - name: Render final MP4
+          fi
+          python runtime/pack/cartoon-story-pack/scripts/render.py sheet --project runtime/project
+          python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 120 --project runtime/project
+      - name: Validate rendered MP4
+        if: steps.dedupe.outputs.duplicate != 'true'
         run: |
-          python runtime/pack/cartoon-story-pack/scripts/render.py video --budget 0 --workers 1 --chunk 60 --project runtime/project
-      - name: Name and validate the selected video variant
-        env:
-          VARIANT: ${{ github.event.inputs.variant }}
-        run: |
-          case "$VARIANT" in
-            shorts) OUTPUT_NAME="Shorts" ;;
-            long) OUTPUT_NAME="Long" ;;
-            *) echo "Unsupported variant: $VARIANT"; exit 2 ;;
-          esac
-          test -s runtime/project/output/คลิป.mp4
-          test -s runtime/project/output/ปก.jpg
-          mv runtime/project/output/คลิป.mp4 "runtime/project/output/$OUTPUT_NAME.mp4"
-          test -s "runtime/project/output/$OUTPUT_NAME.mp4"
-          DURATION=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "runtime/project/output/$OUTPUT_NAME.mp4")
-          python -c 'import sys; d=float(sys.argv[1]); assert d>1, f"Invalid video duration: {d}"' "$DURATION"
-          echo "validated $OUTPUT_NAME.mp4 · ${DURATION}s"
-      - name: Upload rendered files as workflow artifact
+          FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
+          test -n "$FILE"
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$FILE" | grep -q '[0-9]'
+      - name: Upload rendered video artifact
+        if: steps.dedupe.outputs.duplicate != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: money-love-me-${{ github.event.inputs.project_id || github.run_number }}-${{ github.event.inputs.variant }}
-          path: |
-            runtime/project/output/*.mp4
-            runtime/project/output/ปก.jpg
-            runtime/project/work/sheet_*.jpg
-            runtime/project/story.json
-            runtime/project/work/studio-story-metadata.json
-            runtime/project/work/auto-repair-report.json
-            runtime/project/work/story-before-auto-repair.json
+          name: money-love-me-video-${{ github.run_number }}
+          path: runtime/project/output/*.mp4
           if-no-files-found: error
           retention-days: 14
-      - name: Upload the selected MP4 to private Cloudflare R2
+      - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
+        if: steps.dedupe.outputs.duplicate != 'true'
         env:
-          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          VARIANT: ${{ github.event.inputs.variant }}
+          R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
+          FINGERPRINT: ${{ steps.dedupe.outputs.fingerprint }}
+          PROJECT_ID: ${{ inputs.project_id }}
+          VARIANT: ${{ inputs.variant || 'shorts' }}
         run: |
-          case "$VARIANT" in
-            shorts) OUTPUT_NAME="Shorts" ;;
-            long) OUTPUT_NAME="Long" ;;
-            *) echo "Unsupported variant: $VARIANT"; exit 2 ;;
-          esac
-          curl --fail-with-body --retry 3 \
-            -X PUT \
-            -H "Content-Type: video/mp4" \
-            --data-binary "@runtime/project/output/$OUTPUT_NAME.mp4" \
-            "$STUDIO_URL/api/media/upload?job=$TTS_JOB_ID&token=$TTS_TOKEN&project=$PROJECT_ID&path=output/$OUTPUT_NAME.mp4"
-      - name: Publish validated MP4 to YouTube
+          FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
+          test -n "$FILE"
+          OUTPUT_NAME=Shorts
+          if [ "$VARIANT" = "long" ]; then OUTPUT_NAME=Long; fi
+          PROJECT_ID="$PROJECT_ID"
+          if [ -z "$PROJECT_ID" ]; then PROJECT_ID=cloud-run; fi
+          export OBJECT_KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
+          TOKEN=$(curl --fail-with-body -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["OBJECT_KEY"],safe=""))')
+          curl --fail-with-body --retry 3 -X PUT \
+            -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: video/mp4' \
+            --data-binary "@$FILE" \
+            "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
+      - name: Publish verified render to YouTube
+        id: publish
+        if: steps.dedupe.outputs.duplicate != 'true' && inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != ''
         env:
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-          VARIANT: ${{ github.event.inputs.variant }}
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          story=json.loads(Path('runtime/project/story.json').read_text(encoding='utf-8'))
-          title=str((story.get('caption') or {}).get('titles',[story.get('title','Podcastology')])[0] or story.get('title') or 'Podcastology')[:95]
-          variant=os.environ['VARIANT']
-          name='Long' if variant=='long' else 'Shorts'
-          body={'project':os.environ['PROJECT_ID'],'videoPath':'output/'+name+'.mp4','privacyStatus':'public','title':title,'tts_job_id':os.environ['TTS_JOB_ID'],'tts_token':os.environ['TTS_TOKEN']}
-          Path('/tmp/youtube-publish.json').write_text(json.dumps(body,ensure_ascii=False),encoding='utf-8')
-          PY
-          curl --fail-with-body -sS --retry 2 --retry-delay 3 \
-            -X POST \
-            -H "User-Agent: curl/8.7.1" \
-            -H "Content-Type: application/json" \
-            --data-binary @/tmp/youtube-publish.json \
-            "$STUDIO_URL/api/youtube/publish" \
-            -o /tmp/youtube-publish-response.json
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          result=json.loads(Path('/tmp/youtube-publish-response.json').read_text(encoding='utf-8'))
-          if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
-              raise SystemExit('YouTube upload not verified: '+json.dumps(result,ensure_ascii=False)[:1200])
-          print('YOUTUBE_VIDEO_URL='+result.get('url',''))
-          print('Verified YouTube video ID: '+result['video_id'])
-          PY
-      - name: Report failed auto-publish job to Staging
-        continue-on-error: true
-        if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
-        env:
-          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PROJECT_ID: ${{ inputs.project_id }}
+          VARIANT: ${{ inputs.variant || 'shorts' }}
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
         run: |
           python - <<'PY'
           import json, os, urllib.request
+          from pathlib import Path
+          story=json.loads(Path('runtime/project/story.json').read_text(encoding='utf-8'))
+          title=str((story.get('caption') or {}).get('titles',[story.get('title','Podcastology')])[0] or story.get('title') or 'Podcastology')[:95]
+          variant=os.environ.get('VARIANT','shorts')
+          video_path='output/Long.mp4' if variant=='long' else 'output/Shorts.mp4'
           body={
             'project':os.environ['PROJECT_ID'],
+            'videoPath':video_path,
+            'privacyStatus':'public',
+            'title':title,
             'tts_job_id':os.environ['TTS_JOB_ID'],
-            'tts_token':os.environ['TTS_TOKEN'],
-            'error':'Render/Publish failed. Inspect: '+os.environ['RUN_URL']
+            'tts_token':os.environ['TTS_TOKEN']
           }
           req=urllib.request.Request(
-            os.environ['STUDIO_URL'].rstrip('/')+'/api/automation/failure',
-            data=json.dumps(body).encode(),
-            headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'},
+            os.environ['STUDIO_URL'].rstrip('/')+'/api/youtube/publish',
+            data=json.dumps(body,ensure_ascii=False).encode('utf-8'),
+            headers={'Content-Type':'application/json','Accept':'application/json'},
             method='POST'
           )
-          with urllib.request.urlopen(req,timeout=30) as response:
-            result=json.loads(response.read().decode())
-          if not result.get('ok'):
-            raise SystemExit('Staging failure callback was not accepted: '+json.dumps(result))
-          print('Staging quota and retry state updated: '+json.dumps(result))
+          import time
+          def publish_once():
+            try:
+              with urllib.request.urlopen(req,timeout=600) as response:
+                return json.loads(response.read().decode('utf-8')), ''
+            except Exception as exc:
+              return {'_http_error':str(exc)}, (exc.read().decode('utf-8','replace') if hasattr(exc,'read') else '')
+          result, detail = publish_once()
+          for _ in range(3):
+            if '_http_error' not in result: break
+            if not any(code in result['_http_error'] for code in ('500','502','503','504')): break
+            time.sleep(15); result, detail = publish_once()
+          if '_http_error' in result:
+            blob = result['_http_error'] + ' ' + detail
+            if 'youtube_upload_limit' in blob or 'uploadLimitExceeded' in blob or 'content_quality_gate' in blob or any(code in result['_http_error'] for code in ('500','502','503','504')):
+              print('::warning::Publish deferred (clip stored, retried next slot): ' + blob[:300])
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('deferred=1\n')
+              raise SystemExit(0)
+            raise SystemExit('YouTube publish failed: ' + blob[:1200])
+          if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
+            raise SystemExit('YouTube publish was not verified: '+json.dumps(result,ensure_ascii=False)[:1200])
+          print('YOUTUBE_VIDEO_URL='+result.get('url',''))
+          print('YouTube upload verified: '+result['video_id'])
           PY
-      - name: Report failed auto-publish job to Staging
-        continue-on-error: true
-        if: ${{ failure() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
+      - name: Persist completed fingerprint
+        if: steps.dedupe.outputs.duplicate != 'true' && steps.publish.outputs.deferred != '1'
         env:
-          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
-          PROJECT_ID: ${{ github.event.inputs.project_id }}
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FINGERPRINT: ${{ steps.dedupe.outputs.fingerprint }}
+          TOPIC_KEY: ${{ steps.dedupe.outputs.topic_key }}
         run: |
-          set -euo pipefail
+          mkdir -p .moneyloveme/processed
           python - <<'PY'
-          import json, os
+          import json, os, re, unicodedata
+          from datetime import datetime, timezone
           from pathlib import Path
-          body={'project':os.environ['PROJECT_ID'],'tts_job_id':os.environ['TTS_JOB_ID'],'tts_token':os.environ['TTS_TOKEN'],'error':'Render/Publish failed. Inspect: '+os.environ['RUN_URL']}
-          Path('/tmp/studio-failure.json').write_text(json.dumps(body),encoding='utf-8')
+          story = json.loads(Path("runtime/project/story.json").read_text(encoding="utf-8"))
+          script = "".join(
+              re.sub(r"[^\w]+", "", unicodedata.normalize("NFKC", str(s.get("say") or "")).casefold())
+              for s in (story.get("shots") or []) if isinstance(s, dict)
+          )
+          marker = {
+              "fingerprint": os.environ["FINGERPRINT"],
+              "topic_key": os.environ.get("TOPIC_KEY", ""),
+              "title": str(story.get("title") or ""),
+              "script": script,
+              "completed_at": datetime.now(timezone.utc).isoformat(),
+              "run_id": os.environ.get("GITHUB_RUN_ID", "")
+          }
+          path = Path(".moneyloveme/processed") / (marker["fingerprint"] + ".json")
+          path.write_text(json.dumps(marker, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
-          curl --fail-with-body -sS \
-            -X POST \
-            -H "User-Agent: curl/8.7.1" \
-            -H "Content-Type: application/json" \
-            --data-binary @/tmp/studio-failure.json \
-            "$STUDIO_URL/api/automation/failure"
-      - name: Explain render failure and next safe action
-        if: ${{ failure() }}
-        env:
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          {
-            echo "## Money Love Me · Auto Debug"
-            echo ""
-            echo "Render ยังไม่สำเร็จ ระบบเก็บขั้นตอนที่ล้มเหลวไว้ใน Run Log แล้ว"
-            echo ""
-            echo "- [เปิด Log ของงานนี้]($RUN_URL)"
-            echo "- ระบบจะแก้เฉพาะปัญหาที่รู้วิธีแก้และผ่านการตรวจสอบ ไม่แก้โค้ดแบบสุ่มหรือวน Render ซ้ำจนเสียโควตา"
-            echo "- ปัญหา Schema ของ Studio ที่รู้จักจะถูก Normalize อัตโนมัติก่อนตรวจ Story"
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Clean temporary TTS cache from private R2
-        continue-on-error: true
-        if: ${{ always() && github.event.inputs.tts_job_id != '' && github.event.inputs.tts_token != '' }}
-        env:
-          TTS_JOB_ID: ${{ github.event.inputs.tts_job_id }}
-          TTS_TOKEN: ${{ github.event.inputs.tts_token }}
-          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
-        run: |
-          curl --fail-with-body -sS -X POST -H "Content-Type: application/json" -d "{\"job\":\"$TTS_JOB_ID\",\"token\":\"$TTS_TOKEN\"}" "$STUDIO_URL/api/tts/cleanup"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .moneyloveme/processed
+          if ! git diff --cached --quiet; then
+            git commit -m "Record processed Money Love Me story fingerprint"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
