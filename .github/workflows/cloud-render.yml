@@ -186,7 +186,17 @@ jobs:
           listing=work/'narration-concat.txt'
           listing.write_text(''.join("file '"+str(p.resolve())+"'\\n" for p in concat),encoding='utf-8')
           narration=work/'narration.wav'
-          subprocess.run(['ffmpeg','-y','-f','concat','-safe','0','-i',str(listing),'-c:a','pcm_s16le',str(narration)],check=True,capture_output=True)
+          with wave.open(str(narration),'wb') as out:
+              params=None
+              for part in concat:
+                  with wave.open(str(part),'rb') as src:
+                      cur=(src.getnchannels(),src.getsampwidth(),src.getframerate())
+                      if params is None:
+                          params=cur
+                          out.setnchannels(cur[0]); out.setsampwidth(cur[1]); out.setframerate(cur[2])
+                      elif cur!=params:
+                          raise SystemExit(f'รูปแบบเสียงไม่ตรงกัน: {part} {cur} != {params}')
+                      out.writeframes(src.readframes(src.getnframes()))
           (work/'timeline.json').write_text(json.dumps({'lines':timeline,'end':timeline[-1]['t1'],'total':round(cursor+4.5,3)},ensure_ascii=False,indent=2),encoding='utf-8')
           print(f'สร้างเสียงจาก Voice Lab สำเร็จ {len(timeline)} ฉาก')
           PY
