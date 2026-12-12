@@ -109,7 +109,7 @@ jobs:
         if: steps.dedupe.outputs.duplicate != 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fonts-thai-tlwg
       - name: Install Python dependencies
         if: steps.dedupe.outputs.duplicate != 'true'
         run: |
