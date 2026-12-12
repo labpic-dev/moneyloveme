@@ -90,7 +90,7 @@ jobs:
               text=str(shot.get('line') or shot.get('say') or '').strip()
               if not text: raise SystemExit(f'ฉากที่ {i+1} ไม่มีบทพูด')
               query=urllib.parse.urlencode({'job':job,'token':token,'index':i})
-              req=urllib.request.Request(f'{base}/api/tts/line?{query}',headers={'Accept':'audio/wav'})
+              req=urllib.request.Request(f'{base}/api/tts/line?{query}',headers={'Accept':'audio/wav','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'})
               with urllib.request.urlopen(req,timeout=240) as response: data=response.read()
               raw=voice/f'{i+1:02d}.raw'; raw.write_bytes(data)
               subprocess.run(['ffmpeg','-y','-i',str(raw),'-vn','-ac','1','-ar','48000','-c:a','pcm_s16le',str(voice/f'{i+1:02d}.wav')],check=True,capture_output=True)
