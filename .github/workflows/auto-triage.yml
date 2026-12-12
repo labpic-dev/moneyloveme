@@ -1,0 +1,45 @@
+name: Auto triage
+on:
+  workflow_run:
+    workflows: ["Money Love Me Studio Cloud Render", "Money Love Me Faceless Render", "Money Love Me Staging Auto Publisher"]
+    types: [completed]
+permissions:
+  contents: read
+  issues: write
+  actions: read
+jobs:
+  triage:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect failure facts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -uo pipefail
+          gh run view "$RUN_ID" --json name,conclusion,headBranch,url,jobs > triage.json
+          python3 - <<'PY' > body.md
+          import json
+          d=json.load(open('triage.json'))
+          print(f"# {d['name']} failed")
+          print(f"branch: `{d['headBranch']}`")
+          print(f"run: {d['url']}")
+          print()
+          for j in d.get('jobs') or []:
+              bad=[s['name'] for s in j.get('steps') or [] if s.get('conclusion')=='failure']
+              if bad: print(f"- job `{j['name']}`: " + ", ".join(bad))
+          print()
+          print("## Last failed log lines")
+          print("```")
+          PY
+          gh run view "$RUN_ID" --log-failed 2>/dev/null | tail -60 >> body.md || echo "(no log)" >> body.md
+          echo '```' >> body.md
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          title=$(head -1 body.md | sed 's/^# //')
+          num=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then gh issue comment "$num" --body-file body.md; else gh issue create --title "$title" --body-file body.md; fi
