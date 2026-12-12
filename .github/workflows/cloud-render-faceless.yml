@@ -117,8 +117,8 @@ jobs:
       - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
         if: inputs.project_id != ''
         env:
-          R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
-          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
+          R2_WORKER_URL: https://money-love-me-storage-staging.labpic555.workers.dev
+          OIDC_AUDIENCE: https://money-love-me-storage-staging.labpic555.workers.dev
           PROJECT_ID: ${{ inputs.project_id }}
           VARIANT: ${{ inputs.variant || 'shorts' }}
         run: |
