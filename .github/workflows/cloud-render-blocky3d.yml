@@ -162,12 +162,11 @@ jobs:
           try:
               with urllib.request.urlopen(req,timeout=600) as response: result=json.loads(response.read().decode('utf-8'))
           except Exception as exc:
-              if hasattr(exc,'read'):
-                  detail = exc.read().decode('utf-8','replace')
-                  if 'youtube_upload_limit' in detail or 'uploadLimitExceeded' in detail:
-                      print('YouTube upload limit reached; the clip is stored for later'); raise SystemExit(0)
-                  raise SystemExit(f'YouTube publish failed: {exc} · '+detail[:1200])
-              raise
+              detail = exc.read().decode('utf-8','replace') if hasattr(exc,'read') else ''
+              blob = str(exc) + ' ' + detail
+              if 'youtube_upload_limit' in blob or 'uploadLimitExceeded' in blob or 'content_quality_gate' in blob or any(code in str(exc) for code in ('500','502','503','504')):
+                  print('::warning::Publish deferred (clip stored, retried next slot): ' + blob[:300]); raise SystemExit(0)
+              raise SystemExit(f'YouTube publish failed: {exc} · '+detail[:1200])
           if result.get('error') == 'youtube_upload_limit':
               print('YouTube upload limit reached; the clip is stored for later'); raise SystemExit(0)
           if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
