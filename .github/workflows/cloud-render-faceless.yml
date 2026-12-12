@@ -114,6 +114,28 @@ jobs:
           path: ~/faceless-shorts/cloud-${{ github.run_number }}/renders/*.mp4
           if-no-files-found: error
           retention-days: 14
+      - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
+        if: inputs.project_id != ''
+        env:
+          R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
+          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
+          PROJECT_ID: ${{ inputs.project_id }}
+          VARIANT: ${{ inputs.variant || 'shorts' }}
+        run: |
+          FILE=$(find ~/faceless-shorts/cloud-${{ github.run_number }}/renders -maxdepth 1 -name '*.mp4' -print -quit)
+          test -n "$FILE"
+          OUTPUT_NAME=Shorts
+          if [ "$VARIANT" = "long" ]; then OUTPUT_NAME=Long; fi
+          export OBJECT_KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
+          TOKEN=$(curl --fail-with-body -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["OBJECT_KEY"],safe=""))')
+          curl --fail-with-body --retry 3 -X PUT \
+            -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: video/mp4' \
+            --data-binary "@$FILE" \
+            "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
       - name: Publish verified render to YouTube
         if: inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != ''
         env:
@@ -144,25 +166,3 @@ jobs:
               raise SystemExit('YouTube publish was not verified: ' + json.dumps(result, ensure_ascii=False)[:1200])
           print('YOUTUBE_VIDEO_URL=' + result.get('url', ''))
           PY
-      - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
-        if: inputs.project_id != ''
-        env:
-          R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
-          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
-          PROJECT_ID: ${{ inputs.project_id }}
-          VARIANT: ${{ inputs.variant || 'shorts' }}
-        run: |
-          FILE=$(find ~/faceless-shorts/cloud-${{ github.run_number }}/renders -maxdepth 1 -name '*.mp4' -print -quit)
-          test -n "$FILE"
-          OUTPUT_NAME=Shorts
-          if [ "$VARIANT" = "long" ]; then OUTPUT_NAME=Long; fi
-          export OBJECT_KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
-          TOKEN=$(curl --fail-with-body -sS \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
-          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["OBJECT_KEY"],safe=""))')
-          curl --fail-with-body --retry 3 -X PUT \
-            -H "Authorization: Bearer $TOKEN" \
-            -H 'Content-Type: video/mp4' \
-            --data-binary "@$FILE" \
-            "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
