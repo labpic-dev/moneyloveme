@@ -128,6 +128,13 @@ jobs:
           if old in s:
               s = s.replace(old, "if (!l.speaker || l.speaker === 'narrator') return; if (new Set((ST.shots||[]).map(x=>x.speaker).filter(Boolean)).size < 2) return;", 1)
               p.write_text(s, encoding='utf-8')
+          q = Path('runtime/pack/cartoon-story-pack/film/player.js')
+          t = q.read_text(encoding='utf-8')
+          o = "if (x.isWordLike) { out.push({ s: pre + x.segment }); pre = ''; }"
+          n = "if (x.isWordLike) { const seg = pre + x.segment, isMark = /^[\\u0E31\\u0E34-\\u0E3A\\u0E47-\\u0E4E]/.test(x.segment); if (isMark && out.length) out[out.length - 1].s += seg; else out.push({ s: seg }); pre = ''; }"
+          if o in t:
+              t = t.replace(o, n, 1)
+              q.write_text(t, encoding='utf-8')
           PY
           printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
       - name: Synthesize narration and render MP4
