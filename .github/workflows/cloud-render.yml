@@ -19,6 +19,11 @@ on:
         required: false
         default: shorts
         type: string
+      publish:
+        description: Set false to render into the Studio reserve without publishing
+        required: false
+        default: 'true'
+        type: string
       tts_job_id:
         description: Optional Studio TTS job ID
         required: false
@@ -281,7 +286,7 @@ jobs:
           fi
       - name: Publish verified render to YouTube
         id: publish
-        if: steps.dedupe.outputs.duplicate != 'true' && inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != ''
+        if: steps.dedupe.outputs.duplicate != 'true' && inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != '' && inputs.publish != 'false'
         env:
           STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
           PROJECT_ID: ${{ inputs.project_id }}
@@ -326,6 +331,11 @@ jobs:
             blob = result['_http_error'] + ' ' + detail
             if 'youtube_upload_limit' in blob or 'uploadLimitExceeded' in blob or 'content_quality_gate' in blob or any(code in result['_http_error'] for code in ('500','502','503','504')):
               print('::warning::Publish deferred (clip stored, retried next slot): ' + blob[:300])
+              try:
+                rb=json.dumps({'project':os.environ.get('PROJECT_ID',''),'tts_job_id':os.environ.get('TTS_JOB_ID',''),'tts_token':os.environ.get('TTS_TOKEN',''),'title':title}).encode()
+                rq=urllib.request.Request(os.environ['STUDIO_URL'].rstrip('/')+'/api/automation/reserve',data=rb,headers={'Content-Type':'application/json','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'},method='POST')
+                urllib.request.urlopen(rq,timeout=60); print('queued in the Studio reserve')
+              except Exception as qe: print('reserve queue skipped:',qe)
               with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('deferred=1\n')
               raise SystemExit(0)
             raise SystemExit('YouTube publish failed: ' + blob[:1200])
@@ -335,7 +345,7 @@ jobs:
           print('YouTube upload verified: '+result['video_id'])
           PY
       - name: Persist completed fingerprint
-        if: steps.dedupe.outputs.duplicate != 'true' && steps.publish.outputs.deferred != '1'
+        if: steps.dedupe.outputs.duplicate != 'true' && steps.publish.outputs.deferred != '1' && inputs.publish != 'false'
         env:
           FINGERPRINT: ${{ steps.dedupe.outputs.fingerprint }}
           TOPIC_KEY: ${{ steps.dedupe.outputs.topic_key }}
