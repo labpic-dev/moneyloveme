@@ -184,6 +184,41 @@ jobs:
           }
           GEN
           fi
+          if [ "$STYLE" = "paper-atlas" ]; then
+            cat > "$PROJ/src/shots.js" <<'GEN'
+          import { ctx, W, H, TAU, clamp, lerp, seg, eo, eio, eob } from './core/lib.js';
+          import { L, Wd, T } from './core/timing.js';
+          import * as K from './core/kit.js';
+          const has = (s, a) => a.some((w) => s.includes(w));
+          
+          export function buildShots() {
+            const S = [], CUES = [], add = (o) => (S.push(o), o), cue = (t, type, o = {}) => CUES.push({ t: +t.toFixed(3), type, ...o });
+            const cutAt = (i) => (i === 0 ? 0 : L(i) - 0.08);
+            const lines = T.lines || [];
+            lines.forEach((ln, i) => {
+              const text = String(ln.text || ''), st = cutAt(i);
+              const year = (text.match(/[0-9๐-๙]{3,4}/) || [])[0] || '';
+              const isMap = has(text, ['เมือง', 'ประเทศ', 'เส้นทาง', 'แผนที่', 'อาณาจักร', 'ดินแดน', 'ท่าเรือ', 'ทะเล']);
+              const harborW = has(text, ['เรือ', 'ท่าเรือ', 'ทะเล']);
+              const king = has(text, ['กษัตริย์', 'ราช', 'เจ้า', 'จักรพรรดิ', 'บัญชา']);
+              const time = has(text, ['ปี', 'ศตวรรษ', 'ยุค', 'ต่อมา', 'ก่อน']);
+              add({ id: 'S' + String(i + 1).padStart(2, '0'), at: st, cam: [540, 900], zoom: 0.06, note: text.slice(0, 45),
+                draw(lt, d, t) {
+                  K.parchment(i);
+                  const pop = eob(seg(lt, 0, 0.4));
+                  if (isMap) { K.map({ seed: i }); K.dashedRoute([[200, 1200], [500, 900], [800, 700]], pop); }
+                  if (harborW) K.harbor(t, 600);
+                  if (king) K.seal(880, 380, 0.8 * pop, 'R');
+                  if (year) K.ribbon(year, 540, 260, pop);
+                  else if (time) K.timeline(['อดีต', 'กลาง', 'ปลาย'], 300, 300, 600, pop, -1);
+                  K.label(String(ln.text || '').split(/\s+/).slice(0, 3).join(' '), 540, 1520, 40);
+                } });
+              cue(st, 'whoosh', { gain: 0.4 });
+            });
+            return { shots: S, cues: CUES };
+          }
+          GEN
+          fi
           if [ -n "${TTS_JOB_ID:-}" ] && [ -n "${TTS_TOKEN:-}" ]; then
             curl --fail-with-body -sS "$STUDIO_URL/api/tts/full?job=$TTS_JOB_ID&token=$TTS_TOKEN" -o "$PROJ/data/narration-source.wav"
             bash scripts/py scripts/words.py "$PROJ" --audio "$PROJ/data/narration-source.wav"
