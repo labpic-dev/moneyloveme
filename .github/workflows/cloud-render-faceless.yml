@@ -143,6 +143,47 @@ jobs:
           }
           GEN
           fi
+          if [ "$STYLE" = "stick-story" ]; then
+            cat > "$PROJ/src/shots.js" <<'GEN'
+          import { ctx, W, H, clamp, lerp, seg, eo, eio, eob } from './core/lib.js';
+          import { L, Wd, T } from './core/timing.js';
+          import * as K from './core/kit.js';
+          const { P, GROUND } = K;
+          const has = (s, a) => a.some((w) => s.includes(w));
+          
+          export function buildShots() {
+            const S = [], CUES = [], add = (o) => (S.push(o), o), cue = (t, type, o = {}) => CUES.push({ t: +t.toFixed(3), type, ...o });
+            const cut = (i) => (i === 0 ? 0 : L(i) - 0.08), blink = (t) => ((t % 3.1) < 0.12 ? 1 : 0);
+            const lines = T.lines || []; let step = 0;
+            lines.forEach((ln, i) => {
+              const text = String(ln.text || ''), st = cut(i);
+              const danger = has(text, ['อันตราย', 'ห้าม', 'เสี่ยง', 'ตาย', 'ไฟ', 'มืด', 'กลัว', 'ระวัง', 'ขาด', 'ติด']);
+              const safe = has(text, ['ปลอดภัย', 'ดีแล้ว', 'สำเร็จ', 'ผ่านได้', 'ปลอด']);
+              const water = has(text, ['น้ำ', 'ดื่ม', 'ขวด']);
+              const food = has(text, ['อาหาร', 'กิน', 'กระป๋อง']);
+              const phone = has(text, ['โทร', 'มือถือ', 'ติดต่อ']);
+              const light = has(text, ['ไฟ', 'ฉาย', 'ตะเกียง', 'สว่าง']);
+              const kitchen = has(text, ['ครัว', 'อาหาร', 'น้ำ', 'กิน']);
+              const hall = has(text, ['ประตู', 'ทางเดิน', 'ออกไป', 'หนี']);
+              const isStep = has(text, ['ขั้น', 'ข้อ', 'ครั้งแรก', 'ที่หนึ่ง', 'ก่อนอื่น', 'เริ่ม']);
+              add({ id: 'S' + String(i + 1).padStart(2, '0'), at: st, cam: [540, 1050], zoom: 0.07, note: text.slice(0, 50),
+                draw(lt, d, t) {
+                  if (kitchen) K.kitchen({ night: danger }); else if (hall) K.hallway({ night: danger, openA: 0.4 }); else K.livingRoom({ night: danger, lampOn: !danger });
+                  const mood = danger ? 'scared' : safe ? 'happy' : isStep ? 'determined' : 'calm';
+                  K.person({ glow: danger, x: 450, y: GROUND, h: 840, mood, look: danger ? [-0.2, -0.8] : [0.5, 0.2], blink: blink(t), arms: { L: [-6, 14], R: phone ? [60, 60] : [10, 10] }, hold: phone ? (x, y) => K.phone(x + 12, y - 40, 0.55, true) : undefined });
+                  const pop = eob(seg(lt, 0, 0.35));
+                  if (isStep) { step++; K.stepCard(step, 'ทำตาม', 540, 300, pop); cue(st + 0.15, 'pop', { gain: 0.6 }); }
+                  if (safe) K.check(840, 700, 1.1 * pop); else if (danger) K.cross(840, 700, 1.1 * pop);
+                  if (water) K.bottle(850, GROUND, 1.0 * pop);
+                  if (food) K.can(850, GROUND, 1.0 * pop);
+                  if (light) K.flashlight(180, GROUND - 40, 1.0, true, -0.3);
+                } });
+              cue(st, 'whoosh', { gain: 0.5 });
+            });
+            return { shots: S, cues: CUES };
+          }
+          GEN
+          fi
           if [ -n "${TTS_JOB_ID:-}" ] && [ -n "${TTS_TOKEN:-}" ]; then
             curl --fail-with-body -sS "$STUDIO_URL/api/tts/full?job=$TTS_JOB_ID&token=$TTS_TOKEN" -o "$PROJ/data/narration-source.wav"
             bash scripts/py scripts/words.py "$PROJ" --audio "$PROJ/data/narration-source.wav"
