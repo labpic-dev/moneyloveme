@@ -91,6 +91,9 @@ jobs:
           STYLE: ${{ inputs.style }}
           SCRIPT_JSON: ${{ inputs.script_json }}
           CHROME: /usr/bin/google-chrome
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
         run: |
           set -euo pipefail
           PACK="$GITHUB_WORKSPACE/runtime/pack/faceless-shorts-th"
@@ -140,8 +143,13 @@ jobs:
           }
           GEN
           fi
-          bash scripts/py scripts/voice.py "$PROJ"
-          bash scripts/py scripts/words.py "$PROJ"
+          if [ -n "${TTS_JOB_ID:-}" ] && [ -n "${TTS_TOKEN:-}" ]; then
+            curl --fail-with-body -sS "$STUDIO_URL/api/tts/full?job=$TTS_JOB_ID&token=$TTS_TOKEN" -o "$PROJ/data/narration.wav"
+            bash scripts/py scripts/words.py "$PROJ" --audio "$PROJ/data/narration.wav"
+          else
+            bash scripts/py scripts/voice.py "$PROJ"
+            bash scripts/py scripts/words.py "$PROJ"
+          fi
           cd "$PROJ"
           node tools/capture.mjs check
           node tools/capture.mjs cues
