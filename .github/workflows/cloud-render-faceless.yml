@@ -198,22 +198,31 @@ jobs:
             lines.forEach((ln, i) => {
               const text = String(ln.text || ''), st = cutAt(i);
               const year = (text.match(/[0-9๐-๙]{3,4}/) || [])[0] || '';
-              const isMap = has(text, ['เมือง', 'ประเทศ', 'เส้นทาง', 'แผนที่', 'อาณาจักร', 'ดินแดน', 'ท่าเรือ', 'ทะเล']);
-              const harborW = has(text, ['เรือ', 'ท่าเรือ', 'ทะเล']);
-              const king = has(text, ['กษัตริย์', 'ราช', 'เจ้า', 'จักรพรรดิ', 'บัญชา']);
-              const time = has(text, ['ปี', 'ศตวรรษ', 'ยุค', 'ต่อมา', 'ก่อน']);
+              const water = has(text, ['เรือ', 'ท่าเรือ', 'ทะเล', 'แม่น้ำ', 'น้ำ', 'โขง', 'ลำน้ำ', 'ฝั่ง', 'คลื่น']);
+              const king = has(text, ['กษัตริย์', 'ราช', 'เจ้า', 'จักรพรรดิ', 'บัญชา', 'นาค']);
+              const time = has(text, ['ปี', 'ศตวรรษ', 'ยุค', 'ต่อมา', 'ก่อน', 'นาน']);
+              const sacred = has(text, ['วัด', 'พระ', 'ธุดงค์', 'สวด', 'บูชา', 'ศักดิ์สิทธิ์', 'ตำนาน']);
+              const fear = has(text, ['กลัว', 'น่ากลัว', 'ลึกลับ', 'ปริศนา', 'ซ่อน', 'หาย']);
+              const role = king ? 'king' : sacred ? 'scholar' : water ? 'sailor' : fear ? 'guard' : (i % 3 === 0 ? 'merchant' : i % 3 === 1 ? 'worker' : 'scholar');
+              const key = String(ln.text || '').replace(/\s+/g, ' ').split(' ').slice(0, 2).join(' ').slice(0, 18);
               add({ id: 'S' + String(i + 1).padStart(2, '0'), at: st, cam: [540, 900], zoom: 0.06, note: text.slice(0, 45),
                 draw(lt, d, t) {
-                  K.parchment(i);
                   const pop = eob(seg(lt, 0, 0.4));
-                  if (isMap) { K.map({ seed: i }); K.dashedRoute([[200, 1200], [500, 900], [800, 700]], pop); }
-                  if (harborW) K.harbor(t, 600);
-                  if (king) K.seal(880, 380, 0.8 * pop, 'R');
+                  if (water) K.harbor(t, 600 + Math.sin(t * 0.7) * 60);
+                  else {
+                    K.parchment(i);
+                    K.map({ seed: i });
+                    K.dashedRoute([[200, 1240], [480, 940], [820, 700]], pop);
+                    K.compass(850, 340, 0.42 * pop);
+                  }
+                  K.figure({ x: i % 2 ? 260 : 820, y: 1560, h: 560, role, dir: i % 2 ? 1 : -1, arm: 18 + 12 * Math.sin(t * 1.6), walk: t * 5 });
+                  if (king) K.seal(i % 2 ? 850 : 230, 380, 0.8 * pop, 'น');
                   if (year) K.ribbon(year, 540, 260, pop);
-                  else if (time) K.timeline(['อดีต', 'กลาง', 'ปลาย'], 300, 300, 600, pop, -1);
-                  K.label(String(ln.text || '').split(/\s+/).slice(0, 3).join(' '), 540, 1520, 40);
+                  else if (time) K.timeline(['อดีต', 'กลาง', 'ปลาย'], 300, 300, 600, pop, i % 3);
+                  if (key && key.length > 3) K.slip(key, 540, 420, pop, -0.03, 46);
                 } });
               cue(st, 'whoosh', { gain: 0.4 });
+              if (king) cue(st + 0.35, 'slam', { gain: 0.45 });
             });
             return { shots: S, cues: CUES };
           }
