@@ -99,6 +99,47 @@ jobs:
           bash scripts/new_video.sh "$STYLE" "$NAME"
           PROJ="$HOME/faceless-shorts/$NAME"
           if [ -n "${SCRIPT_JSON:-}" ]; then printf '%s' "$SCRIPT_JSON" > "$PROJ/script.json"; fi
+          if [ "$STYLE" = "inside-out" ]; then
+            cat > "$PROJ/src/shots.js" <<'GEN'
+          import { ctx, C, W, H, clamp, lerp, seg, eo, eio, eob } from './core/lib.js';
+          import { L, Le, Wd, T } from './core/timing.js';
+          import * as K from './core/kit.js';
+          
+          const has = (s, a) => a.some((w) => s.includes(w));
+          
+          export function buildShots() {
+            const S = [], CUES = [];
+            const add = (o) => (S.push(o), o);
+            const cue = (t, type, o = {}) => CUES.push({ t: +t.toFixed(3), type, ...o });
+            const cut = (i) => (i === 0 ? 0 : L(i) - 0.08);
+            const lines = T.lines || [];
+            lines.forEach((ln, i) => {
+              const text = String(ln.text || '');
+              const st = cut(i);
+              const inside = has(text, ['ร่างกาย', 'เลือด', 'สมอง', 'หัวใจ', 'กระเพาะ', 'ท้อง', 'อวัยวะ', 'กระดูก', 'ปอด', 'ผิว', 'เซลล์', 'ภูมิ', 'ออกซิเจน', 'หายใจ', 'นอน']);
+              const danger = has(text, ['อันตราย', 'เสี่ยง', 'ตาย', 'พิษ', 'ผิด', 'ปัญหา', 'ระวัง', 'ห้าม']);
+              const myth = has(text, ['ไม่จริง', 'ผิด', 'เชื่อผิด', 'เท็จ', 'ไม่ใช่']);
+              const timed = has(text, ['ปี', 'วัน', 'ชั่วโมง', 'นาที', 'นาน', 'เวลา']);
+              const fast = has(text, ['เร็ว', 'ช้า', 'ทันที']);
+              add({ id: 'S' + String(i + 1).padStart(2, '0'), at: st, cam: [540, 900], zoom: 0.08, note: text.slice(0, 50),
+                draw(lt) {
+                  if (inside) K.xray(lt); else K.room();
+                  const pop = eob(seg(lt, 0, 0.4));
+                  K.man({ x: 540, y: 1200, s: 1.55, xray: inside, mouth: danger ? 'o' : 'smile', eyes: danger ? 'wide' : 'n', brow: danger ? 0.8 : 0.15, arm: K.ARM.point });
+                  if (myth) K.redX(790, 720, 1.3 * pop);
+                  else if (danger) K.warning(790, 720, 1.2 * pop);
+                  if (timed) K.calendar(290, 780, 1.1 * pop, '?', 'TIME');
+                  if (fast) K.stopwatch(290, 780, 1.1 * pop, lt * 2);
+                  if (has(text, ['หัวใจ', 'เต้น'])) K.heart(290, 960, 1.2 * pop, Math.sin(lt * 6));
+                  if (has(text, ['กระเพาะ', 'กิน', 'อาหาร', 'ท้อง'])) K.stomach(790, 980, 1.1 * pop, Math.abs(Math.sin(lt * 3)));
+                } });
+              cue(st, 'whoosh', { gain: 0.5 });
+              if (myth) cue(st + 0.4, 'slam', { gain: 0.5 });
+            });
+            return { shots: S, cues: CUES };
+          }
+          GEN
+          fi
           bash scripts/py scripts/voice.py "$PROJ"
           bash scripts/py scripts/words.py "$PROJ"
           cd "$PROJ"
