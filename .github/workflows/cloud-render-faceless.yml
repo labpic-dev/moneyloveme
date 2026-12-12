@@ -22,6 +22,14 @@ on:
         required: false
         default: shorts
         type: string
+      tts_job_id:
+        description: Optional Studio TTS job ID for publish authorization
+        required: false
+        type: string
+      tts_token:
+        description: Optional Studio TTS job token for publish authorization
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -46,8 +54,8 @@ jobs:
           python-version: '3.12'
       - name: Install system dependencies
         run: |
-          timeout 300 sudo apt-get update
-          timeout 600 sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
       - name: Cache Whisper model
         uses: actions/cache@v4
         with:
@@ -106,6 +114,36 @@ jobs:
           path: ~/faceless-shorts/cloud-${{ github.run_number }}/renders/*.mp4
           if-no-files-found: error
           retention-days: 14
+      - name: Publish verified render to YouTube
+        if: inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != ''
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          PROJECT_ID: ${{ inputs.project_id }}
+          VARIANT: ${{ inputs.variant || 'shorts' }}
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          proj = Path.home() / f"faceless-shorts/cloud-{os.environ['GITHUB_RUN_NUMBER']}"
+          script = json.loads((proj / 'script.json').read_text(encoding='utf-8')) if (proj / 'script.json').exists() else {}
+          title = str(script.get('title') or 'Podcastology')[:95]
+          variant = os.environ.get('VARIANT', 'shorts')
+          video_path = 'output/Long.mp4' if variant == 'long' else 'output/Shorts.mp4'
+          body = {'project': os.environ['PROJECT_ID'], 'videoPath': video_path, 'privacyStatus': 'public', 'title': title, 'tts_job_id': os.environ['TTS_JOB_ID'], 'tts_token': os.environ['TTS_TOKEN']}
+          req = urllib.request.Request(os.environ['STUDIO_URL'].rstrip('/') + '/api/youtube/publish', data=json.dumps(body, ensure_ascii=False).encode('utf-8'), headers={'Content-Type': 'application/json', 'Accept': 'application/json'}, method='POST')
+          try:
+              with urllib.request.urlopen(req, timeout=600) as response:
+                  result = json.loads(response.read().decode('utf-8'))
+          except Exception as exc:
+              if hasattr(exc, 'read'):
+                  raise SystemExit(f"YouTube publish failed: {exc} · " + exc.read().decode('utf-8', 'replace')[:1200])
+              raise
+          if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
+              raise SystemExit('YouTube publish was not verified: ' + json.dumps(result, ensure_ascii=False)[:1200])
+          print('YOUTUBE_VIDEO_URL=' + result.get('url', ''))
+          PY
       - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
         if: inputs.project_id != ''
         env:
