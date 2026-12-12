@@ -282,7 +282,10 @@ jobs:
                   result = json.loads(response.read().decode('utf-8'))
           except Exception as exc:
               if hasattr(exc, 'read'):
-                  raise SystemExit(f"YouTube publish failed: {exc} · " + exc.read().decode('utf-8', 'replace')[:1200])
+                  detail = exc.read().decode('utf-8', 'replace')
+                  if 'youtube_upload_limit' in detail or 'uploadLimitExceeded' in detail:
+                      print('YouTube upload limit reached; the clip is stored for later'); raise SystemExit(0)
+                  raise SystemExit(f"YouTube publish failed: {exc} · " + detail[:1200])
               raise
           if result.get('error') == 'youtube_upload_limit':
               print('YouTube upload limit reached; the clip is stored for later'); raise SystemExit(0)
