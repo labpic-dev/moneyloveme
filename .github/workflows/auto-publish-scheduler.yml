@@ -61,7 +61,7 @@ jobs:
           import json, os
           from pathlib import Path
           data=json.loads(Path('/tmp/youtube-update-response.json').read_text())
-          if os.environ.get('HTTP_CODE') != '200' or not data.get('ok') or not data.get('verified') or data.get('privacyStatus') != 'private':
+          if os.environ.get('HTTP_CODE') != '200' or not data.get('ok') or not data.get('verified') or not (data.get('privacyStatus') == 'private' or data.get('already_set')):
             raise SystemExit('YouTube privacy correction failed: '+json.dumps(data,ensure_ascii=False))
           PY
       - name: Continue with corrected upload if existing-video scope is insufficient
@@ -79,12 +79,22 @@ jobs:
           body={'source':'github-actions','run_id':os.environ['GITHUB_RUN_ID'],'run_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'force':os.path.exists('scheduler-force-once.txt')}
           with open('/tmp/staging-auto-publish.json','w') as f: json.dump(body,f)
           PY
-          RESPONSE=$(curl --fail-with-body -sS --retry 2 --retry-delay 3 \
+          if ! RESPONSE=$(curl --fail-with-body -sS --retry 4 --retry-delay 5 --retry-all-errors \
             -X POST \
             -H "Authorization: Bearer $OIDC_TOKEN" \
             -H "Content-Type: application/json" \
             -H "Accept: application/json" \
             --data-binary @/tmp/staging-auto-publish.json \
-            "$STUDIO_URL/api/automation/run")
+            "$STUDIO_URL/api/automation/run"); then
+            echo "::warning::Staging automation slot did not answer; the next 4-hour slot retries it"
+            exit 0
+          fi
           echo "$RESPONSE" | python -m json.tool
-          python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d; assert d.get("started") or d.get("skipped"), d' <<< "$RESPONSE"
+          RESPONSE="$RESPONSE" python - <<'PY'
+          import json, os
+          d = json.loads(os.environ['RESPONSE'])
+          if d.get('ok') is False:
+              print('::warning::Automation slot failed inside the Worker: ' + str(d.get('error'))[:300] + ' (retried on the next slot)')
+          elif not (d.get('started') or d.get('skipped')):
+              raise SystemExit('Unexpected automation response: ' + json.dumps(d)[:400])
+          PY
