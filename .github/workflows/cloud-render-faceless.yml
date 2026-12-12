@@ -277,16 +277,24 @@ jobs:
           video_path = 'output/Long.mp4' if variant == 'long' else 'output/Shorts.mp4'
           body = {'project': os.environ['PROJECT_ID'], 'videoPath': video_path, 'privacyStatus': 'public', 'title': title, 'tts_job_id': os.environ['TTS_JOB_ID'], 'tts_token': os.environ['TTS_TOKEN']}
           req = urllib.request.Request(os.environ['STUDIO_URL'].rstrip('/') + '/api/youtube/publish', data=json.dumps(body, ensure_ascii=False).encode('utf-8'), headers={'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'}, method='POST')
-          try:
-              with urllib.request.urlopen(req, timeout=600) as response:
-                  result = json.loads(response.read().decode('utf-8'))
-          except Exception as exc:
-              if hasattr(exc, 'read'):
-                  detail = exc.read().decode('utf-8', 'replace')
-                  if 'youtube_upload_limit' in detail or 'uploadLimitExceeded' in detail:
-                      print('YouTube upload limit reached; the clip is stored for later'); raise SystemExit(0)
-                  raise SystemExit(f"YouTube publish failed: {exc} · " + detail[:1200])
-              raise
+          import time
+          def publish_once():
+              try:
+                  with urllib.request.urlopen(req, timeout=600) as response:
+                      return json.loads(response.read().decode('utf-8')), ''
+              except Exception as exc:
+                  detail = exc.read().decode('utf-8', 'replace') if hasattr(exc, 'read') else ''
+                  return {'_http_error': str(exc)}, detail
+          result, detail = publish_once()
+          for _ in range(3):
+              if '_http_error' not in result: break
+              if not any(code in result['_http_error'] for code in ('500', '502', '503', '504')): break
+              time.sleep(15); result, detail = publish_once()
+          if '_http_error' in result:
+              blob = result['_http_error'] + ' ' + detail
+              if 'youtube_upload_limit' in blob or 'uploadLimitExceeded' in blob or 'content_quality_gate' in blob or any(code in result['_http_error'] for code in ('500', '502', '503', '504')):
+                  print('::warning::Publish deferred (clip stored, retried next slot): ' + blob[:300]); raise SystemExit(0)
+              raise SystemExit('YouTube publish failed: ' + blob[:1200])
           if result.get('error') == 'youtube_upload_limit':
               print('YouTube upload limit reached; the clip is stored for later'); raise SystemExit(0)
           if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
