@@ -164,7 +164,7 @@ jobs:
                   raise SystemExit(f'ฉากที่ {i+1} ไม่มีบทพูด')
               query=urllib.parse.urlencode({'job':job,'token':token,'index':i})
               url=f'{base}/api/tts/line?{query}'
-              req=urllib.request.Request(url,headers={'Accept':'audio/wav'})
+              req=urllib.request.Request(url,headers={'Accept':'audio/wav','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'})
               with urllib.request.urlopen(req,timeout=240) as response:
                   data=response.read()
               raw=work/f'line_{i+1:04d}.wav'
