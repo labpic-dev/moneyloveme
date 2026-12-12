@@ -144,8 +144,8 @@ jobs:
           GEN
           fi
           if [ -n "${TTS_JOB_ID:-}" ] && [ -n "${TTS_TOKEN:-}" ]; then
-            curl --fail-with-body -sS "$STUDIO_URL/api/tts/full?job=$TTS_JOB_ID&token=$TTS_TOKEN" -o "$PROJ/data/narration.wav"
-            bash scripts/py scripts/words.py "$PROJ" --audio "$PROJ/data/narration.wav"
+            curl --fail-with-body -sS "$STUDIO_URL/api/tts/full?job=$TTS_JOB_ID&token=$TTS_TOKEN" -o "$PROJ/data/narration-source.wav"
+            bash scripts/py scripts/words.py "$PROJ" --audio "$PROJ/data/narration-source.wav"
           else
             bash scripts/py scripts/voice.py "$PROJ"
             bash scripts/py scripts/words.py "$PROJ"
