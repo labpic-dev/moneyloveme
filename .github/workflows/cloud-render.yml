@@ -228,14 +228,14 @@ jobs:
           path: runtime/project/output/*.mp4
           if-no-files-found: error
           retention-days: 14
-      - name: Upload video to private Cloudflare R2 through Worker (GitHub OIDC)
+      - name: Upload video to the Studio media store
         if: steps.dedupe.outputs.duplicate != 'true'
         env:
-          R2_WORKER_URL: ${{ vars.R2_WORKER_URL || 'https://money-love-me-storage.labpic555.workers.dev' }}
-          OIDC_AUDIENCE: https://money-love-me-storage.labpic555.workers.dev
-          FINGERPRINT: ${{ steps.dedupe.outputs.fingerprint }}
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
           PROJECT_ID: ${{ inputs.project_id }}
           VARIANT: ${{ inputs.variant || 'shorts' }}
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
         run: |
           FILE=$(find runtime/project/output -maxdepth 1 -name '*.mp4' -print -quit)
           test -n "$FILE"
@@ -243,16 +243,14 @@ jobs:
           if [ "$VARIANT" = "long" ]; then OUTPUT_NAME=Long; fi
           PROJECT_ID="$PROJECT_ID"
           if [ -z "$PROJECT_ID" ]; then PROJECT_ID=cloud-run; fi
-          export OBJECT_KEY="studio/projects/$PROJECT_ID/output/$OUTPUT_NAME.mp4"
-          TOKEN=$(curl --fail-with-body -sS \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OIDC_AUDIENCE" | python -c "import json,sys; print(json.load(sys.stdin)['value'])")
-          ENCODED_KEY=$(python -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["OBJECT_KEY"],safe=""))')
-          curl --fail-with-body --retry 3 -X PUT \
-            -H "Authorization: Bearer $TOKEN" \
-            -H 'Content-Type: video/mp4' \
-            --data-binary "@$FILE" \
-            "$R2_WORKER_URL/upload?key=$ENCODED_KEY"
+          if [ -n "$TTS_JOB_ID" ] && [ -n "$TTS_TOKEN" ]; then
+            curl --fail-with-body --retry 3 -X PUT \
+              -H "Content-Type: video/mp4" \
+              --data-binary "@$FILE" \
+              "$STUDIO_URL/api/media/upload?job=$TTS_JOB_ID&token=$TTS_TOKEN&project=$PROJECT_ID&path=output/$OUTPUT_NAME.mp4"
+          else
+            echo "::warning::No TTS job token; the MP4 stays in the workflow artifact"
+          fi
       - name: Publish verified render to YouTube
         id: publish
         if: steps.dedupe.outputs.duplicate != 'true' && inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != ''
