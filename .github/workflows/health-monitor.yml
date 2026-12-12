@@ -1,0 +1,32 @@
+name: Staging health monitor
+on:
+  schedule:
+    - cron: '30 * * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  issues: write
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe key endpoints
+        id: probe
+        run: |
+          set -uo pipefail
+          fail=0
+          for ep in / /api/status /api/automation/status /api/assistant/suggestions; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "https://moneyloveme-staging.labpic555.workers.dev$ep")
+            echo "$ep -> $code"
+            [ "$code" = "200" ] || fail=$((fail+1))
+          done
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
+      - name: Open an issue when unhealthy
+        if: steps.probe.outputs.fail != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          num=$(gh issue list --state open --search 'in:title "Staging unhealthy"' --json number --jq '.[0].number // empty')
+          body="Probe failed at $(date -u +%FT%TZ). See the run log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ -n "$num" ]; then gh issue comment "$num" --body "$body"; else gh issue create --title "Staging unhealthy" --body "$body"; fi
