@@ -126,7 +126,7 @@ jobs:
           s = p.read_text(encoding='utf-8')
           old = "if (!l.speaker || l.speaker === 'narrator') return;"
           if old in s:
-              s = s.replace(old, "if (!l.speaker || l.speaker === 'narrator' || ST.narration_mode === 'single_narrator') return;", 1)
+              s = s.replace(old, "if (!l.speaker || l.speaker === 'narrator') return; if (new Set((ST.shots||[]).map(x=>x.speaker).filter(Boolean)).size < 2) return;", 1)
               p.write_text(s, encoding='utf-8')
           PY
           printf '{"id":"cloud-run","name":"Cloud Render","topic":"Cloud Render"}' > runtime/project/project.json
