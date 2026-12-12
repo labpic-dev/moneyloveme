@@ -284,6 +284,8 @@ jobs:
               if hasattr(exc, 'read'):
                   raise SystemExit(f"YouTube publish failed: {exc} · " + exc.read().decode('utf-8', 'replace')[:1200])
               raise
+          if result.get('error') == 'youtube_upload_limit':
+              print('YouTube upload limit reached; the clip is stored for later'); raise SystemExit(0)
           if not result.get('ok') or not result.get('verified') or not result.get('video_id'):
               raise SystemExit('YouTube publish was not verified: ' + json.dumps(result, ensure_ascii=False)[:1200])
           print('YOUTUBE_VIDEO_URL=' + result.get('url', ''))
