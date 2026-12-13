@@ -145,6 +145,7 @@ jobs:
              "text(c.map(w => w.s).join(''), 0, 0, size, '#ffffff', { w: 700 });"),
             ("out.push(rest.slice(0, best)); rest = rest.slice(best);",
              "if (best > 1 && rest[best] && rest[best].s.length <= 4 && rest[best - 1].s.length <= 4) best--; out.push(rest.slice(0, best)); rest = rest.slice(best);"),
+            ("cap: { y: 1575, size: 68, max: 940 }", "cap: { y: 1575, size: 56, max: 1010 }"),
             ("for (const part of String(s).split('|')) { for (const x of SEG.segment(part)) { if (cur.trim() && x.isWordLike && tw(cur + x.segment, size, w) > max) { lines.push(cur.trim()); cur = ''; } cur += x.segment; } if (cur.trim()) lines.push(cur.trim()); cur = ''; }",
              "for (const part of String(s).split('|')) { let prev = ''; for (const x of SEG.segment(part)) { if (cur.trim() && x.isWordLike && tw(cur + x.segment, size, w) > max) { if (prev && prev.length <= 4 && x.segment.length <= 4) { cur = cur.slice(0, cur.length - prev.length); lines.push(cur.trim()); cur = prev; } else { lines.push(cur.trim()); cur = ''; } } cur += x.segment; prev = x.segment; } if (cur.trim()) lines.push(cur.trim()); cur = ''; }"),
           ]
