@@ -328,6 +328,8 @@ jobs:
             if '_http_error' not in result: break
             if not any(code in result['_http_error'] for code in ('500','502','503','504')): break
             time.sleep(15); result, detail = publish_once()
+          if result.get('error') == 'manual_render_no_publish':
+            print('Manual render: kept in the Studio library, no YouTube upload'); raise SystemExit(0)
           if '_http_error' in result:
             blob = result['_http_error'] + ' ' + detail
             if 'youtube_upload_limit' in blob or 'uploadLimitExceeded' in blob or 'content_quality_gate' in blob or any(code in result['_http_error'] for code in ('500','502','503','504')):
