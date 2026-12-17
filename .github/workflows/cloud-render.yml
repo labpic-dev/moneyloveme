@@ -381,3 +381,19 @@ jobs:
             git commit -m "Record processed Money Love Me story fingerprint"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+      - name: Report render failure to Studio
+        if: failure() && inputs.tts_job_id != '' && inputs.tts_token != '' && inputs.project_id != ''
+        env:
+          STUDIO_URL: https://moneyloveme-staging.labpic555.workers.dev
+          PROJECT_ID: ${{ inputs.project_id }}
+          TTS_JOB_ID: ${{ inputs.tts_job_id }}
+          TTS_TOKEN: ${{ inputs.tts_token }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          body={'project':os.environ['PROJECT_ID'],'tts_job_id':os.environ['TTS_JOB_ID'],'tts_token':os.environ['TTS_TOKEN'],'error':'render workflow failed · run '+os.environ.get('GITHUB_RUN_ID','')}
+          req=urllib.request.Request(os.environ['STUDIO_URL'].rstrip('/')+'/api/automation/failure',data=json.dumps(body).encode(),headers={'Content-Type':'application/json','User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'},method='POST')
+          try:
+            with urllib.request.urlopen(req,timeout=60) as r: print(r.read().decode()[:300])
+          except Exception as e: print('failure report skipped:',e)
+          PY
