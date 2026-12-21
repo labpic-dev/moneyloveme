@@ -87,15 +87,23 @@ jobs:
           ต้นฉบับ:
           {src}"""
           body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 4096}}).encode()
+                             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192}}).encode()
           req = urllib.request.Request(
               "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + os.environ["GEMINI_API_KEY"],
               data=body, headers={"Content-Type": "application/json"})
           try:
               res = json.load(urllib.request.urlopen(req, timeout=120))
               txt = res["candidates"][0]["content"]["parts"][0]["text"]
-              m = re.search(r"\[.*\]", txt, re.S)
-              new = json.loads(m.group(0))
+              m = re.search(r"\[.*", txt, re.S)
+              raw = (m.group(0) if m else "[]").strip()
+              if raw.startswith("```"):
+                  raw = raw.split("\n", 1)[-1]
+              raw = raw.rstrip("`").strip()
+              try:
+                  new = json.loads(raw)
+              except Exception:
+                  end = raw.rfind("}")
+                  new = json.loads(raw[:end + 1] + "]") if end > 0 else []
               assert len(new) >= 3
               hook, closing = scenes[0], scenes[-1]
               hook["text"] = str(new[0].get("text") or hook["text"]).strip()
@@ -136,7 +144,7 @@ jobs:
           CONCEPTS = {
               "สการ์เล็ตต์": "scarlett", "โจแฮนสัน": "johansson", "นักแสดง": "actor", "ดารา": "actress",
               "ผู้กำกับ": "director", "ภาพยนตร์": "film", "หนัง": "movie", "รอบปฐมทัศน์": "premiere",
-              "อวกาศ": "space", "ดาว": "star", "กล้องโทรทรรศน์": "telescope", "นาซา": "nasa",
+              "อวกาศ": "space", "กล้องโทรทรรศน์": "telescope", "นาซา": "nasa",
               "อียิปต์": "egypt", "มัมมี่": "mummy", "พีระมิด": "pyramid", "ฟาโรห์": "pharaoh",
               "โบราณคดี": "archaeolog", "ขุด": "excavat", "สุสาน": "tomb", "ลักซอร์": "luxor",
               "ประวัติศาสตร์": "history", "โบราณ": "ancient", "คดี": "crime", "ตำรวจ": "police",
@@ -150,8 +158,8 @@ jobs:
           }
           d = json.loads(Path("story.json").read_text())
           fallback = [q.strip() for q in os.environ.get("QUERIES", "").split() if q.strip()]
-          m = re.search(r"https?://\S+", " ".join(str(x) for x in d.get("sources") or []))
-          news_url = m.group(0) if m else ""
+          urls = re.findall(r"https?://\S+", " ".join(str(x) for x in d.get("sources") or []))
+          news_url = next((u for u in urls if "bing.com" not in u), urls[-1] if urls else "")
           for i, sc in enumerate(d.get("scenes") or [], 1):
               text = str(sc.get("text", "")) + " " + str(sc.get("caption", ""))
               words = sorted({en for th, en in CONCEPTS.items() if th in text})
@@ -197,7 +205,7 @@ jobs:
           CONCEPTS = {
               "สการ์เล็ตต์": "scarlett", "โจแฮนสัน": "johansson", "นักแสดง": "actor", "ดารา": "actress",
               "ผู้กำกับ": "director", "ภาพยนตร์": "film", "หนัง": "movie", "รอบปฐมทัศน์": "premiere",
-              "อวกาศ": "space", "ดาว": "star", "กล้องโทรทรรศน์": "telescope", "นาซา": "nasa",
+              "อวกาศ": "space", "กล้องโทรทรรศน์": "telescope", "นาซา": "nasa",
               "อียิปต์": "egypt", "มัมมี่": "mummy", "พีระมิด": "pyramid", "ฟาโรห์": "pharaoh",
               "โบราณคดี": "archaeolog", "ขุด": "excavat", "สุสาน": "tomb", "ลักซอร์": "luxor",
               "ประวัติศาสตร์": "history", "โบราณ": "ancient", "คดี": "crime", "ตำรวจ": "police",
