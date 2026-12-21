@@ -63,7 +63,7 @@ jobs:
         run: |
           cd work
           python3 - <<'PY'
-          import json, os, re, urllib.request
+          import json, os, re, time, urllib.request
           from pathlib import Path
 
           d = json.loads(Path("story.json").read_text())
