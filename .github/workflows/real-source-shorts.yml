@@ -64,12 +64,20 @@ jobs:
           cd work
           python3 ../skill/real-source-shorts/scripts/fetch_real_photos.py \
             --queries $QUERIES --out-dir assets --sleep 1.5
-      - name: Assign photos and narration audio
+      - name: Assign photos and narration audio (My Voice · VoxCPM2)
         run: |
           cd work
           python3 - <<'PY'
-          import asyncio, json, os, time
+          import base64, json, re, subprocess, time, urllib.request
           from pathlib import Path
+
+          VOXCPM_URL = "https://voxcpm-chat-tts.labpic555.workers.dev/mcp"
+          INSTRUCTIONS = {
+              "hook": "เปิดเรื่องด้วยน้ำเสียงชวนสงสัย กังวาน ชัดถ้อยชัดคำ",
+              "body": "เล่าแบบสารคดีต่อเนื่อง เว้นจังหวะเป็นธรรมชาติ น้ำเสียงจริงใจ",
+              "closing": "ปิดท้ายด้วยน้ำเสียงอบอุ่นจริงใจ ชวนติดตาม",
+          }
+
           d = json.loads(Path("story.json").read_text())
           imgs = sorted(str(p) for p in Path("assets").glob("img_*.jpg"))
           for i, sc in enumerate(d.get("scenes") or []):
@@ -77,25 +85,71 @@ jobs:
                   sc["image"] = imgs[i % len(imgs)]
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           print("images:", imgs)
-          async def tts(text, out):
-              import edge_tts
+
+          def my_voice(text, out, instruction):
+              args = {"text": text, "voice_instruction": instruction, "clone_mode": "hifi",
+                      "cfg_value": 2.0, "inference_steps": 10, "normalize_text": True, "denoise": False}
+              body = json.dumps({"jsonrpc": "2.0", "id": "tts", "method": "tools/call",
+                                 "params": {"name": "generate_thai_speech", "arguments": args}}).encode()
+              req = urllib.request.Request(VOXCPM_URL, data=body,
+                  headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+              res = json.load(urllib.request.urlopen(req, timeout=300))
+              content = (res.get("result") or {}).get("content") or []
+              audio = next((c for c in content if c.get("type") == "audio"), None)
+              if not audio or not audio.get("data"):
+                  raise RuntimeError("no audio in VoxCPM response: " + json.dumps(res)[:300])
+              Path(out).write_bytes(base64.b64decode(audio["data"]))
+
+          def segments(text, limit=1100):
+              out, cur = [], ""
+              for s in [x for x in re.split(r"(?<=[.!?…])\s*", text) if x]:
+                  while len(s) > limit:
+                      if cur:
+                          out.append(cur); cur = ""
+                      out.append(s[:limit]); s = s[limit:]
+                  if cur and len(cur) + len(s) + 1 > limit:
+                      out.append(cur); cur = s
+                  else:
+                      cur = (cur + " " + s).strip()
+              if cur:
+                  out.append(cur)
+              return out or [text]
+
+          def synth(text, out, instruction):
+              parts = segments(text)
+              if len(parts) == 1:
+                  my_voice(parts[0], out, instruction)
+                  return
+              files = []
+              for j, part in enumerate(parts):
+                  f = f"{out}.{j}.mp3"
+                  my_voice(part, f, instruction)
+                  files.append(f)
+              with open(out + ".txt", "w") as fh:
+                  for f in files:
+                      fh.write("file '%s'\n" % Path(f).resolve())
+              subprocess.check_call(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0",
+                                     "-i", out + ".txt", "-c", "copy", out])
+
+          for i, sc in enumerate(d.get("scenes") or [], 1):
+              text = str(sc.get("text") or sc.get("narration") or "").strip()
+              if not text:
+                  continue
+              out = f"assets/vo_{i:02d}.mp3"
+              beat = str(sc.get("beat") or "body")
+              instruction = INSTRUCTIONS["hook"] if beat == "hook" else INSTRUCTIONS["closing"] if beat == "closing" else INSTRUCTIONS["body"]
+              last = ""
               for attempt in range(3):
                   try:
-                      await edge_tts.Communicate(text=text, voice="th-TH-NiwatNeural", rate="-5%").save(out)
-                      if os.path.exists(out) and os.path.getsize(out) > 2000:
-                          return True
+                      synth(text, out, instruction)
+                      sc["audio"] = out
+                      break
                   except Exception as exc:
-                      print("edge-tts attempt", attempt + 1, str(exc)[:120])
-                  await asyncio.sleep(2)
-              return False
-          d = json.loads(Path("story.json").read_text())
-          for i, sc in enumerate(d.get("scenes") or [], 1):
-              out = f"assets/vo_{i:02d}.mp3"
-              ok = asyncio.run(tts(str(sc.get("narration") or sc.get("text") or ""), out))
-              if ok:
-                  sc["audio"] = out
-              else:
-                  print("no audio for scene", i)
+                      last = str(exc)[:250]
+                      print(f"VoxCPM attempt {attempt + 1} failed for scene {i}: {last}")
+                      time.sleep(4)
+              if not sc.get("audio"):
+                  raise SystemExit(f"My Voice failed for scene {i}: {last}")
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           PY
       - name: Render 9:16 (2x supersampled, no jitter)
