@@ -94,6 +94,31 @@ jobs:
           out.write_text("\n".join(lines), encoding="utf-8")
           print("\n".join(lines[:20]))
           PY
+      - name: Send the report to Telegram
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          [ -z "$TG_TOKEN" ] && echo "no telegram secrets" && exit 0
+          F=$(ls reports/weekly-*.md | sort | tail -1)
+          python3 - "$F" <<'PY'
+          import json, os, sys, urllib.request
+          text = open(sys.argv[1], encoding="utf-8").read()
+          limit, parts, cur = 3800, [], ""
+          for line in text.splitlines(True):
+              if len(cur) + len(line) > limit:
+                  parts.append(cur); cur = ""
+              cur += line
+          if cur: parts.append(cur)
+          for i, part in enumerate(parts, 1):
+              prefix = "" if len(parts) == 1 else f"({i}/{len(parts)})\n"
+              body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": prefix + part,
+                                 "disable_web_page_preview": True}).encode()
+              req = urllib.request.Request("https://api.telegram.org/bot" + os.environ["TG_TOKEN"] + "/sendMessage",
+                                           data=body, headers={"Content-Type": "application/json"})
+              urllib.request.urlopen(req, timeout=30)
+          print("sent", len(parts), "message(s)")
+          PY
       - name: Commit the report
         run: |
           git config user.name "analytics-bot"
