@@ -1,0 +1,171 @@
+name: Real Source Shorts Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      category:
+        description: news category
+        required: false
+        default: science_space
+      queries:
+        description: English photo search phrases (comma separated)
+        required: false
+        default: "NASA telescope,infrared telescope,space observatory"
+      publish:
+        description: upload the MP4 to YouTube as private (needs YT secrets)
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-source-shorts
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-thai-tlwg fonts-noto-core
+      - name: Install Python dependencies
+        run: pip install pillow numpy edge-tts
+      - name: Prepare the skill
+        run: |
+          mkdir -p skill
+          unzip -q resources/real-source-shorts-v3.2.zip -d skill
+          test -f skill/real-source-shorts/SKILL.md
+      - name: Build the story from real news
+        env:
+          CATEGORY: ${{ inputs.category }}
+        run: |
+          mkdir -p work/assets
+          cd work
+          python3 ../skill/real-source-shorts/scripts/fetch_news_rss.py --category "$CATEGORY" --out story.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          d = json.loads(Path("story.json").read_text())
+          print("title:", d.get("title"))
+          print("scenes:", len(d.get("scenes") or []))
+          PY
+      - name: Fetch real photos only
+        env:
+          QUERIES: ${{ inputs.queries }}
+        run: |
+          cd work
+          python3 ../skill/real-source-shorts/scripts/fetch_real_photos.py \
+            --queries $QUERIES --out-dir assets --sleep 1.5
+      - name: Assign photos and narration audio
+        run: |
+          cd work
+          python3 - <<'PY'
+          import asyncio, json, os, time
+          from pathlib import Path
+          d = json.loads(Path("story.json").read_text())
+          imgs = sorted(str(p) for p in Path("assets").glob("img_*.jpg"))
+          for i, sc in enumerate(d.get("scenes") or []):
+              if imgs:
+                  sc["image"] = imgs[i % len(imgs)]
+          Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
+          print("images:", imgs)
+          async def tts(text, out):
+              import edge_tts
+              for attempt in range(3):
+                  try:
+                      await edge_tts.Communicate(text=text, voice="th-TH-NiwatNeural", rate="+10%").save(out)
+                      if os.path.exists(out) and os.path.getsize(out) > 2000:
+                          return True
+                  except Exception as exc:
+                      print("edge-tts attempt", attempt + 1, str(exc)[:120])
+                  await asyncio.sleep(2)
+              return False
+          d = json.loads(Path("story.json").read_text())
+          for i, sc in enumerate(d.get("scenes") or [], 1):
+              out = f"assets/vo_{i:02d}.mp3"
+              ok = asyncio.run(tts(str(sc.get("narration") or sc.get("text") or ""), out))
+              if ok:
+                  sc["audio"] = out
+              else:
+                  print("no audio for scene", i)
+          Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
+          PY
+      - name: Render 9:16 (2x supersampled, no jitter)
+        run: |
+          cd work
+          python3 ../skill/real-source-shorts/scripts/fast_render.py --story story.json --out short.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 short.mp4
+          ls -l short.mp4
+      - name: Build the post metadata (credits and sources)
+        run: |
+          cd work
+          python3 ../skill/real-source-shorts/scripts/make_metadata.py --story story.json --out metadata.json || true
+          cat metadata.json 2>/dev/null | head -20 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-source-short
+          path: |
+            work/short.mp4
+            work/metadata.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload to YouTube as private (optional)
+        if: inputs.publish == 'true'
+        env:
+          YT_OAUTH_JSON: ${{ secrets.YT_OAUTH_JSON }}
+          YT_CLIENT_JSON: ${{ secrets.YT_CLIENT_JSON }}
+        run: |
+          if [ -z "${YT_OAUTH_JSON:-}" ] || [ -z "${YT_CLIENT_JSON:-}" ]; then
+            echo "::warning::YouTube secrets are not configured; the MP4 stays in the artifact"; exit 0
+          fi
+          cd work
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          from pathlib import Path
+          o = json.loads(os.environ["YT_OAUTH_JSON"]); c = json.loads(os.environ["YT_CLIENT_JSON"])
+          body = urllib.parse.urlencode({"client_id": c["client_id"], "client_secret": c["client_secret"],
+                                        "refresh_token": o["refresh_token"], "grant_type": "refresh_token"}).encode()
+          tok = json.load(urllib.request.urlopen(urllib.request.Request(
+              "https://oauth2.googleapis.com/token", data=body,
+              headers={"Content-Type": "application/x-www-form-urlencoded"}), timeout=60))["access_token"]
+          meta = json.loads(Path("metadata.json").read_text()) if Path("metadata.json").exists() else {}
+          title = str(meta.get("title") or json.loads(Path("story.json").read_text()).get("title") or "เรื่องเล่าจากหลักฐาน")[:95]
+          desc = str(meta.get("full_caption") or "")[:4900]
+          mp4 = Path("short.mp4").read_bytes()
+          info = {"snippet": {"title": title, "description": desc, "categoryId": "27",
+                              "defaultLanguage": "th", "defaultAudioLanguage": "th"},
+                  "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}}
+          req = urllib.request.Request(
+              "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+              data=json.dumps(info).encode(),
+              headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json; charset=UTF-8",
+                       "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(len(mp4))}, method="POST")
+          loc = urllib.request.urlopen(req, timeout=60).headers["Location"]
+          up = urllib.request.Request(loc, data=mp4, headers={"Content-Type": "video/mp4", "Content-Length": str(len(mp4))}, method="PUT")
+          d = json.load(urllib.request.urlopen(up, timeout=600))
+          print("uploaded private:", d["id"])
+          PY
+      - name: Notify Telegram
+        if: always()
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ -z "${TG_TOKEN:-}" ] || [ -z "${TG_CHAT:-}" ]; then echo "no telegram secrets"; exit 0; fi
+          text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID"
+          python3 - "$text" <<'PY'
+          import json, os, sys, urllib.request
+          body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": sys.argv[1]}).encode()
+          req = urllib.request.Request("https://api.telegram.org/bot" + os.environ["TG_TOKEN"] + "/sendMessage",
+                                       data=body, headers={"Content-Type": "application/json"})
+          urllib.request.urlopen(req, timeout=30)
+          PY
