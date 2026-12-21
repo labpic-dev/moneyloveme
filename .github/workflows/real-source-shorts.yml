@@ -203,7 +203,7 @@ jobs:
             work/metadata.json
           if-no-files-found: error
           retention-days: 14
-      - name: Upload to YouTube as private (optional)
+      - name: Upload to YouTube (optional)
         if: inputs.publish == 'true'
         env:
           YT_OAUTH_JSON: ${{ secrets.YT_OAUTH_JSON }}
@@ -228,7 +228,7 @@ jobs:
           mp4 = Path("short.mp4").read_bytes()
           info = {"snippet": {"title": title, "description": desc, "categoryId": "27",
                               "defaultLanguage": "th", "defaultAudioLanguage": "th"},
-                  "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}}
+                  "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
           req = urllib.request.Request(
               "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
               data=json.dumps(info).encode(),
@@ -237,7 +237,7 @@ jobs:
           loc = urllib.request.urlopen(req, timeout=60).headers["Location"]
           up = urllib.request.Request(loc, data=mp4, headers={"Content-Type": "video/mp4", "Content-Length": str(len(mp4))}, method="PUT")
           d = json.load(urllib.request.urlopen(up, timeout=600))
-          print("uploaded private:", d["id"])
+          print("uploaded public:", d["id"])
           PY
       - name: Notify Telegram
         if: always()
