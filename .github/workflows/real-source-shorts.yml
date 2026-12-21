@@ -26,7 +26,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -93,7 +93,7 @@ jobs:
                                  "params": {"name": "generate_thai_speech", "arguments": args}}).encode()
               req = urllib.request.Request(VOXCPM_URL, data=body,
                   headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
-              res = json.load(urllib.request.urlopen(req, timeout=300))
+              res = json.load(urllib.request.urlopen(req, timeout=600))
               content = (res.get("result") or {}).get("content") or []
               audio = next((c for c in content if c.get("type") == "audio"), None)
               if not audio or not audio.get("data"):
@@ -141,8 +141,10 @@ jobs:
               last = ""
               for attempt in range(3):
                   try:
+                      t0 = time.time()
                       synth(text, out, instruction)
                       sc["audio"] = out
+                      print(f"scene {i}: {len(text)} chars -> {time.time() - t0:.0f}s")
                       break
                   except Exception as exc:
                       last = str(exc)[:250]
