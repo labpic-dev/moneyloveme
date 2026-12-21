@@ -201,15 +201,24 @@ jobs:
               if files:
                   sc["image"] = str(files[0])
           from PIL import Image
-          have = [str(sc["image"]) for sc in d["scenes"] if "scene_" in str(sc.get("image", ""))]
+          def valid_image(p):
+              try:
+                  im = Image.open(p); im.load(); return True
+              except Exception:
+                  return False
+          have = [str(sc["image"]) for sc in d["scenes"]
+                  if "scene_" in str(sc.get("image", "")) and valid_image(str(sc["image"]))]
           vi = 0
           for sc in d["scenes"]:
-              if "scene_" in str(sc.get("image", "")) or not have:
+              img = str(sc.get("image", ""))
+              if "scene_" in img and valid_image(img):
+                  continue
+              if not have:
                   continue
               vi += 1
               try:
                   base_img = have[(vi - 1) % len(have)]
-                  im = Image.open(base_img)
+                  im = Image.open(base_img); im.load()
                   w0, h0 = im.size
                   frac = 0.58 + 0.08 * (vi % 4)
                   cw, chh = int(w0 * frac), int(h0 * frac)
@@ -221,6 +230,9 @@ jobs:
               except Exception as exc:
                   print("variant failed:", exc)
                   sc["image"] = have[0]
+          broken = [sc["beat"] for sc in d["scenes"] if not valid_image(str(sc.get("image", "")))]
+          if broken:
+              raise SystemExit("no valid image for scenes: " + ", ".join(broken))
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           print("scene images:", [(s["beat"], s["image"]) for s in d["scenes"]])
           import hashlib
