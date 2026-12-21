@@ -65,10 +65,12 @@ jobs:
           python3 ../skill/real-source-shorts/scripts/fetch_real_photos.py \
             --queries $QUERIES --out-dir assets --sleep 1.5
       - name: Assign photos and narration audio (My Voice · VoxCPM2)
+        env:
+          QUERIES: ${{ inputs.queries }}
         run: |
           cd work
           python3 - <<'PY'
-          import base64, json, re, subprocess, time, urllib.request
+          import base64, json, os, re, subprocess, time, urllib.request
           from pathlib import Path
 
           VOXCPM_URL = "https://voxcpm-chat-tts.labpic555.workers.dev/mcp"
@@ -80,11 +82,33 @@ jobs:
 
           d = json.loads(Path("story.json").read_text())
           imgs = sorted(str(p) for p in Path("assets").glob("img_*.jpg"))
-          for i, sc in enumerate(d.get("scenes") or []):
-              if imgs:
-                  sc["image"] = imgs[i % len(imgs)]
+          queries = [q.strip() for q in os.environ.get("QUERIES", "").split() if q.strip()]
+          pool = [(imgs[i], queries[i] if i < len(queries) else "") for i in range(len(imgs))]
+          CONCEPTS = {
+              "สการ์เล็ตต์": "scarlett", "โจแฮนสัน": "johansson", "นักแสดง": "actor", "ดารา": "actress",
+              "ผู้กำกับ": "director", "ภาพยนตร์": "film", "หนัง": "movie", "รอบปฐมทัศน์": "premiere",
+              "อวกาศ": "space", "ดาว": "star", "กล้องโทรทรรศน์": "telescope", "นาซา": "nasa",
+              "อียิปต์": "egypt", "มัมมี่": "mummy", "พีระมิด": "pyramid", "ฟาโรห์": "pharaoh",
+              "โบราณคดี": "archaeolog", "ขุด": "excavat", "สุสาน": "tomb", "ลักซอร์": "luxor",
+              "ประวัติศาสตร์": "history", "โบราณ": "ancient", "คดี": "crime", "ตำรวจ": "police",
+              "ศาล": "court", "ศาล": "courtroom", "วัด": "temple", "ตลาด": "market", "สงคราม": "war",
+              "นักวิทยาศาสตร์": "scientist", "งานวิจัย": "research", "เทคโนโลยี": "tech", "ข่าว": "news",
+          }
+          used = {}
+          def score(query, text):
+              words = {en for th, en in CONCEPTS.items() if th in text}
+              q = query.lower()
+              return sum(1 for w in words if w in q)
+          def pick(text):
+              ranked = sorted(pool, key=lambda iq: (-score(iq[1], text), used.get(iq[0], 0)))
+              img = ranked[0][0]
+              used[img] = used.get(img, 0) + 1
+              return img
+          for sc in d.get("scenes") or []:
+              if pool:
+                  sc["image"] = pick(str(sc.get("text", "")) + " " + str(sc.get("caption", "")))
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
-          print("images:", imgs)
+          print("images:", [(sc["beat"], sc["image"]) for sc in d.get("scenes") or []])
 
           THAI_DIGITS = "ศูนย์ หนึ่ง สอง สาม สี่ ห้า หก เจ็ด แปด เก้า".split()
           THAI_PLACES = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"]
