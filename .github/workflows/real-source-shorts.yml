@@ -72,68 +72,50 @@ jobs:
           src = "[เนื้อข่าวต้นทาง]\n" + "\n".join(str(s.get("text", "")) for s in scenes)
           if bg:
               src += "\n\n[ข้อมูลเบื้องหลัง Wikipedia]\n" + bg
-          prompt = f"""คุณเป็นนักเขียนบทคลิปสั้นภาษาไทยสำหรับช่องข่าวและความรู้รอบโลก
-          เขียนบทพากย์ใหม่จากต้นฉบับด้านล่าง โดยเรียบเรียงตามลำดับเนื้อหาเดิม ให้ได้ 8 ถึง 12 ช็อต
-          กติกาเคร่งครัด:
-          - ใช้เฉพาะข้อเท็จจริงที่มีในต้นฉบับ ห้ามเพิ่มหรือเดาตัวเลข ชื่อ คน สถานที่ หรือเหตุการณ์ใหม่
-          - ห้ามเติมรายละเอียด การกระทำ หรือเหตุการณ์ที่ไม่ได้ระบุไว้ในเนื้อหาข่าวต้นฉบับโดยเด็ดขาด ปรับเปลี่ยนได้เฉพาะน้ำเสียงและการเรียงลำดับประโยคเท่านั้น
-          - ใช้ภาษาพูดที่กระชับ ชวนติดตาม แต่ต้องยึดตามข้อเท็จจริงในต้นฉบับ 100%
-          - ภาษาไทยพูดธรรมชาติ ประโยคสั้น เว้นวรรคระหว่างวลี ไม่ต้องมีอังกฤษ ห้ามใช้เครื่องหมายจุลภาค (,) หรืออัญประกาศ
-          - ช็อตแรกเป็น hook เปิดด้วยปมหรือคำถามที่ชวนสงสัย ห้ามขึ้นต้นว่า ข่าวนี้กำลังถูกพูดถึง
-          - ช็อตสุดท้ายปิดด้วยประโยคอบอุ่นและคำถามชวนคิด
-          - ช็อตเนื้อหาแต่ละช็อตยาว 200 ถึง 260 ตัวอักษร เล่า 2 ถึง 3 ประโยคภาษาพูดธรรมชาติ โดยดึงรายละเอียด ไทม์ไลน์ ตัวเลข และคำอธิบายจาก [ข้อมูลเบื้องหลัง Wikipedia] มาอธิบายให้เข้าใจง่าย
-          - caption สั้นไม่เกิน 24 ตัวอักษร ภาษาไทยล้วน ใช้เป็นข้อความบนจอ (ใช้เลขอารบิกได้ เช่น 100,000 หรือ 5 ปี)
-          - โทนแบบเพื่อนเตือนเพื่อน ไม่ใช่ประกาศของหน่วยงาน ห้ามขึ้นต้นด้วยชื่อหน่วยงาน ให้กล่าวกลางเรื่องหรือตัดออก
-          - เขียนเป็นสารคดีสั้นสนุกน่าติดตาม ไม่ใช่ท่องข่าว: ตอบให้ครบว่าใคร ทำอะไร ที่ไหน เมื่อไร ตัวเลขจริงเท่าไร เพราะอะไรจึงเกิดขึ้น และมีเกร็ดอะไรที่คนส่วนใหญ่ไม่รู้
-          - ห้ามเล่าเป็นข้อ 1 ข้อ 2 หรือใช้ bullet ให้เล่าเป็นเรื่องต่อเนื่อง และห้ามใช้ประโยคเทมเพลตหรือประโยคที่ใช้ได้กับทุกเรื่อง
-          - เป้าหมาย 10 ถึง 12 ฉาก (นับ hook และฉากปิดท้าย) และช็อตเนื้อหาแต่ละช็อตยาว 160 ถึง 260 ตัวอักษร ความยาวเสียงพูดจริง 90 ถึง 145 วินาที ห้ามเกิน 170 วินาที
-          - ใช้ข้อเท็จจริงจาก [เนื้อข่าวต้นทาง] และ [ข้อมูลเบื้องหลัง Wikipedia] เท่านั้น
-          - โครงสร้าง: เปิดด้วยคำถามหรือจุดหักมุมชวนสงสัย → เล่าเหตุการณ์จริงครบตัวเลขและไทม์ไลน์ → อธิบายเบื้องหลังหรือกลไกวิทยาศาสตร์/ประวัติศาสตร์ให้ความรู้แบบจุก ๆ → ใส่เกร็ดเปรียบเทียบหรือมุมที่น่าทึ่งที่คนส่วนใหญ่ไม่รู้ → ปิดท้ายชวนคิดแบบเป็นธรรมชาติ
-          - ห้ามปิดท้ายด้วยประโยคซ้ำ ๆ อย่าง คุณคิดเห็นอย่างไร คอมเมนต์คุยกันได้เลย
-          ตอบเป็น JSON array ของ object {{"text": "...", "caption": "..."}} เท่านั้น ไม่มีคำอธิบายอื่น
 
-          ต้นฉบับ:
-          {src}"""
-          body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192, "responseMimeType": "application/json"}}).encode()
-          req = urllib.request.Request(
-              "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + os.environ["GEMINI_API_KEY"],
-              data=body, headers={"Content-Type": "application/json"})
-          txt = ""
-          for attempt in range(3):
-              try:
-                  res = json.load(urllib.request.urlopen(req, timeout=120))
-                  txt = res["candidates"][0]["content"]["parts"][0]["text"]
-              except Exception as exc:
-                  print("gemini attempt", attempt + 1, "failed:", str(exc)[:150])
-                  time.sleep(4)
-                  continue
-              if txt.strip() not in ("", "["):
-                  break
-              time.sleep(2)
-          try:
-              new = []
-              for mm in re.finditer(r"\[", txt):
-                  raw = txt[mm.start():].strip()
-                  if raw.startswith("```"):
-                      raw = raw.split("\n", 1)[-1]
-                  raw = raw.rstrip("`").strip()
-                  tries = [raw]
-                  if "}" in raw:
-                      tries.append(raw[: raw.rfind("}") + 1] + "]")
-                  for attempt in tries:
-                      try:
-                          cand = json.loads(attempt)
-                      except Exception:
-                          continue
-                      if isinstance(cand, list) and cand and isinstance(cand[0], dict):
-                          new = cand
-                          break
-                  if new:
-                      break
-              if len(new) < 3:
-                  print("rewrite raw:", txt[:300])
-              assert len(new) >= 3
+          RULES = """กติกาเคร่งครัด:
+          - ใช้เฉพาะข้อเท็จจริงจาก [เนื้อข่าวต้นทาง] และ [ข้อมูลเบื้องหลัง Wikipedia] ห้ามเพิ่มหรือเดาตัวเลข ชื่อ คน สถานที่ หรือเหตุการณ์ใหม่
+          - ห้ามเติมรายละเอียด การกระทำ หรือเหตุการณ์ที่ไม่ได้ระบุไว้ในต้นฉบับโดยเด็ดขาด ปรับได้เฉพาะน้ำเสียงและการเรียงลำดับประโยค
+          - ใช้ภาษาพูดที่กระชับ ชวนติดตาม แต่ยึดข้อเท็จจริง 100%
+          - ภาษาไทยพูดธรรมชาติ ประโยคสั้น เว้นวรรคระหว่างวลี ไม่ต้องมีอังกฤษ ห้ามใช้เครื่องหมายจุลภาคหรืออัญประกาศ
+          - ช็อตแรกเป็น hook เปิดด้วยปมหรือคำถามชวนสงสัย ห้ามขึ้นต้นว่า ข่าวนี้กำลังถูกพูดถึง
+          - ช็อตสุดท้ายปิดด้วยประโยคอบอุ่นและคำถามชวนคิดแบบเป็นธรรมชาติ ห้ามใช้ประโยคซ้ำ ๆ อย่าง คุณคิดเห็นอย่างไร คอมเมนต์คุยกันได้เลย
+          - ช็อตเนื้อหาแต่ละช็อตยาว 200 ถึง 260 ตัวอักษร เล่า 2 ถึง 3 ประโยค โดยดึงรายละเอียด ไทม์ไลน์ ตัวเลข และคำอธิบายจาก [ข้อมูลเบื้องหลัง Wikipedia] มาอธิบายให้เข้าใจง่าย
+          - caption สั้นไม่เกิน 24 ตัวอักษร ภาษาไทยล้วน (ใช้เลขอารบิกได้)
+          - โทนแบบเพื่อนเล่าให้ฟัง ไม่ใช่ประกาศของหน่วยงาน ห้ามขึ้นต้นด้วยชื่อหน่วยงาน
+          - เป้าหมาย 10 ถึง 12 ฉาก (นับ hook และฉากปิดท้าย) ความยาวเสียงพูดจริง 90 ถึง 145 วินาที ห้ามเกิน 170 วินาที
+          - เขียนเป็นสารคดีสั้นสนุกน่าติดตาม ตอบให้ครบว่าใคร ทำอะไร ที่ไหน เมื่อไร ตัวเลขจริงเท่าไร เพราะอะไรจึงเกิดขึ้น มีเกร็ดอะไรที่คนส่วนใหญ่ไม่รู้
+          - ห้ามเล่าเป็นข้อ 1 ข้อ 2 หรือใช้ bullet ให้เล่าเป็นเรื่องต่อเนื่อง และห้ามใช้ประโยคเทมเพลต"""
+
+          def ask(extra=""):
+              prompt = ("คุณเป็นนักเขียนบทคลิปสั้นภาษาไทยสำหรับช่องข่าวและความรู้รอบโลก\n"
+                        "เขียนบทพากย์ใหม่จากต้นฉบับด้านล่าง โดยเรียบเรียงตามลำดับเนื้อหาเดิม\n" + RULES + "\n" + extra +
+                        '\nตอบเป็น JSON array ของ object {"text": "...", "caption": "..."} เท่านั้น\n\nต้นฉบับ:\n' + src)
+              body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                                 "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192,
+                                                      "responseMimeType": "application/json"}}).encode()
+              url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + os.environ["GEMINI_API_KEY"]
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+                      res = json.load(urllib.request.urlopen(req, timeout=180))
+                      txt = res["candidates"][0]["content"]["parts"][0]["text"]
+                      for mm in re.finditer(r"\[", txt):
+                          raw = txt[mm.start():].strip().rstrip("`").strip()
+                          tries = [raw] + ([raw[: raw.rfind("}") + 1] + "]"] if "}" in raw else [])
+                          for candidate in tries:
+                              try:
+                                  cand = json.loads(candidate)
+                              except Exception:
+                                  continue
+                              if isinstance(cand, list) and cand and isinstance(cand[0], dict):
+                                  return cand
+                  except Exception as exc:
+                      print("gemini attempt", attempt + 1, "failed:", str(exc)[:150])
+                      time.sleep(4)
+              return []
+
+          def apply(new):
               hook, closing = scenes[0], scenes[-1]
               hook["text"] = str(new[0].get("text") or hook["text"]).strip()
               closing["text"] = str(new[-1].get("text") or closing["text"]).strip()
@@ -155,11 +137,21 @@ jobs:
                                "motion": "pan_right" if i % 2 else "pan_left"})
               d["scenes"] = [hook] + body + [closing]
               Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
-              print("rewritten to", len(d["scenes"]), "scenes")
-              for sc in scenes:
-                  print("-", sc["text"][:90])
-          except Exception as exc:
-              print("rewrite skipped:", str(exc)[:200])
+              return sum(len(s["text"]) for s in d["scenes"])
+
+          new = ask()
+          if new:
+              chars = apply(new)
+              est = chars / 15.0
+              print(f"rewritten to {len(d['scenes'])} scenes, {chars} chars, ~{est:.0f}s")
+              if est < 65:
+                  print("too short - expanding one more round")
+                  new2 = ask("บทที่ได้สั้นเกินไป ขยายทุกฉากให้เป็น 2 ถึง 3 ประโยค และให้ครบ 10 ถึง 12 ฉาก โดยใช้ข้อเท็จจริงจากต้นฉบับและข้อมูลเบื้องหลังให้มากที่สุด")
+                  if len(new2) > len(new):
+                      chars = apply(new2)
+                      print(f"expanded to {len(d['scenes'])} scenes, {chars} chars, ~{chars / 15.0:.0f}s")
+          else:
+              print("rewrite skipped: no valid JSON")
           PY
       - name: Fetch real photos only (per scene, matched to the narration)
         env:
