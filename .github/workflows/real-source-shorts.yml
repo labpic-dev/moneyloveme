@@ -196,9 +196,9 @@ jobs:
               out_dir = f"assets/scene_{i:02d}"
               ALLOW = {
                   "science_space": "commons,nasa,og",
-                  "thai_news": "commons,og", "news_crime": "commons,og",
+                  "thai_news": "og,commons", "news_crime": "og,commons",
                   "history_mystery": "commons,met,artic,archive", "egypt_archaeology": "commons,met,artic,archive",
-                  "world_living": "commons,og", "thai_diaspora": "commons,og", "work_abroad": "commons,og",
+                  "world_living": "og,commons", "thai_diaspora": "og,commons", "work_abroad": "og,commons",
               }
               allow = ALLOW.get(str(d.get("category", "")), "commons,og")
               subprocess.run(["python3", "../skill/real-source-shorts/scripts/fetch_real_photos.py",
@@ -208,9 +208,26 @@ jobs:
               files = sorted(Path(out_dir).glob("img_*.jpg"))
               if files:
                   sc["image"] = str(files[0])
+          from PIL import Image
           have = [str(sc["image"]) for sc in d["scenes"] if "scene_" in str(sc.get("image", ""))]
+          vi = 0
           for sc in d["scenes"]:
-              if "scene_" not in str(sc.get("image", "")) and have:
+              if "scene_" in str(sc.get("image", "")) or not have:
+                  continue
+              vi += 1
+              try:
+                  base_img = have[(vi - 1) % len(have)]
+                  im = Image.open(base_img)
+                  w0, h0 = im.size
+                  frac = 0.58 + 0.08 * (vi % 4)
+                  cw, chh = int(w0 * frac), int(h0 * frac)
+                  left = int((w0 - cw) * ((vi % 3) / 2))
+                  top = int((h0 - chh) * (((vi + 1) % 3) / 2))
+                  out = f"assets/variant_{vi:02d}.jpg"
+                  im.crop((left, top, left + cw, top + chh)).resize((w0, h0), Image.LANCZOS).save(out, quality=90)
+                  sc["image"] = out
+              except Exception as exc:
+                  print("variant failed:", exc)
                   sc["image"] = have[0]
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           print("scene images:", [(s["beat"], s["image"]) for s in d["scenes"]])
