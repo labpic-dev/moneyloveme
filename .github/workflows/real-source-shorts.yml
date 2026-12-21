@@ -251,6 +251,7 @@ jobs:
           desc = str(meta.get("full_caption") or "")[:4900]
           mp4 = Path("short.mp4").read_bytes()
           info = {"snippet": {"title": title, "description": desc, "categoryId": "27",
+                              "tags": [t.lstrip("#") for t in (meta.get("hashtags") or [])][:15],
                               "defaultLanguage": "th", "defaultAudioLanguage": "th"},
                   "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
           req = urllib.request.Request(
