@@ -94,16 +94,27 @@ jobs:
           try:
               res = json.load(urllib.request.urlopen(req, timeout=120))
               txt = res["candidates"][0]["content"]["parts"][0]["text"]
-              m = re.search(r"\[.*", txt, re.S)
-              raw = (m.group(0) if m else "[]").strip()
-              if raw.startswith("```"):
-                  raw = raw.split("\n", 1)[-1]
-              raw = raw.rstrip("`").strip()
-              try:
-                  new = json.loads(raw)
-              except Exception:
-                  end = raw.rfind("}")
-                  new = json.loads(raw[:end + 1] + "]") if end > 0 else []
+              new = []
+              for mm in re.finditer(r"\[", txt):
+                  raw = txt[mm.start():].strip()
+                  if raw.startswith("```"):
+                      raw = raw.split("\n", 1)[-1]
+                  raw = raw.rstrip("`").strip()
+                  tries = [raw]
+                  if "}" in raw:
+                      tries.append(raw[: raw.rfind("}") + 1] + "]")
+                  for attempt in tries:
+                      try:
+                          cand = json.loads(attempt)
+                      except Exception:
+                          continue
+                      if isinstance(cand, list) and cand and isinstance(cand[0], dict):
+                          new = cand
+                          break
+                  if new:
+                      break
+              if len(new) < 3:
+                  print("rewrite raw:", txt[:300])
               assert len(new) >= 3
               hook, closing = scenes[0], scenes[-1]
               hook["text"] = str(new[0].get("text") or hook["text"]).strip()
