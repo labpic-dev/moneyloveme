@@ -81,13 +81,15 @@ jobs:
           - แต่ละช็อตยาวไม่เกิน 260 ตัวอักษร
           - caption สั้นไม่เกิน 24 ตัวอักษร ภาษาไทยล้วน ใช้เป็นข้อความบนจอ (ใช้เลขอารบิกได้ เช่น 100,000 หรือ 5 ปี)
           - โทนแบบเพื่อนเตือนเพื่อน ไม่ใช่ประกาศของหน่วยงาน ห้ามขึ้นต้นด้วยชื่อหน่วยงาน ให้กล่าวกลางเรื่องหรือตัดออก
-          - ใช้ข้อมูลจากต้นฉบับให้ครบที่สุด แบ่งเป็น 4 ถึง 10 ช็อตเนื้อหา (ไม่นับ hook และช็อตปิดท้าย) ความยาวรวมทั้งคลิป 90 ถึง 150 วินาที ห้ามเกิน 170 วินาที
+          - เขียนเป็นสารคดีสั้นสนุกน่าติดตาม ไม่ใช่ท่องข่าว: ตอบให้ครบว่าใคร ทำอะไร ที่ไหน เมื่อไร ตัวเลขจริงเท่าไร เพราะอะไรจึงเกิดขึ้น และมีเกร็ดอะไรที่คนส่วนใหญ่ไม่รู้
+          - ห้ามเล่าเป็นข้อ 1 ข้อ 2 หรือใช้ bullet ให้เล่าเป็นเรื่องต่อเนื่อง และห้ามใช้ประโยคเทมเพลตหรือประโยคที่ใช้ได้กับทุกเรื่อง
+          - เป้าหมาย 8 ถึง 12 ฉาก (นับ hook และฉากปิดท้าย) ความยาวรวมทั้งคลิป 90 ถึง 150 วินาที ห้ามเกิน 170 วินาที
           ตอบเป็น JSON array ของ object {{"text": "...", "caption": "..."}} เท่านั้น ไม่มีคำอธิบายอื่น
 
           ต้นฉบับ:
           {src}"""
           body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192}}).encode()
+                             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192, "responseMimeType": "application/json"}}).encode()
           req = urllib.request.Request(
               "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + os.environ["GEMINI_API_KEY"],
               data=body, headers={"Content-Type": "application/json"})
@@ -186,9 +188,17 @@ jobs:
               words = sorted({en for th, en in CONCEPTS.items() if th in text})
               query = " ".join(words[:3]) or (fallback[(i - 1) % len(fallback)] if fallback else "Thailand")
               out_dir = f"assets/scene_{i:02d}"
+              ALLOW = {
+                  "science_space": "commons,nasa,og",
+                  "thai_news": "commons,og", "news_crime": "commons,og",
+                  "history_mystery": "commons,met,artic,archive", "egypt_archaeology": "commons,met,artic,archive",
+                  "world_living": "commons,og", "thai_diaspora": "commons,og", "work_abroad": "commons,og",
+              }
+              allow = ALLOW.get(str(d.get("category", "")), "commons,og")
               subprocess.run(["python3", "../skill/real-source-shorts/scripts/fetch_real_photos.py",
                               "--queries", query, "--out-dir", out_dir, "--sleep", "1.0",
-                              "--seen-file", "assets/seen.json", "--news-url", news_url], check=True)
+                              "--seen-file", "assets/seen.json", "--news-url", news_url,
+                              "--allow", allow], check=True)
               files = sorted(Path(out_dir).glob("img_*.jpg"))
               if files:
                   sc["image"] = str(files[0])
@@ -383,8 +393,42 @@ jobs:
             work/photo-manifest.json
           if-no-files-found: error
           retention-days: 14
+      - name: Quality gate
+        id: gate
+        run: |
+          cd work
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 short.mp4)
+          python3 - "$DUR" <<'PY'
+          import json, sys
+          dur = float(sys.argv[1])
+          reasons = []
+          if dur < 60:
+              reasons.append(f"คลิปสั้นเกินไป ({dur:.0f} วิ < 60 วิ)")
+          try:
+              m = json.load(open("photo-manifest.json"))
+              if any(not x.get("ok") for x in m):
+                  reasons.append("มีภาพที่หาไม่เจอ (FAIL)")
+              urls = [x.get("source_url") for x in m if x.get("ok")]
+              hashes = [x.get("md5") for x in m if x.get("ok")]
+              if len(urls) != len(set(urls)) or len(hashes) != len(set(hashes)):
+                  reasons.append("มีภาพซ้ำ")
+          except Exception:
+              reasons.append("อ่าน photo-manifest.json ไม่ได้")
+          try:
+              story = json.load(open("story.json"))
+              text = " ".join(s.get("text", "") for s in story.get("scenes") or [])
+              for t in ["ข่าวนี้กำลังถูกพูดถึง", "คุณคิดเห็นอย่างไร"]:
+                  if t in text:
+                      reasons.append("มีประโยคเทมเพลต: " + t)
+          except Exception:
+              reasons.append("อ่าน story.json ไม่ได้")
+          msg = "ผ่าน" if not reasons else "บล็อกอัปโหลด: " + ", ".join(reasons)
+          print(msg)
+          open("/tmp/gate.txt", "w").write(msg)
+          PY
+          echo "gate=$(cat /tmp/gate.txt)" >> "$GITHUB_OUTPUT"
       - name: Upload to YouTube (optional)
-        if: inputs.publish == 'true'
+        if: inputs.publish == 'true' && startsWith(steps.gate.outputs.gate, 'ผ่าน')
         env:
           YT_OAUTH_JSON: ${{ secrets.YT_OAUTH_JSON }}
           YT_CLIENT_JSON: ${{ secrets.YT_CLIENT_JSON }}
@@ -451,9 +495,10 @@ jobs:
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
           JOB_STATUS: ${{ job.status }}
+          GATE_RESULT: ${{ steps.gate.outputs.gate }}
         run: |
           if [ -z "${TG_TOKEN:-}" ] || [ -z "${TG_CHAT:-}" ]; then echo "no telegram secrets"; exit 0; fi
-          text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID"
+          text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID · ${GATE_RESULT:-}"
           python3 - "$text" <<'PY'
           import json, os, sys, urllib.request
           body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": sys.argv[1]}).encode()
