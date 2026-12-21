@@ -207,6 +207,22 @@ jobs:
               t = re.sub(r"(?<=\d),(?=\d{3})", "", t)
               return re.sub(r"\d+", lambda m: thai_number(int(m.group(0))), t)
 
+          EN_WORDS = {"NASA": "นาซา", "BBC": "บีบีซี", "AI": "เอไอ", "YouTube": "ยูทูบ", "TV": "ทีวี",
+                      "GPS": "จีพีเอส", "USA": "สหรัฐอเมริกา", "COVID": "โควิด", "IPO": "ไอพีโอ",
+                      "CEO": "ซีอีโอ", "PDF": "พีดีเอฟ", "FBI": "เอฟบีไอ", "UN": "สหประชาชาติ"}
+          SYMBOLS = {",": " ", "?": " ", "!": " ", "…": " ", "|": " ", "–": " ", "—": " ", "-": " ",
+                     "(": " ", ")": " ", "[": " ", "]": " ", "\"": " ", "'": " ", "#": " ", "@": " ",
+                     "&": "และ", "%": " เปอร์เซนต์ ", "+": "บวก", "=": "เท่ากับ", "/": "หรือ", ":": " "}
+
+          def speakable(t):
+              t = normalize_tts_text(t)
+              for a, b in EN_WORDS.items():
+                  t = re.sub(r"\b" + re.escape(a) + r"\b", b, t)
+              for a, b in SYMBOLS.items():
+                  t = t.replace(a, b)
+              t = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", " ", t)
+              return re.sub(r"\s+", " ", t).strip()
+
           def my_voice(text, out, instruction):
               args = {"text": text, "voice_instruction": instruction, "clone_mode": "hifi",
                       "cfg_value": 2.0, "inference_steps": 10, "normalize_text": True, "denoise": False}
@@ -263,7 +279,7 @@ jobs:
               for attempt in range(3):
                   try:
                       t0 = time.time()
-                      synth(normalize_tts_text(text), out, instruction)
+                      synth(speakable(text), out, instruction)
                       sc["audio"] = out
                       print(f"scene {i}: {len(text)} chars -> {time.time() - t0:.0f}s")
                       break
