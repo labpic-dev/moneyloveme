@@ -91,9 +91,19 @@ jobs:
           req = urllib.request.Request(
               "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + os.environ["GEMINI_API_KEY"],
               data=body, headers={"Content-Type": "application/json"})
+          txt = ""
+          for attempt in range(3):
+              try:
+                  res = json.load(urllib.request.urlopen(req, timeout=120))
+                  txt = res["candidates"][0]["content"]["parts"][0]["text"]
+              except Exception as exc:
+                  print("gemini attempt", attempt + 1, "failed:", str(exc)[:150])
+                  time.sleep(4)
+                  continue
+              if txt.strip() not in ("", "["):
+                  break
+              time.sleep(2)
           try:
-              res = json.load(urllib.request.urlopen(req, timeout=120))
-              txt = res["candidates"][0]["content"]["parts"][0]["text"]
               new = []
               for mm in re.finditer(r"\[", txt):
                   raw = txt[mm.start():].strip()
