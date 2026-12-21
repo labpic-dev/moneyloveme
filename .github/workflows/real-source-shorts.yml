@@ -17,7 +17,7 @@ on:
         default: "false"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: real-source-shorts
@@ -49,7 +49,8 @@ jobs:
         run: |
           mkdir -p work/assets
           cd work
-          python3 ../skill/real-source-shorts/scripts/fetch_news_rss.py --category "$CATEGORY" --out story.json
+          python3 ../skill/real-source-shorts/scripts/pick_topic.py --category "$CATEGORY" --out story.json --used ../used_topics.json --image assets/default.jpg | tee /tmp/pick.log
+          grep -E "^(TOPIC|REASON):" /tmp/pick.log > /tmp/topic.txt || true
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -532,6 +533,14 @@ jobs:
           add_to_playlist(tok, pl, d["id"])
           print("playlist:", pl_name, pl)
           PY
+      - name: Save the used topic
+        if: always()
+        run: |
+          git config user.name "topic-bot"
+          git config user.email "topic-bot@users.noreply.github.com"
+          git add used_topics.json 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "topics: record the used story"
+          git push || true
       - name: Notify Telegram
         if: always()
         env:
@@ -541,7 +550,8 @@ jobs:
           GATE_RESULT: ${{ steps.gate.outputs.gate }}
         run: |
           if [ -z "${TG_TOKEN:-}" ] || [ -z "${TG_CHAT:-}" ]; then echo "no telegram secrets"; exit 0; fi
-          text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID · ${GATE_RESULT:-}"
+          TOPIC=$(head -1 /tmp/topic.txt 2>/dev/null | cut -c1-120 || true)
+          text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID · ${GATE_RESULT:-} ${TOPIC:+· $TOPIC}"
           python3 - "$text" <<'PY'
           import json, os, sys, urllib.request
           body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": sys.argv[1]}).encode()
