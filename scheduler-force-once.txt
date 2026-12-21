@@ -1,1 +1,0 @@
-force one staging slot for the real-source E2E test
