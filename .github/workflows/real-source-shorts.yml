@@ -176,6 +176,10 @@ jobs:
               "อาหาร": "food", "ร้าน": "restaurant", "โรงเรียน": "school", "โรงพยาบาล": "hospital",
               "ทะเล": "sea", "ภูเขา": "mountain", "เมือง": "city", "เครื่องบิน": "airplane", "รถไฟ": "train",
               "เด็ก": "child", "หมอ": "doctor", "พระ": "monk", "ทหาร": "soldier", "เงิน": "money",
+              "ประเทศไทย": "thailand", "กรุงเทพ": "bangkok", "เชียงใหม่": "chiang mai", "นครราชสีมา": "nakhon ratchasima",
+              "ขอนแก่น": "khon kaen", "ภูเก็ต": "phuket", "สงขลา": "songkhla", "สุโขทัย": "sukhothai",
+              "อยุธยา": "ayutthaya", "ศรีเทพ": "si thep", "แม่น้ำ": "river", "น้ำท่วม": "flood", "ฝน": "rain",
+              "ช้าง": "elephant", "รถ": "car", "ตลาดน้ำ": "floating market",
           }
           d = json.loads(Path("story.json").read_text())
           fallback = [q.strip() for q in os.environ.get("QUERIES", "").split(",") if q.strip()]
@@ -184,6 +188,8 @@ jobs:
           for i, sc in enumerate(d.get("scenes") or [], 1):
               text = str(sc.get("text", "")) + " " + str(sc.get("caption", ""))
               words = sorted({en for th, en in CONCEPTS.items() if th in text})
+              if any(x in text for x in ("ไทย", "กรุงเทพ", "จังหวัด", "ต่างจังหวัด")) and "thailand" not in words:
+                  words.insert(0, "thailand")
               query = " ".join(words[:3]) or (fallback[(i - 1) % len(fallback)] if fallback else "Thailand")
               out_dir = f"assets/scene_{i:02d}"
               ALLOW = {
