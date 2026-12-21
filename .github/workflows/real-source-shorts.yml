@@ -351,6 +351,7 @@ jobs:
           path: |
             work/short.mp4
             work/metadata.json
+            work/photo-manifest.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload to YouTube (optional)
