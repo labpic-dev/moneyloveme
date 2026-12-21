@@ -86,6 +86,36 @@ jobs:
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           print("images:", imgs)
 
+          THAI_DIGITS = "ศูนย์ หนึ่ง สอง สาม สี่ ห้า หก เจ็ด แปด เก้า".split()
+          THAI_PLACES = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"]
+
+          def thai_number(n):
+              if n == 0:
+                  return "ศูนย์"
+              if n >= 1000000:
+                  head, rest = divmod(n, 1000000)
+                  return thai_number(head) + "ล้าน" + (thai_number(rest) if rest else "")
+              out, s = "", str(n)
+              for i, ch in enumerate(s):
+                  d, pos = int(ch), len(s) - i - 1
+                  if d == 0:
+                      continue
+                  if pos == 0 and d == 1 and len(s) > 1:
+                      out += "เอ็ด"
+                  elif pos == 1 and d == 1:
+                      out += "สิบ"
+                  elif pos == 1 and d == 2:
+                      out += "ยี่สิบ"
+                  elif pos == 1:
+                      out += THAI_DIGITS[d] + "สิบ"
+                  else:
+                      out += THAI_DIGITS[d] + THAI_PLACES[pos]
+              return out
+
+          def normalize_tts_text(t):
+              t = re.sub(r"(?<=\d),(?=\d{3})", "", t)
+              return re.sub(r"\d+", lambda m: thai_number(int(m.group(0))), t)
+
           def my_voice(text, out, instruction):
               args = {"text": text, "voice_instruction": instruction, "clone_mode": "hifi",
                       "cfg_value": 2.0, "inference_steps": 10, "normalize_text": True, "denoise": False}
@@ -142,7 +172,7 @@ jobs:
               for attempt in range(3):
                   try:
                       t0 = time.time()
-                      synth(text, out, instruction)
+                      synth(normalize_tts_text(text), out, instruction)
                       sc["audio"] = out
                       print(f"scene {i}: {len(text)} chars -> {time.time() - t0:.0f}s")
                       break
