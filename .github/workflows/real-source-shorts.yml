@@ -124,13 +124,56 @@ jobs:
           except Exception as exc:
               print("rewrite skipped:", str(exc)[:200])
           PY
-      - name: Fetch real photos only
+      - name: Fetch real photos only (per scene, matched to the narration)
         env:
           QUERIES: ${{ inputs.queries }}
         run: |
           cd work
-          python3 ../skill/real-source-shorts/scripts/fetch_real_photos.py \
-            --queries $QUERIES --out-dir assets --sleep 1.5
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          CONCEPTS = {
+              "สการ์เล็ตต์": "scarlett", "โจแฮนสัน": "johansson", "นักแสดง": "actor", "ดารา": "actress",
+              "ผู้กำกับ": "director", "ภาพยนตร์": "film", "หนัง": "movie", "รอบปฐมทัศน์": "premiere",
+              "อวกาศ": "space", "ดาว": "star", "กล้องโทรทรรศน์": "telescope", "นาซา": "nasa",
+              "อียิปต์": "egypt", "มัมมี่": "mummy", "พีระมิด": "pyramid", "ฟาโรห์": "pharaoh",
+              "โบราณคดี": "archaeolog", "ขุด": "excavat", "สุสาน": "tomb", "ลักซอร์": "luxor",
+              "ประวัติศาสตร์": "history", "โบราณ": "ancient", "คดี": "crime", "ตำรวจ": "police",
+              "ศาล": "court", "วัด": "temple", "ตลาด": "market", "สงคราม": "war",
+              "นักวิทยาศาสตร์": "scientist", "งานวิจัย": "research", "เทคโนโลยี": "tech", "ข่าว": "news",
+              "ประเทศ": "country", "วีซ่า": "visa", "ทำงาน": "work", "เงินเดือน": "salary",
+              "ญี่ปุ่น": "japan", "เกาหลี": "korea", "จีน": "china", "อเมริกา": "america", "ไทย": "thailand",
+              "อาหาร": "food", "ร้าน": "restaurant", "โรงเรียน": "school", "โรงพยาบาล": "hospital",
+              "ทะเล": "sea", "ภูเขา": "mountain", "เมือง": "city", "เครื่องบิน": "airplane", "รถไฟ": "train",
+              "เด็ก": "child", "หมอ": "doctor", "พระ": "monk", "ทหาร": "soldier", "เงิน": "money",
+          }
+          d = json.loads(Path("story.json").read_text())
+          fallback = [q.strip() for q in os.environ.get("QUERIES", "").split() if q.strip()]
+          m = re.search(r"https?://\S+", " ".join(str(x) for x in d.get("sources") or []))
+          news_url = m.group(0) if m else ""
+          for i, sc in enumerate(d.get("scenes") or [], 1):
+              text = str(sc.get("text", "")) + " " + str(sc.get("caption", ""))
+              words = sorted({en for th, en in CONCEPTS.items() if th in text})
+              query = " ".join(words[:3]) or (fallback[(i - 1) % len(fallback)] if fallback else "Thailand")
+              out_dir = f"assets/scene_{i:02d}"
+              subprocess.run(["python3", "../skill/real-source-shorts/scripts/fetch_real_photos.py",
+                              "--queries", query, "--out-dir", out_dir, "--sleep", "1.0",
+                              "--seen-file", "assets/seen.json", "--news-url", news_url], check=True)
+              files = sorted(Path(out_dir).glob("img_*.jpg"))
+              if files:
+                  sc["image"] = str(files[0])
+          have = [str(sc["image"]) for sc in d["scenes"] if "scene_" in str(sc.get("image", ""))]
+          for sc in d["scenes"]:
+              if "scene_" not in str(sc.get("image", "")) and have:
+                  sc["image"] = have[0]
+          Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
+          print("scene images:", [(s["beat"], s["image"]) for s in d["scenes"]])
+          allm = []
+          for f in sorted(Path("assets").glob("scene_*/photo-manifest.json")):
+              allm += json.loads(f.read_text())
+          Path("photo-manifest.json").write_text(json.dumps(allm, ensure_ascii=False))
+          PY
       - name: Assign photos and narration audio (My Voice · VoxCPM2)
         env:
           QUERIES: ${{ inputs.queries }}
@@ -172,7 +215,7 @@ jobs:
               used[img] = used.get(img, 0) + 1
               return img
           for sc in d.get("scenes") or []:
-              if pool:
+              if pool and "scene_" not in str(sc.get("image", "")):
                   sc["image"] = pick(str(sc.get("text", "")) + " " + str(sc.get("caption", "")))
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           print("images:", [(sc["beat"], sc["image"]) for sc in d.get("scenes") or []])
@@ -300,7 +343,7 @@ jobs:
       - name: Build the post metadata (credits and sources)
         run: |
           cd work
-          python3 ../skill/real-source-shorts/scripts/make_metadata.py --story story.json --out metadata.json || true
+          python3 ../skill/real-source-shorts/scripts/make_metadata.py --story story.json --out metadata.json --photo-manifest photo-manifest.json || true
           cat metadata.json 2>/dev/null | head -20 || true
       - uses: actions/upload-artifact@v4
         with:
