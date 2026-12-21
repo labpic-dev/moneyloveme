@@ -81,7 +81,7 @@ jobs:
               import edge_tts
               for attempt in range(3):
                   try:
-                      await edge_tts.Communicate(text=text, voice="th-TH-NiwatNeural", rate="+10%").save(out)
+                      await edge_tts.Communicate(text=text, voice="th-TH-NiwatNeural", rate="-5%").save(out)
                       if os.path.exists(out) and os.path.getsize(out) > 2000:
                           return True
                   except Exception as exc:
