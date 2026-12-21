@@ -81,7 +81,7 @@ jobs:
           - แต่ละช็อตยาวไม่เกิน 260 ตัวอักษร
           - caption สั้นไม่เกิน 24 ตัวอักษร ภาษาไทยล้วน ใช้เป็นข้อความบนจอ (ใช้เลขอารบิกได้ เช่น 100,000 หรือ 5 ปี)
           - โทนแบบเพื่อนเตือนเพื่อน ไม่ใช่ประกาศของหน่วยงาน ห้ามขึ้นต้นด้วยชื่อหน่วยงาน ให้กล่าวกลางเรื่องหรือตัดออก
-          - ความยาวรวมทั้งคลิปประมาณ 65 ถึง 75 คำ เพื่อให้คลิปจบใน 18 ถึง 22 วินาที
+          - ใช้ข้อมูลจากต้นฉบับให้ครบที่สุด แบ่งเป็น 4 ถึง 10 ช็อตเนื้อหา (ไม่นับ hook และช็อตปิดท้าย) ความยาวรวมทั้งคลิป 90 ถึง 150 วินาที ห้ามเกิน 170 วินาที
           ตอบเป็น JSON array ของ object {{"text": "...", "caption": "..."}} เท่านั้น ไม่มีคำอธิบายอื่น
 
           ต้นฉบับ:
@@ -96,16 +96,29 @@ jobs:
               txt = res["candidates"][0]["content"]["parts"][0]["text"]
               m = re.search(r"\[.*\]", txt, re.S)
               new = json.loads(m.group(0))
-              assert len(new) == len(scenes)
-              for sc, item in zip(scenes, new):
+              assert 3 <= len(new) <= 14
+              hook, closing = scenes[0], scenes[-1]
+              hook["text"] = str(new[0].get("text") or hook["text"]).strip()
+              closing["text"] = str(new[-1].get("text") or closing["text"]).strip()
+              if new[-1].get("caption"):
+                  closing["caption"] = str(new[-1]["caption"])[:24]
+              tmpl = next((s for s in scenes[1:-1]), {"image": "assets/default.jpg"})
+              budget = 2500 - len(hook["text"]) - len(closing["text"])
+              body, used = [], 0
+              for i, item in enumerate(new[1:-1], 1):
                   t = str(item.get("text") or "").strip()
-                  cap = str(item.get("caption") or "").strip()
-                  if t:
-                      sc["text"] = t
-                  if cap:
-                      sc["caption"] = cap[:24]
+                  if not t or used + len(t) > budget:
+                      break
+                  used += len(t)
+                  body.append({"beat": f"body_{i}", "text": t, "tempo": 1.0,
+                               "caption": str(item.get("caption") or "")[:24],
+                               "caption_color": "#FFAA00" if i % 2 else "#FFFFFF",
+                               "image": tmpl.get("image", "assets/default.jpg"),
+                               "grade": "clean_lab" if i % 2 else "warm_doc",
+                               "motion": "pan_right" if i % 2 else "pan_left"})
+              d["scenes"] = [hook] + body + [closing]
               Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
-              print("rewritten", len(new), "scenes")
+              print("rewritten to", len(d["scenes"]), "scenes")
               for sc in scenes:
                   print("-", sc["text"][:90])
           except Exception as exc:
