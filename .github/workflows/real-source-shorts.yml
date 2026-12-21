@@ -180,7 +180,7 @@ jobs:
               "เด็ก": "child", "หมอ": "doctor", "พระ": "monk", "ทหาร": "soldier", "เงิน": "money",
           }
           d = json.loads(Path("story.json").read_text())
-          fallback = [q.strip() for q in os.environ.get("QUERIES", "").split() if q.strip()]
+          fallback = [q.strip() for q in os.environ.get("QUERIES", "").split(",") if q.strip()]
           urls = re.findall(r"https?://\S+", " ".join(str(x) for x in d.get("sources") or []))
           news_url = next((u for u in urls if "bing.com" not in u), urls[-1] if urls else "")
           for i, sc in enumerate(d.get("scenes") or [], 1):
