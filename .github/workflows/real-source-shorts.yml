@@ -232,6 +232,7 @@ jobs:
         env:
           YT_OAUTH_JSON: ${{ secrets.YT_OAUTH_JSON }}
           YT_CLIENT_JSON: ${{ secrets.YT_CLIENT_JSON }}
+          CATEGORY: ${{ inputs.category }}
         run: |
           if [ -z "${YT_OAUTH_JSON:-}" ] || [ -z "${YT_CLIENT_JSON:-}" ]; then
             echo "::warning::YouTube secrets are not configured; the MP4 stays in the artifact"; exit 0
@@ -263,6 +264,30 @@ jobs:
           up = urllib.request.Request(loc, data=mp4, headers={"Content-Type": "video/mp4", "Content-Length": str(len(mp4))}, method="PUT")
           d = json.load(urllib.request.urlopen(up, timeout=600))
           print("uploaded public:", d["id"])
+          LABELS = {"egypt_archaeology": "อียิปต์-โบราณคดี", "world_living": "ประเทศน่าย้าย",
+                    "thai_diaspora": "คนไทยทั่วโลก", "work_abroad": "ทำงานต่างประเทศ",
+                    "science_space": "วิทยาศาสตร์-อวกาศ", "history_mystery": "ปริศนาประวัติศาสตร์",
+                    "news_crime": "คดี-ข่าวไวรัล", "thai_news": "ข่าวไทย"}
+          def playlist_for(tok, name):
+              q = urllib.parse.urlencode({"part": "snippet", "mine": "true", "maxResults": "50"})
+              data = json.load(urllib.request.urlopen(urllib.request.Request(
+                  "https://www.googleapis.com/youtube/v3/playlists?" + q, headers={"Authorization": "Bearer " + tok}), timeout=60))
+              for it in data.get("items") or []:
+                  if it["snippet"]["title"] == name:
+                      return it["id"]
+              req = urllib.request.Request("https://www.googleapis.com/youtube/v3/playlists?part=snippet,status",
+                  data=json.dumps({"snippet": {"title": name}, "status": {"privacyStatus": "public"}}).encode(),
+                  headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"}, method="POST")
+              return json.load(urllib.request.urlopen(req, timeout=60))["id"]
+          def add_to_playlist(tok, pl, vid):
+              req = urllib.request.Request("https://www.googleapis.com/youtube/v3/playlistItems?part=snippet",
+                  data=json.dumps({"snippet": {"playlistId": pl, "resourceId": {"kind": "youtube#video", "videoId": vid}}}).encode(),
+                  headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"}, method="POST")
+              urllib.request.urlopen(req, timeout=60)
+          pl_name = LABELS.get(os.environ.get("CATEGORY", ""), "เรื่องเล่ารอบโลก")
+          pl = playlist_for(tok, pl_name)
+          add_to_playlist(tok, pl, d["id"])
+          print("playlist:", pl_name, pl)
           PY
       - name: Notify Telegram
         if: always()
