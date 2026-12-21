@@ -51,8 +51,8 @@ jobs:
               d = api("https://www.googleapis.com/youtube/v3/playlistItems?" + urllib.parse.urlencode(q))
               for it in d.get("items") or []:
                   sn = it.get("snippet") or {}
-                  vids.append({"id": (it.get("contentDetails") or {}).get("videoId"), "title": sn.get("title", ""),
-                               "published": sn.get("publishedAt", "")})
+                  vids.append({"id": (it.get("contentDetails") or {}).get("videoId"),
+                               "title": sn.get("title", ""), "published": sn.get("publishedAt", "")})
               page = d.get("nextPageToken", "")
               if not page: break
 
@@ -61,38 +61,64 @@ jobs:
           rows = []
           if recent:
               ids = ",".join(v["id"] for v in recent)
-              stats = api("https://www.googleapis.com/youtube/v3/videos?" + urllib.parse.urlencode(
-                  {"part": "statistics,contentDetails", "id": ids}))
+              stats = api("https://www.googleapis.com/youtube/v3/videos?" + urllib.parse.urlencode({"part": "statistics", "id": ids}))
               by_id = {x["id"]: x for x in stats.get("items") or []}
               start = (dt.date.today() - dt.timedelta(days=8)).isoformat(); end = dt.date.today().isoformat()
               for v in recent:
                   st = (by_id.get(v["id"]) or {}).get("statistics") or {}
-                  dur = (by_id.get(v["id"]) or {}).get("contentDetails", {}).get("duration", "")
-                  apv = "-"
+                  apv = None
                   try:
                       a = api("https://youtubeanalytics.googleapis.com/v2/reports?" + urllib.parse.urlencode(
                           {"ids": "channel==MINE", "startDate": start, "endDate": end,
                            "metrics": "averageViewPercentage", "filters": "video==" + v["id"]}))
                       val = ((a.get("rows") or [[None]])[0] or [None])[0]
-                      if val is not None: apv = f"{float(val):.0f}%"
+                      if val is not None: apv = float(val)
                   except Exception:
                       pass
                   rows.append({"title": v["title"], "views": int(st.get("viewCount", 0)), "likes": int(st.get("likeCount", 0)),
-                               "comments": int(st.get("commentCount", 0)), "apv": apv, "duration": dur})
+                               "comments": int(st.get("commentCount", 0)), "apv": apv})
           rows.sort(key=lambda r: -r["views"])
-          lines = [f"# Weekly Shorts report - {dt.date.today().isoformat()}", "",
-                   f"Channel: {channel_name} · clips in the last 7 days: {len(rows)}", "",
-                   "| title | views | likes | comments | APV |", "|---|---|---|---|---|"]
+
+          def apv_txt(r):
+              return f"{r['apv']:.0f}%" if r["apv"] is not None else "-"
+
+          def cut(t, n=48):
+              return t if len(t) <= n else t[:n].rstrip() + "…"
+
+          top_views = [r for r in rows if r["views"] > 0][:3]
+          high = sorted([r for r in rows if r["apv"] is not None and r["apv"] >= 55], key=lambda r: -r["apv"])[:3]
+          low = sorted([r for r in rows if r["apv"] is not None and r["apv"] < 40], key=lambda r: r["apv"])[:3]
+
+          tg = ["📊 สรุปคลิป 7 วันล่าสุด", f"ช่อง {channel_name} · ทั้งหมด {len(rows)} คลิป", ""]
+          if top_views:
+              tg.append("🏆 ยอดดูสูงสุด")
+              tg += [f"• {cut(r['title'])} - {r['views']:,} วิว" for r in top_views]
+              tg.append("")
+          if high:
+              tg.append("👏 คนดูจนจบ (APV สูง) - ทำแบบนี้ต่อ")
+              tg += [f"• {cut(r['title'])} - ดูจบ {apv_txt(r)}" for r in high]
+              tg.append("")
+          if low:
+              tg.append("⚠️ คนเลื่อนผ่านเร็ว (APV ต่ำ) - ต้องแก้ hook 3 วิแรก")
+              tg += [f"• {cut(r['title'])} - ดูจบแค่ {apv_txt(r)}" for r in low]
+              tg.append("")
+          tg += ["💡 วิธีอ่าน",
+                 "APV = เปอร์เซ็นต์ที่คนดูจนจบ ยิ่งสูงยิ่งดี",
+                 "• ต่ำกว่า 40% = hook ยังไม่ดึง หรือคลิปยาวเกิน",
+                 "• ยอดดูสูงแต่ APV ต่ำ = หัวข้อน่าสนใจ แต่เฉลยช้า",
+                 "• APV สูง = คงสไตล์นั้นไว้สัปดาห์หน้า"]
+          Path("/tmp/tg.txt").write_text("\n".join(tg), encoding="utf-8")
+
+          md = [f"# รายงานคลิปรายสัปดาห์ - {dt.date.today().isoformat()}", "",
+                f"ช่อง {channel_name} · {len(rows)} คลิปใน 7 วัน", "",
+                "| คลิป | วิว | ไลก์ | คอมเมนต์ | APV |", "|---|---|---|---|---|"]
           for r in rows:
-              lines.append(f"| {r['title'][:60]} | {r['views']} | {r['likes']} | {r['comments']} | {r['apv']} |")
-          lines += ["", "## How to use it", "",
-                    "- APV (average view percentage) below ~50%: rewrite the hook (first 3 seconds) and shorten the clip.",
-                    "- Views high but likes low: the topic is interesting but the payoff is weak.",
-                    "- Keep the best performing hook style and drop the worst one next week."]
+              md.append(f"| {cut(r['title'], 60)} | {r['views']:,} | {r['likes']} | {r['comments']} | {apv_txt(r)} |")
+          md += ["", "APV = เปอร์เซ็นต์ที่คนดูจนจบ · ต่ำกว่า 40% ต้องแก้ hook · 55% ขึ้นไปดีมาก"]
           out = Path("reports") / f"weekly-{dt.date.today().isoformat()}.md"
           out.parent.mkdir(exist_ok=True)
-          out.write_text("\n".join(lines), encoding="utf-8")
-          print("\n".join(lines[:20]))
+          out.write_text("\n".join(md), encoding="utf-8")
+          print("\n".join(tg))
           PY
       - name: Send the report to Telegram
         env:
@@ -100,10 +126,10 @@ jobs:
           TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           [ -z "$TG_TOKEN" ] && echo "no telegram secrets" && exit 0
-          F=$(ls reports/weekly-*.md | sort | tail -1)
-          python3 - "$F" <<'PY'
-          import json, os, sys, urllib.request
-          text = open(sys.argv[1], encoding="utf-8").read()
+          python3 - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          text = Path("/tmp/tg.txt").read_text(encoding="utf-8")
           limit, parts, cur = 3800, [], ""
           for line in text.splitlines(True):
               if len(cur) + len(line) > limit:
