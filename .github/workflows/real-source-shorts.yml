@@ -201,7 +201,7 @@ jobs:
           news_url = next((u for u in urls if "bing.com" not in u and "news.google.com" not in u), "")
           wiki_dir = "assets/wiki"
           subprocess.run(["python3", "../skill/real-source-shorts/scripts/fetch_real_photos.py",
-                          "--queries", str(d.get("topic") or d.get("title") or ""),
+                          "--queries", str(d.get("topic_en") or d.get("topic") or d.get("title") or ""),
                           "--out-dir", wiki_dir, "--sleep", "1.0", "--allow", "commons"], check=False)
           wiki_files = [str(x) for x in sorted(Path(wiki_dir).glob("img_*.jpg"))]
           print("wikipedia images:", wiki_files)
@@ -224,7 +224,7 @@ jobs:
               subprocess.run(["python3", "../skill/real-source-shorts/scripts/fetch_real_photos.py",
                               "--queries", query, "--out-dir", out_dir, "--sleep", "2.0",
                               "--seen-file", "assets/seen.json", "--news-url", news_url,
-                              "--allow", allow], check=True)
+                              "--allow", allow, "--no-wiki"], check=True)
               files = sorted(Path(out_dir).glob("img_*.jpg"))
               if files:
                   sc["image"] = str(files[0])
