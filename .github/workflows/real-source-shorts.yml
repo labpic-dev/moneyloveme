@@ -199,14 +199,20 @@ jobs:
           fallback = [q.strip() for q in os.environ.get("QUERIES", "").split(",") if q.strip()]
           urls = re.findall(r"https?://\S+", " ".join(str(x) for x in d.get("sources") or []))
           news_url = next((u for u in urls if "bing.com" not in u and "news.google.com" not in u), "")
+          wiki_dir = "assets/wiki"
+          subprocess.run(["python3", "../skill/real-source-shorts/scripts/fetch_real_photos.py",
+                          "--queries", str(d.get("topic") or d.get("title") or ""),
+                          "--out-dir", wiki_dir, "--sleep", "1.0", "--allow", "commons"], check=False)
+          wiki_files = [str(x) for x in sorted(Path(wiki_dir).glob("img_*.jpg"))]
+          print("wikipedia images:", wiki_files)
           for i, sc in enumerate(d.get("scenes") or [], 1):
               text = str(sc.get("text", "")) + " " + str(sc.get("caption", ""))
               words = sorted({en for th, en in CONCEPTS.items() if th in text})
               if any(x in text for x in ("ไทย", "กรุงเทพ", "จังหวัด", "ต่างจังหวัด")) and "thailand" not in words:
                   words.insert(0, "thailand")
-              subject = " ".join(str(d.get("title", "")).split()[:3])
+              subject = " ".join(str(d.get("topic_en") or d.get("topic") or "").split()[:3])
               base_q = " ".join(words[:3]) or (fallback[(i - 1) % len(fallback)] if fallback else "Thailand")
-              query = (subject + " " + base_q).strip() if subject and subject.lower() not in base_q.lower() else base_q
+              query = (subject + " " + base_q).strip() if subject and re.search(r"[A-Za-z]", subject) and subject.lower() not in base_q.lower() else base_q
               out_dir = f"assets/scene_{i:02d}"
               ALLOW = {
                   "science_space": "commons,nasa,og",
@@ -228,7 +234,7 @@ jobs:
                   im = Image.open(p); im.load(); return True
               except Exception:
                   return False
-          have = [str(sc["image"]) for sc in d["scenes"]
+          have = wiki_files + [str(sc["image"]) for sc in d["scenes"]
                   if "scene_" in str(sc.get("image", "")) and valid_image(str(sc["image"]))]
           vi = 0
           for sc in d["scenes"]:
