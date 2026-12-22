@@ -1,0 +1,37 @@
+name: Real Source Auto (backup scheduler)
+
+# Backup trigger in case the Cloudflare Worker cron stops firing.
+on:
+  schedule:
+    - cron: '0 0,3,6,9,12,15 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: real-source-auto-backup
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Pick the category for this hour and dispatch the render
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          H=$(date -u +%H)
+          case $H in
+            00) CAT=science_space;      Q="NASA telescope, black hole, exoplanet" ;;
+            03) CAT=egypt_archaeology;  Q="Egypt pyramid, pharaoh, mummy" ;;
+            06) CAT=thailand_deep;      Q="Thailand temple, Bangkok, Thai river" ;;
+            09) CAT=history_mystery;    Q="dinosaur fossil, ancient manuscript, museum" ;;
+            12) CAT=body_virus_science; Q="virus microscope, human brain, psychology" ;;
+            15) CAT=world_curiosity;    Q="nature extremes, world geography, strange place" ;;
+          esac
+          echo "slot $H -> $CAT"
+          gh workflow run real-source-shorts.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f category="$CAT" -f queries="$Q" -f publish=true
