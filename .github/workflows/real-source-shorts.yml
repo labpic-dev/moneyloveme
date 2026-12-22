@@ -248,10 +248,10 @@ jobs:
                   base_img = have[(vi - 1) % len(have)]
                   im = Image.open(base_img); im.load()
                   w0, h0 = im.size
-                  frac = 0.58 + 0.08 * (vi % 4)
+                  frac = 0.55 + 0.05 * (vi % 5)
                   cw, chh = int(w0 * frac), int(h0 * frac)
-                  left = int((w0 - cw) * ((vi % 3) / 2))
-                  top = int((h0 - chh) * (((vi + 1) % 3) / 2))
+                  left = min(w0 - cw, int((w0 - cw) * ((vi % 3) / 2)) + (vi * 7) % 13)
+                  top = min(h0 - chh, int((h0 - chh) * (((vi + 1) % 3) / 2)) + (vi * 5) % 11)
                   out = f"assets/variant_{vi:02d}.jpg"
                   im.crop((left, top, left + cw, top + chh)).resize((w0, h0), Image.LANCZOS).save(out, quality=90)
                   sc["image"] = out
