@@ -212,7 +212,8 @@ jobs:
                   words.insert(0, "thailand")
               subject = " ".join(str(d.get("topic_en") or d.get("topic") or "").split()[:3])
               base_q = " ".join(words[:3]) or (fallback[(i - 1) % len(fallback)] if fallback else "Thailand")
-              query = (subject + " " + base_q).strip() if subject and re.search(r"[A-Za-z]", subject) and subject.lower() not in base_q.lower() else base_q
+              latin_subject = bool(re.fullmatch(r"[A-Za-z0-9 ,:.'&-]+", subject))
+              query = (subject + " " + base_q).strip() if latin_subject and subject.lower() not in base_q.lower() else base_q
               out_dir = f"assets/scene_{i:02d}"
               ALLOW = {
                   "science_space": "commons,nasa,og",
