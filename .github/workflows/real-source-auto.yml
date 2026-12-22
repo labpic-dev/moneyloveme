@@ -1,6 +1,8 @@
 name: Real Source Auto (backup scheduler)
 
 # Backup trigger in case the Cloudflare Worker cron stops firing.
+# Self-healing: it checks the last render for this slot and dispatches again
+# when the previous one failed or never ran.
 on:
   schedule:
     - cron: '0 0,3,6,9,12,15 * * *'
@@ -33,5 +35,23 @@ jobs:
             15) CAT=world_curiosity;    Q="nature extremes, world geography, strange place" ;;
           esac
           echo "slot $H -> $CAT"
+          LAST=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=real-source-shorts.yml --limit 1 \
+            --json status,conclusion,createdAt -q '.[0] | "\(.status) \(.conclusion // "-") \(.createdAt)"')
+          echo "last render: $LAST"
+          if python3 - "$LAST" <<'PY'
+          import datetime as dt
+          import sys
+          parts = (sys.argv[1] if len(sys.argv) > 1 else "").split()
+          if len(parts) < 3:
+              raise SystemExit(1)
+          status, conclusion, created = parts[0], parts[1], parts[2]
+          age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(created.replace("Z", "+00:00"))
+          covered = age.total_seconds() < 3 * 3600 and (status == "in_progress" or (status == "completed" and conclusion == "success"))
+          raise SystemExit(0 if covered else 1)
+          PY
+          then
+            echo "this slot is already covered - nothing to do"
+            exit 0
+          fi
           gh workflow run real-source-shorts.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f category="$CAT" -f queries="$Q" -f publish=true
