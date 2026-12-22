@@ -583,7 +583,7 @@ jobs:
           GATE_RESULT: ${{ steps.gate.outputs.gate }}
         run: |
           if [ -z "${TG_TOKEN:-}" ] || [ -z "${TG_CHAT:-}" ]; then echo "no telegram secrets"; exit 0; fi
-          TOPIC=$(head -1 /tmp/topic.txt 2>/dev/null | cut -c1-120 || true)
+          TOPIC=$(python3 -c "import json;print(json.load(open('work/story.json')).get('title',''))" 2>/dev/null | cut -c1-120 || true)
           text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID · ${GATE_RESULT:-} ${TOPIC:+· $TOPIC}"
           python3 - "$text" <<'PY'
           import json, os, sys, urllib.request
