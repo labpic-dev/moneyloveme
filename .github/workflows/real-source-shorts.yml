@@ -192,7 +192,9 @@ jobs:
               words = sorted({en for th, en in CONCEPTS.items() if th in text})
               if any(x in text for x in ("ไทย", "กรุงเทพ", "จังหวัด", "ต่างจังหวัด")) and "thailand" not in words:
                   words.insert(0, "thailand")
-              query = " ".join(words[:3]) or (fallback[(i - 1) % len(fallback)] if fallback else "Thailand")
+              subject = " ".join(str(d.get("title", "")).split()[:3])
+              base_q = " ".join(words[:3]) or (fallback[(i - 1) % len(fallback)] if fallback else "Thailand")
+              query = (subject + " " + base_q).strip() if subject and subject.lower() not in base_q.lower() else base_q
               out_dir = f"assets/scene_{i:02d}"
               ALLOW = {
                   "science_space": "commons,nasa,og",
@@ -208,20 +210,6 @@ jobs:
               files = sorted(Path(out_dir).glob("img_*.jpg"))
               if files:
                   sc["image"] = str(files[0])
-              VALLOW = {
-                  "science_space": "nasa,commons", "thailand_deep": "nasa,commons",
-                  "history_mystery": "archive,commons", "egypt_archaeology": "archive,commons",
-                  "world_curiosity": "archive,commons", "body_virus_science": "commons",
-              }
-              vout = f"assets/scene_{i:02d}_video"
-              subprocess.run(["python3", "../skill/real-source-shorts/scripts/fetch_real_videos.py",
-                              "--queries", query, "--out-dir", vout, "--sleep", "1.0",
-                              "--allow", VALLOW.get(str(d.get("category", "")), "commons"),
-                              "--seen-file", "assets/seen_videos.json"], check=True)
-              vfiles = [v for v in sorted(Path(vout).glob("video_*")) if v.is_file()]
-              if vfiles:
-                  sc["video"] = str(vfiles[0])
-                  sc["video_speed"] = 0.6 if sc.get("beat") == "hook" else 0.7
           from PIL import Image
           def valid_image(p):
               try:
@@ -259,11 +247,6 @@ jobs:
           print("scene images:", [(s["beat"], s["image"]) for s in d["scenes"]])
           import hashlib
           allm = []
-          for vf in sorted(Path("assets").glob("scene_*_video/video-manifest.json")):
-              for x in json.loads(vf.read_text()):
-                  if x.get("ok"):
-                      x["source"] = "วิดีโอ: " + str(x.get("source", ""))
-                      allm.append(x)
           for i, fpath in enumerate(sorted(Path("assets").glob("scene_*/photo-manifest.json"))):
               entries = json.loads(fpath.read_text())
               sc = d["scenes"][i] if i < len(d["scenes"]) else {}
