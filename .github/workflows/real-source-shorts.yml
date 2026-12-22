@@ -15,6 +15,10 @@ on:
         description: upload the MP4 to YouTube as private (needs YT secrets)
         required: false
         default: "false"
+      topic:
+        description: force a topic title (optional)
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -46,10 +50,11 @@ jobs:
       - name: Build the story from real news
         env:
           CATEGORY: ${{ inputs.category }}
+          TOPIC: ${{ inputs.topic }}
         run: |
           mkdir -p work/assets
           cd work
-          python3 ../skill/real-source-shorts/scripts/pick_topic.py --category "$CATEGORY" --out story.json --used ../used_topics.json --image assets/default.jpg | tee /tmp/pick.log
+          python3 ../skill/real-source-shorts/scripts/pick_topic.py --category "$CATEGORY" --topic "$TOPIC" --out story.json --used ../used_topics.json --image assets/default.jpg | tee /tmp/pick.log
           grep -E "^(TOPIC|REASON):" /tmp/pick.log > /tmp/topic.txt || true
           python3 - <<'PY'
           import json
@@ -83,6 +88,7 @@ jobs:
           - ช็อตสุดท้ายปิดด้วยประโยคอบอุ่นและคำถามชวนคิดแบบเป็นธรรมชาติ ห้ามใช้ประโยคซ้ำ ๆ อย่าง คุณคิดเห็นอย่างไร คอมเมนต์คุยกันได้เลย
           - ช็อตเนื้อหาแต่ละช็อตยาวไม่เกิน 260 ตัวอักษร เล่าเป็นประโยคพูดต่อเนื่อง โดยดึงรายละเอียด ไทม์ไลน์ ตัวเลข และคำอธิบายจาก [ข้อมูลเบื้องหลัง Wikipedia] เท่าที่มีจริง
           - caption สั้นไม่เกิน 24 ตัวอักษร ภาษาไทยล้วน (ใช้เลขอารบิกได้)
+          - ช็อตแรกต้องมี field hook_top (ไม่เกิน 60 ตัวอักษร) และ hook_bottom (ไม่เกิน 36 ตัวอักษร) เป็นภาษาไทยเสมอ ห้ามมีอังกฤษ
           - โทนแบบเพื่อนเล่าให้ฟัง ไม่ใช่ประกาศของหน่วยงาน ห้ามขึ้นต้นด้วยชื่อหน่วยงาน
           - ความยาวเท่าที่เนื้อหาจริงมี ไม่ต้องยืดเรื่องให้ยาว (อาจ 40 ถึง 120 วินาที) ห้ามเกิน 170 วินาที
           - เขียนเป็นสารคดีสั้นสนุกน่าติดตาม ตอบให้ครบว่าใคร ทำอะไร ที่ไหน เมื่อไร ตัวเลขจริงเท่าไร เพราะอะไรจึงเกิดขึ้น มีเกร็ดอะไรที่คนส่วนใหญ่ไม่รู้
@@ -120,6 +126,12 @@ jobs:
           def apply(new):
               hook, closing = scenes[0], scenes[-1]
               hook["text"] = str(new[0].get("text") or hook["text"]).strip()
+              if new[0].get("hook_top"):
+                  d["hook_top"] = str(new[0]["hook_top"])[:60]
+              if new[0].get("hook_bottom"):
+                  d["hook_bottom"] = str(new[0]["hook_bottom"])[:36]
+              if re.search(r"[A-Za-z]{3,}", str(d.get("title", ""))) and re.search(r"[ก-๙]", str(d.get("hook_top", ""))):
+                  d["title"] = d["hook_top"]
               closing["text"] = str(new[-1].get("text") or closing["text"]).strip()
               if new[-1].get("caption"):
                   closing["caption"] = str(new[-1]["caption"])[:24]
