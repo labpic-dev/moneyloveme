@@ -435,7 +435,17 @@ jobs:
                       print(f"VoxCPM attempt {attempt + 1} failed for scene {i}: {last}")
                       time.sleep(min(60, 15 * (attempt + 1)))
               if not sc.get("audio"):
-                  raise SystemExit(f"My Voice failed for scene {i}: {last}")
+                  print(f"::warning::My Voice failed for scene {i}; falling back to edge-tts")
+                  import asyncio
+                  import edge_tts
+                  for attempt in range(3):
+                      try:
+                          asyncio.run(edge_tts.Communicate(text=text, voice="th-TH-NiwatNeural", rate="-5%").save(out))
+                          if Path(out).exists() and Path(out).stat().st_size > 2000:
+                              sc["audio"] = out
+                              break
+                      except Exception as exc:
+                          print("edge-tts attempt", attempt + 1, str(exc)[:120])
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           PY
       - name: Render 9:16 (2x supersampled, no jitter)
