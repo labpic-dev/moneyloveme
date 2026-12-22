@@ -103,7 +103,7 @@ jobs:
                                  "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192,
                                                       "responseMimeType": "application/json"}}).encode()
               url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + os.environ["GEMINI_API_KEY"]
-              for attempt in range(3):
+              for attempt in range(5):
                   try:
                       req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
                       res = json.load(urllib.request.urlopen(req, timeout=180))
@@ -433,7 +433,7 @@ jobs:
                   except Exception as exc:
                       last = str(exc)[:250]
                       print(f"VoxCPM attempt {attempt + 1} failed for scene {i}: {last}")
-                      time.sleep(4)
+                      time.sleep(min(60, 15 * (attempt + 1)))
               if not sc.get("audio"):
                   raise SystemExit(f"My Voice failed for scene {i}: {last}")
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
