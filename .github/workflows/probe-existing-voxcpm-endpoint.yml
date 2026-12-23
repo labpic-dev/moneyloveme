@@ -1,4 +1,4 @@
-name: Probe existing VoxCPM Gradio API (read-only)
+name: Probe public VoxCPM ZeroGPU API (read-only)
 
 on:
   push:
@@ -15,68 +15,30 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect public Gradio endpoint schema
+      - name: Inspect candidate Space source and API
         run: |
           python - <<'PY'
           import json, urllib.request
-          base = "https://openbmb-voxcpm-demo.hf.space"
-          for path in ["/gradio_api/info", "/config"]:
-              req = urllib.request.Request(base + path, headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"})
-              try:
-                  with urllib.request.urlopen(req, timeout=25) as response:
-                      data = json.loads(response.read().decode("utf-8"))
-                  if path.endswith("/info"):
-                      endpoints = data.get("named_endpoints", {})
-                      print("INFO_ENDPOINTS", json.dumps({
-                          name: {
-                              "parameters": [
-                                  {"parameter_name": p.get("parameter_name"),
-                                   "parameter_type": (p.get("parameter_type") or {}).get("type")}
-                                  for p in spec.get("parameters", [])
-                              ],
-                              "returns": len(spec.get("returns", []))
-                          } for name, spec in endpoints.items()
-                      }, ensure_ascii=False))
-                  else:
-                      deps = data.get("dependencies", [])
-                      print("CONFIG_DEPENDENCIES", json.dumps([
-                          {"id": d.get("id"), "api_name": d.get("api_name"),
-                           "inputs": d.get("inputs"), "outputs": d.get("outputs")}
-                          for d in deps if d.get("api_name") == "generate"
-                      ], ensure_ascii=False))
-              except Exception as exc:
-                  print("PROBE_ERROR", path, type(exc).__name__, str(exc)[:500])
-          # Find public VoxCPM Spaces that may already expose the newer Seed-enabled endpoint.
-          print("PUBLIC_VOXCPM_SPACES")
-          req = urllib.request.Request("https://huggingface.co/api/spaces?search=voxcpm&limit=100&sort=lastModified&direction=-1",
-                                       headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"})
-          try:
+
+          def get_json(url):
+              req = urllib.request.Request(url, headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"})
               with urllib.request.urlopen(req, timeout=25) as response:
-                  spaces = json.loads(response.read().decode("utf-8"))
-              print(json.dumps([
-                  {"id": s.get("id"), "sdk": s.get("sdk"), "hardware": s.get("runtime",{}).get("hardware",{}).get("current") if isinstance(s.get("runtime"),dict) else None,
-                   "lastModified": s.get("lastModified"), "likes": s.get("likes")}
-                  for s in spaces
-              ], ensure_ascii=False))
-          except Exception as exc:
-              print("SPACE_SEARCH_ERROR", type(exc).__name__, str(exc)[:500])
+                  return json.loads(response.read().decode("utf-8"))
+
+          def get_text(url):
+              req = urllib.request.Request(url, headers={"User-Agent":"VoxCPM-read-only-probe"})
+              with urllib.request.urlopen(req, timeout=25) as response:
+                  return response.read().decode("utf-8", errors="replace")
 
           candidates = [
-              "Aladinux/VoxCPM2-Demo",
-              "kyawzinaung/voxcpm2-cpu-studio",
-              "monirath123/voxcpm2-bench",
-              "openbmb/VoxCPM-Demo",
               "Sergoooy/VoxCPM2-Demo",
               "loganblack0/voxcpm-voice-clone",
-              "jiangjiabei/voxcpm-cpu-tts",
+              "kyawzinaung/voxcpm2-cpu-studio",
+              "openbmb/VoxCPM-Demo"
           ]
           for space_id in candidates:
               try:
-                  with urllib.request.urlopen(
-                      urllib.request.Request("https://huggingface.co/api/spaces/" + space_id,
-                          headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"}), timeout=15
-                  ) as response:
-                      meta = json.loads(response.read().decode("utf-8"))
+                  meta = get_json("https://huggingface.co/api/spaces/" + space_id)
                   runtime = meta.get("runtime") or {}
                   hardware = runtime.get("hardware") or {}
                   print("SPACE_META", json.dumps({
@@ -86,11 +48,7 @@ jobs:
                   }, ensure_ascii=False))
                   base = "https://" + space_id.replace("/", "-").lower() + ".hf.space"
                   try:
-                      with urllib.request.urlopen(
-                          urllib.request.Request(base + "/gradio_api/info",
-                              headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"}), timeout=20
-                      ) as response:
-                          info = json.loads(response.read().decode("utf-8"))
+                      info = get_json(base + "/gradio_api/info")
                       print("SPACE_INFO", space_id, json.dumps({
                           name: [p.get("parameter_name") for p in spec.get("parameters", [])]
                           for name, spec in info.get("named_endpoints", {}).items()
@@ -99,22 +57,20 @@ jobs:
                       print("SPACE_INFO_ERROR", space_id, type(exc).__name__, str(exc)[:180])
               except Exception as exc:
                   print("SPACE_META_ERROR", space_id, type(exc).__name__, str(exc)[:180])
-# Inspect the public ZeroGPU Space source and upload/generation API safely.
+
           space_base = "https://huggingface.co/spaces/Sergoooy/VoxCPM2-Demo"
           for filename in ["README.md", "app.py", "requirements.txt"]:
               try:
-                  url = space_base + "/resolve/main/" + filename
-                  req = urllib.request.Request(url, headers={"User-Agent":"VoxCPM-read-only-probe"})
-                  with urllib.request.urlopen(req, timeout=25) as response:
-                      text = response.read().decode("utf-8", errors="replace")
-                  print("SOURCE_FILE", filename, "bytes", len(text))
+                  data = get_text(space_base + "/resolve/main/" + filename)
+                  print("SOURCE_FILE", filename, "bytes", len(data))
                   if filename == "app.py":
-                      lines = text.splitlines()
+                      lines = data.splitlines()
                       for i, line in enumerate(lines):
                           if any(token in line for token in ["def generate", "inference_timesteps", "seed", "ref_audio_path", "prompt_wav", "from_pretrained", "VoxCPM2"]):
                               lo, hi = max(0, i-4), min(len(lines), i+8)
-                              print("APP_CONTEXT", i+1, "\\n".join(lines[lo:hi])[:2200])
-                  elif filename in ["README.md", "requirements.txt"]:
-                      print("FILE_TEXT", filename, text[:5000])
+                              print("APP_CONTEXT", i+1, "\\n".join(lines[lo:hi])[:1800])
+                  else:
+                      print("FILE_TEXT", filename, data[:4000])
               except Exception as exc:
                   print("SOURCE_ERROR", filename, type(exc).__name__, str(exc)[:300])
+          PY
