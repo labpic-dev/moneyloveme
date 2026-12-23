@@ -1,0 +1,50 @@
+name: Deploy VoxCPM combined-mode frontend to Hugging Face
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Hugging Face client
+        run: python -m pip install -q --upgrade huggingface_hub
+      - name: Create or update the Space and upload the frontend
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          NANOVLLM_API_BASE: ${{ secrets.NANOVLLM_API_BASE }}
+          NANOVLLM_API_KEY: ${{ secrets.NANOVLLM_API_KEY }}
+        run: |
+          test -n "$HF_TOKEN" || (echo "HF_TOKEN repository secret is missing" && exit 1)
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          repo_id = "Moneyloveme/voxcpm-combined-frontend"
+          try:
+              url = api.create_repo(repo_id=repo_id, repo_type="space", space_sdk="gradio",
+                                    private=True, exist_ok=True)
+              print("SPACE_READY", url)
+          except Exception as exc:
+              print("SPACE_CREATE_FAILED", type(exc).__name__, str(exc)[:500])
+              raise
+          api.upload_folder(folder_path="voxcpm-combined-frontend", repo_id=repo_id, repo_type="space",
+                            commit_message="Deploy combined-mode frontend (seed + accent prompt)")
+          print("FRONTEND_UPLOADED")
+          base = os.environ.get("NANOVLLM_API_BASE", "").strip()
+          key = os.environ.get("NANOVLLM_API_KEY", "").strip()
+          if base and key:
+              api.add_space_secret(repo_id, "NANOVLLM_API_BASE", base)
+              api.add_space_secret(repo_id, "NANOVLLM_API_KEY", key)
+              print("BACKEND_SECRETS_SET")
+          else:
+              print("BACKEND_SECRETS_MISSING: Space will not start until NANOVLLM_API_BASE/KEY are set in its settings")
+          PY

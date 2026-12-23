@@ -1,0 +1,7 @@
+gradio==6.31.0
+inflect
+numpy>=1.21.0
+regex
+requests
+soundfile>=0.13.1
+wetext
