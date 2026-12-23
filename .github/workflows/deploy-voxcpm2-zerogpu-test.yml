@@ -1,6 +1,13 @@
 name: Deploy VoxCPM2 ZeroGPU test Spaces
 
 on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/deploy-voxcpm2-zerogpu-test.yml"
+      - "voxcpm2-zerogpu-test/**"
+      - "voxcpm2-thai-studio-test/**"
   workflow_dispatch:
 
 permissions:
