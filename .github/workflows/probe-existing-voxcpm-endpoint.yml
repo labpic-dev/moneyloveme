@@ -65,10 +65,8 @@ jobs:
                   print("SOURCE_FILE", filename, "bytes", len(data))
                   if filename == "app.py":
                       lines = data.splitlines()
-                      for i, line in enumerate(lines):
-                          if any(token in line for token in ["def generate", "inference_timesteps", "seed", "ref_audio_path", "prompt_wav", "from_pretrained", "VoxCPM2"]):
-                              lo, hi = max(0, i-4), min(len(lines), i+8)
-                              print("APP_CONTEXT", i+1, "\\n".join(lines[lo:hi])[:1800])
+                      print("GENERATION_FUNCTION", "\\n".join(lines[55:143]))
+                      print("INPUT_COMPONENTS", "\\n".join(lines[185:315]))
                   else:
                       print("FILE_TEXT", filename, data[:4000])
               except Exception as exc:
