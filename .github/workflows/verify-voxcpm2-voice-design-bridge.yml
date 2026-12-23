@@ -1,0 +1,40 @@
+name: Verify VoxCPM2 Voice Design bridge
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/verify-voxcpm2-voice-design-bridge.yml"
+      - "voxcpm2-voice-design-bridge/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify public health and protected routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://voxcpm2-voice-design-bridge.labpic555.workers.dev"
+          python - <<'PY'
+          import json, urllib.request, urllib.error
+          base = "https://voxcpm2-voice-design-bridge.labpic555.workers.dev"
+          with urllib.request.urlopen(base + "/health", timeout=15) as response:
+              health = json.loads(response.read().decode())
+              assert health.get("status") == "ok", health
+              print("HEALTH_OK", json.dumps(health))
+          req = urllib.request.Request(base + "/v1/models", headers={"Accept":"application/json"})
+          try:
+              urllib.request.urlopen(req, timeout=15)
+              raise SystemExit("Expected protected route to reject missing API key")
+          except urllib.error.HTTPError as exc:
+              if exc.code != 401:
+                  raise
+              print("AUTH_GUARD_OK HTTP", exc.code)
+          PY
