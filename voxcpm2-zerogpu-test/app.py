@@ -358,7 +358,7 @@ class VoxCPMDemo:
 
 # Requests to this backend are accepted only from the companion Cloudflare Worker.
 # The public key is safe to publish; the private signing key is stored as a Cloudflare Worker secret.
-VOXCPM_WORKER_PUBLIC_KEY = base64.b64decode("uGt8MfikiMr1EGGiA+vQDD9zL8ylgnd2F1O2eI3EcEo=")
+VOXCPM_WORKER_PUBLIC_KEY = base64.b64decode("TMhHDdY3rYwAsW1zQQe+IWBmFfWJn5tevNdPfQFQpjE=")
 
 def _verify_worker_signature(
     request: gr.Request,
