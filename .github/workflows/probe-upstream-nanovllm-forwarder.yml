@@ -1,0 +1,32 @@
+name: Inspect OpenBMB Nano-vLLM forwarder contract (read-only)
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/probe-upstream-nanovllm-forwarder.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read only public Space source
+        run: |
+          python - <<'PY'
+          import urllib.request
+          url = "https://huggingface.co/spaces/openbmb/VoxCPM-Demo/resolve/main/app.py"
+          req = urllib.request.Request(url, headers={"User-Agent":"VoxCPM-read-only-inspector"})
+          with urllib.request.urlopen(req, timeout=30) as response:
+              source = response.read().decode("utf-8", "replace")
+          lines = source.splitlines()
+          print("SOURCE_LENGTH", len(source))
+          for i,line in enumerate(lines):
+              if any(key in line for key in ["NANOVLLM_API_BASE","NANOVLLM_API_KEY","NANOVLLM_FORWARDER_TOKEN","Authorization","x-api-key","/generate","/encode_latents","seed","inference_timesteps"]):
+                  lo,hi=max(0,i-4),min(len(lines),i+7)
+                  print("CONTEXT", i+1, "\\n".join(lines[lo:hi])[:2000])
+          PY
