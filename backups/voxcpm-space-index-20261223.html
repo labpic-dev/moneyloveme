@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#11111b">
+<title>VoxCPM Thai Voice Studio</title><link rel="stylesheet" href="style.css">
+<!-- Preserve the approved VoxCPM Thai Studio UI; deploy through the existing HF workflow. -->
+</head>
+<body><main class="shell">
+<header class="top"><div class="logo">เสียง<span>AI</span></div><div><p class="eyebrow">THAI TEXT TO SPEECH</p><h1>VoxCPM Thai Voice Studio</h1></div><span class="status"><i></i> ทดลองใช้งาน</span></header>
+<section class="panel">
+<label for="spokenText">ข้อความที่ต้องการให้พูด</label>
+<textarea id="spokenText" maxlength="1200" placeholder="พิมพ์บทพูดภาษาไทยที่นี่...">คืนนี้มีบางอย่างกำลังเดินอยู่หน้าห้องของเรา</textarea>
+<div class="counter"><span id="count"></span>/1200 ตัวอักษร</div>
+<div class="section-label">เลือกวิธีสร้างเสียง</div>
+<section class="preset-box" id="presetBox"><div class="preset-title"><div><h2>⭐ การตั้งค่าโปรด</h2><p class="helper">บันทึกโหมดเสียง รูปแบบการพูด และความเร็วไว้ใช้ครั้งต่อไป</p></div><button id="savePreset" type="button" class="favorite-button">☆ บันทึกชุดนี้</button></div><div class="preset-row"><select id="presetSelect"><option value="">เลือกการตั้งค่าโปรด...</option></select><button id="loadPreset" type="button">ใช้ชุดนี้</button></div><div id="presetList" class="preset-list"></div></section>
+<div class="mode-switch" role="group" aria-label="วิธีสร้างเสียง"><button type="button" class="mode-button" id="designMode" aria-pressed="false">ออกแบบเสียง AI</button><button type="button" class="mode-button active" id="cloneMode" aria-pressed="true">โคลนเสียงต้นฉบับ</button></div>
+<section id="designPanel" class="hidden"><div class="grid">
+<div><label for="voice">บุคลิกเสียง</label><select id="voice">
+<option value="A warm Thai woman speaking naturally">ผู้หญิง — อบอุ่น เป็นธรรมชาติ</option><option value="A young Thai man speaking naturally and clearly">ผู้ชาย — วัยหนุ่ม ชัดเจน</option><option value="A Thai female narrator with a calm mysterious tone">ผู้บรรยาย — นุ่ม ลึกลับ</option><option value="A Thai ghostly female voice, very soft whisper, eerie and suspenseful">ผีผู้หญิง — กระซิบ เย็นยะเยือก</option><option value="A frightened young Thai student, trembling voice, speaking quickly">นักศึกษา — หวาดกลัว สั่นเครือ</option><option value="A cheerful Thai character, energetic and playful">ตัวละคร — ร่าเริง ขี้เล่น</option></select></div>
+<div><label for="emotion">อารมณ์</label><select id="emotion"><option value="natural expressive delivery">เป็นธรรมชาติ</option><option value="mysterious suspenseful storytelling">ลึกลับ ชวนติดตาม</option><option value="soft whisper">กระซิบเบา ๆ</option><option value="shocked and frightened">ตกใจ หวาดกลัว</option><option value="sad and emotional">เศร้า สะเทือนอารมณ์</option><option value="excited and energetic">ตื่นเต้น มีพลัง</option><option value="calm and reassuring">สงบ อ่อนโยน</option></select></div></div><p class="helper">โหมดนี้สร้างเสียงใหม่จากคำบรรยาย ไม่ได้ใช้เสียงบุคคลต้นฉบับ</p></section>
+<section id="clonePanel">
+<div class="clone-level-switch" role="group" aria-label="ระดับการโคลนเสียง">
+<button type="button" id="normalCloneButton" class="clone-level-button active" aria-pressed="true">โคลนธรรมดา</button>
+<button type="button" id="hifiCloneButton" class="clone-level-button" aria-pressed="false">High-Fidelity · เหมือนต้นฉบับสูงสุด</button>
+</div>
+<div class="clone-intro"><h2>โคลนเสียงจาก My Voice</h2><p>ระบบจะใช้เสียงประจำตัวที่บันทึกไว้ใน R2 โดยอัตโนมัติ ไม่ต้องอัปโหลดซ้ำ</p></div>
+<div id="stylePanel" class="grid clone-options"><div><label for="referenceStyle">รูปแบบการพูดจากคลิปของคุณ</label><select id="referenceStyle"><option value="">เสียง My Voice ต้นฉบับ</option><option value="clip_01">รีวิวตื่นเต้น มีปฏิกิริยา (คลิป 1)</option><option value="clip_02">อธิบายสบายๆ ชัดเจน (คลิป 2)</option><option value="clip_03">สาธิตทีละขั้น (คลิป 3)</option><option value="clip_04">รีวิวมั่นใจ เน้นจุดขาย (คลิป 4)</option><option value="clip_05">แนะนำเป็นกันเอง (คลิป 5)</option><option value="baseline">เสียงอ้างอิง 25 ต.ค.</option></select><p id="styleBankStatus" class="helper">กำลังตรวจสอบคลังสไตล์เสียง...</p></div></div>
+<p class="helper">เมื่อเลือกคลิป 1–5 หรือเสียงอ้างอิง 25 ต.ค. ระบบจะใช้ไฟล์เสียงตัวอย่างและ Transcript ฉบับที่คุณตรวจแก้ไว้ของคลิปนั้นโดยอัตโนมัติ เพื่ออ้างอิงทั้งเสียงและจังหวะการพูด</p>
+<p class="privacy-note"><a href="https://voice-style-uploader.labpic555.workers.dev/?token=VCPM2_STYLEBANK_UPLOAD_2026_DEC09_7d2ef6a33cd44a849aca">อัปโหลดคลังสไตล์เสียง 5 คลิปลง R2</a> · ต้องอัปโหลด Multi-Style Pack ก่อนเลือกคลิป 1–5</p>
+<label class="upload-box" for="referenceAudio" id="uploadBox"><span class="upload-icon">♫</span><strong>My Voice พร้อมใช้งานจากคลังเสียงถาวร</strong><span>กดสร้างเสียงพูดได้ทันที โดยไม่ต้องเลือกไฟล์</span><span class="upload-hint">หากต้องการเปลี่ยนเสียงต้นแบบชั่วคราว สามารถเลือกไฟล์ใหม่ได้ (ไม่บังคับ)</span><input id="referenceAudio" type="file" accept=".wav,.mp3,.flac,audio/wav,audio/mpeg,audio/flac"></label>
+<div id="referenceDetails" class="reference-details hidden"><div class="file-meta"><span class="file-dot"></span><span id="referenceName"></span><span id="referenceSize"></span></div><audio id="referencePreview" controls preload="metadata"></audio><button id="removeReference" class="remove-file" type="button">ใช้ My Voice ที่บันทึกไว้แทน</button></div>
+<div class="grid clone-options"><div><label for="cloneQuality">ความละเอียดการโคลน</label><select id="cloneQuality"><option value="reference">โคลนเสียง — รักษาเอกลักษณ์น้ำเสียง</option><option value="hifi">High-Fidelity — เน้นความเหมือนสูงสุด (ใช้ไฟล์อ้างอิง)</option></select></div><div id="cloneEmotionWrap"><label for="cloneEmotion">อารมณ์ในการพูด</label><select id="cloneEmotion"><option value="">คงสไตล์ตามเสียงต้นฉบับ</option><option value="Speak with a mysterious, suspenseful storytelling tone">ลึกลับ ชวนติดตาม</option><option value="Speak softly in a whisper">กระซิบเบา ๆ</option><option value="Speak with a shocked and frightened emotion">ตกใจ หวาดกลัว</option><option value="Speak sadly and emotionally">เศร้า สะเทือนอารมณ์</option><option value="Speak in an excited and energetic tone">ตื่นเต้น มีพลัง</option><option value="Speak calmly and reassuringly">สงบ อ่อนโยน</option></select></div></div>
+<div id="transcriptPanel" class="transcript-panel hidden"><label for="referenceTranscript">คำพูดในไฟล์เสียงต้นฉบับ (Transcript)</label><textarea id="referenceTranscript" rows="3" placeholder="พิมพ์คำพูดให้ตรงกับเสียงต้นฉบับทุกคำ"></textarea><p class="helper">ต้องเป็นข้อความที่พูดอยู่ในไฟล์เสียงอ้างอิงจริง</p></div>
+<p class="privacy-note">My Voice เป็นเสียงประจำตัวที่บันทึกไว้แล้ว สามารถกดสร้างเสียงได้ทันที</p>
+<p class="privacy-note">My Voice จัดเก็บใน R2 ส่วนตัวและเรียกใช้อัตโนมัติ ไฟล์ไม่เปิดเป็นสาธารณะ</p>
+</section>
+<button id="generate" class="primary"><span>♫</span> สร้างเสียงพูด</button><p id="message" class="message" role="status" aria-live="polite">เลือกโหมด แล้วกดสร้างเสียง</p>
+<section id="result" class="result hidden"><h2>เสียงที่สร้างแล้ว</h2><audio id="audio" controls></audio><a id="download" class="download" download="voxcpm-thai-audio.wav">ดาวน์โหลดเสียง</a></section>
+</section><footer>VoxCPM2 · คุณภาพการโคลนขึ้นอยู่กับความชัดเจนของเสียงต้นฉบับและข้อความถอดเสียง</footer></main>
+<script>
+const ENDPOINT="https://voxcpm-chat-tts.labpic555.workers.dev/mcp";
+fetch("https://voxcpm-chat-tts.labpic555.workers.dev/style-bank-status")
+ .then(r=>r.json()).then(state=>{
+  const status=$("styleBankStatus"),select=$("referenceStyle");
+  if(state.ready){status.textContent="คลังสไตล์เสียงพร้อมใช้งานครบ 6 ตัวอย่าง";status.style.color="green";}
+  else{
+   status.textContent="คลังสไตล์เสียงยังไม่ถูกอัปโหลดครบ ตอนนี้เลือกได้เฉพาะ My Voice ต้นฉบับ";
+   for(const option of select.options)if(option.value)option.disabled=true;
+  }
+ }).catch(()=>{$("styleBankStatus").textContent="ตรวจสอบคลังสไตล์เสียงไม่ได้ — ใช้ My Voice ต้นฉบับได้";});
+
+const $=id=>document.getElementById(id), textBox=$("spokenText"),button=$("generate"),message=$("message"),result=$("result"),audio=$("audio"),download=$("download"),referenceAudio=$("referenceAudio"),referenceDetails=$("referenceDetails"),referencePreview=$("referencePreview"),MAX_REFERENCE_BYTES=12*1024*1024;
+let currentMode="clone",referenceFile=null,referenceObjectUrl=null,generatedObjectUrl=null,lastGeneratedBlob=null,lastGeneratedMime="audio/wav",activeFavoriteId=null;
+const PRESETS_API="https://voxcpm-chat-tts.labpic555.workers.dev/presets";
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function readSettings(){return {mode:currentMode,cloneQuality:$("cloneQuality").value,referenceStyle:$("referenceStyle").value,designVoice:$("voice").value,designEmotion:$("emotion").value,cloneEmotion:$("cloneEmotion").value}}
+function applySettings(s){if(s.mode)setMode(s.mode);if(s.cloneQuality)setCloneQuality(s.cloneQuality);if(s.referenceStyle!==undefined)$("referenceStyle").value=s.referenceStyle;if(s.designVoice)$("voice").value=s.designVoice;if(s.designEmotion)$("emotion").value=s.designEmotion;if(s.cloneEmotion!==undefined)$("cloneEmotion").value=s.cloneEmotion;}
+async function loadPresets(){const r=await fetch(PRESETS_API);if(!r.ok)throw Error("โหลดการตั้งค่าโปรดไม่สำเร็จ");const items=(await r.json()).items||[];$("presetSelect").innerHTML='<option value="">เลือกการตั้งค่าโปรด...</option>'+items.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");$("presetList").innerHTML=items.length?items.map(x=>'<div class="preset-item" data-use-preset="'+escapeHtml(x.id)+'" role="button" tabindex="0"><div class="preset-item-main"><strong>★ '+escapeHtml(x.name)+'</strong>'+(x.note?'<p>'+escapeHtml(x.note)+'</p>':'')+'<span class="preset-tap-hint">แตะตรงนี้เพื่อใช้การตั้งค่าทันที</span></div><button type="button" data-delete-preset="'+escapeHtml(x.id)+'" class="unfavorite">เอาออก</button></div>').join(""):'<p class="helper">ยังไม่มีชุดการตั้งค่าที่บันทึกไว้</p>'}
+$("savePreset").addEventListener("click",async()=>{const name=prompt("ตั้งชื่อชุดการตั้งค่านี้","เสียงรีวิวที่ชอบที่สุด");if(name===null)return;const note=prompt("เพิ่มโน้ต (ไม่ใส่ก็ได้)","")??"";try{const r=await fetch(PRESETS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.trim()||"การตั้งค่าโปรด",note,settings:readSettings()})});if(!r.ok)throw Error((await r.text()).slice(0,200));await loadPresets();setMessage("บันทึกการตั้งค่าโปรดแล้ว")}catch(e){setMessage("บันทึกการตั้งค่าไม่สำเร็จ: "+e.message,true)}});
+$("loadPreset").addEventListener("click",async()=>{try{const id=$("presetSelect").value;if(!id)return setMessage("เลือกชุดการตั้งค่าก่อน",true);const items=(await (await fetch(PRESETS_API)).json()).items||[],item=items.find(x=>x.id===id);if(!item)return setMessage("ไม่พบการตั้งค่านี้",true);applySettings(item.settings);setMessage("เรียกใช้การตั้งค่า: "+item.name)}catch(e){setMessage(e.message,true)}});
+async function usePresetById(id){const items=(await (await fetch(PRESETS_API)).json()).items||[],item=items.find(x=>x.id===id);if(!item)throw Error("ไม่พบการตั้งค่านี้");applySettings(item.settings);$("presetSelect").value=id;setMessage("✓ ใช้การตั้งค่า: "+item.name);(item.settings.mode==="design"?$("designPanel"):$("clonePanel")).scrollIntoView({behavior:"smooth",block:"start"})}
+$("presetList").addEventListener("click",async e=>{const remove=e.target.closest("[data-delete-preset]");try{if(remove){e.stopPropagation();if(!confirm("ยืนยันที่จะเอาชุดการตั้งค่านี้ออกจากรายการโปรดใช่ไหม?"))return;const r=await fetch(PRESETS_API+"/"+encodeURIComponent(remove.dataset.deletePreset),{method:"DELETE"});if(!r.ok)throw Error("เอาการตั้งค่าออกไม่สำเร็จ");await loadPresets();return}const item=e.target.closest("[data-use-preset]");if(item)await usePresetById(item.dataset.usePreset)}catch(err){setMessage(err.message,true)}});
+$("presetList").addEventListener("keydown",async e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-use-preset]")){e.preventDefault();try{await usePresetById(e.target.dataset.usePreset)}catch(err){setMessage(err.message,true)}}});
+loadPresets().catch(e=>{ $("presetList").textContent=e.message;});
+
+$("count").textContent=[...textBox.value].length;
+textBox.addEventListener("input",()=>$("count").textContent=[...textBox.value].length);
+function setMessage(text,error=false){message.textContent=text;message.className=error?"message error":"message"}
+function setMode(mode){currentMode=mode;const clone=mode==="clone";$("designPanel").classList.toggle("hidden",clone);$("clonePanel").classList.toggle("hidden",!clone);$("designMode").classList.toggle("active",!clone);$("cloneMode").classList.toggle("active",clone);$("designMode").setAttribute("aria-pressed",String(!clone));$("cloneMode").setAttribute("aria-pressed",String(clone));setMessage(clone?"พร้อมใช้ My Voice ที่บันทึกไว้แล้ว ไม่ต้องอัปโหลดเสียง":"โหมดออกแบบเสียง: เลือกบุคลิกและอารมณ์ที่ต้องการ")}
+$("designMode").addEventListener("click",()=>setMode("design"));$("cloneMode").addEventListener("click",()=>setMode("clone"));
+function updateQuality(){const hifi=$("cloneQuality").value==="hifi";if(hifi&&!referenceFile&&!$("referenceStyle").value)$("referenceStyle").value="baseline";$("transcriptPanel").classList.toggle("hidden",!hifi||!referenceFile);$("cloneEmotionWrap").classList.toggle("hidden",hifi);$("stylePanel").classList.toggle("hidden",false);$("uploadBox").classList.toggle("required-upload",hifi)}
+$("cloneQuality").value="reference";$("referenceStyle").value="";$("cloneQuality").closest("div").classList.add("hidden");
+function setCloneQuality(mode){$("cloneQuality").value=mode;if(mode==="hifi"&&!referenceFile)$("referenceStyle").value="baseline";if(mode==="reference"&&!referenceFile)$("referenceStyle").value="";$("normalCloneButton").classList.toggle("active",mode==="reference");$("hifiCloneButton").classList.toggle("active",mode==="hifi");$("normalCloneButton").setAttribute("aria-pressed",String(mode==="reference"));$("hifiCloneButton").setAttribute("aria-pressed",String(mode==="hifi"));updateQuality();setMessage(mode==="hifi"?"High-Fidelity: ใช้ไฟล์เสียงและ Transcript ถาวรที่บันทึกไว้":"โคลนธรรมดา: ใช้ My Voice ที่บันทึกไว้");}
+$("normalCloneButton").addEventListener("click",()=>setCloneQuality("reference"));
+$("hifiCloneButton").addEventListener("click",()=>setCloneQuality("hifi"));
+$("cloneQuality").addEventListener("change",updateQuality);updateQuality();
+function clearReference(){referenceFile=null;referenceAudio.value="";if($("cloneQuality").value==="hifi")$("transcriptPanel").classList.add("hidden");referenceDetails.classList.add("hidden");if(referenceObjectUrl)URL.revokeObjectURL(referenceObjectUrl);referenceObjectUrl=null;referencePreview.removeAttribute("src");referencePreview.load();setMessage("จะใช้ My Voice ที่บันทึกไว้ในระบบ")}
+$("removeReference").addEventListener("click",clearReference);
+referenceAudio.addEventListener("change",()=>{const f=referenceAudio.files?.[0];if(!f)return;const ext=f.name.split(".").pop().toLowerCase();if(!["wav","mp3","flac"].includes(ext)||!f.size||f.size>MAX_REFERENCE_BYTES){referenceAudio.value="";return setMessage("เลือกไฟล์ WAV, MP3 หรือ FLAC ขนาดไม่เกิน 12 MB",true)}referenceFile=f;if($("cloneQuality").value==="hifi")$("transcriptPanel").classList.remove("hidden");if(referenceObjectUrl)URL.revokeObjectURL(referenceObjectUrl);referenceObjectUrl=URL.createObjectURL(f);referencePreview.src=referenceObjectUrl;$("referenceName").textContent=f.name;$("referenceSize").textContent=(f.size/1048576).toFixed(2)+" MB";referenceDetails.classList.remove("hidden");setMessage("เลือกไฟล์เสียงใหม่แล้ว ไฟล์นี้จะใช้แทน My Voice เฉพาะคำขอนี้")});
+function fileToBase64(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(Error("อ่านไฟล์เสียงไม่สำเร็จ"));r.onload=()=>{const s=String(r.result||""),i=s.indexOf(",");if(i<0)reject(Error("แปลงไฟล์เสียงไม่สำเร็จ"));else resolve(s.slice(i+1))};r.readAsDataURL(file)})}
+function voiceInstruction(){
+ if(currentMode!=="design")return $("cloneEmotion").value||"";
+ const voice=$("voice").value,emotion=$("emotion").value;
+ // Preserve the original student profile instruction exactly; it was the most natural reference voice.
+ if(voice==="A frightened young Thai student, trembling voice, speaking quickly")return voice+"; "+emotion;
+ const voicePrompts={
+  "A warm Thai woman speaking naturally":"Use a realistic adult Thai woman voice, like an ordinary person talking face to face. Keep it warm, relaxed and conversational, with natural Thai sentence melody, small changes in pitch, connected words and comfortable breathing. Do not perform a character, do not sound like an advertisement or presenter, and do not make every sentence end with the same rising tone.",
+  "A young Thai man speaking naturally and clearly":"Use a realistic young adult Thai man voice, like a person explaining something naturally to a friend. Keep a clear but relaxed speaking voice, natural Thai intonation, connected phrasing, gentle pitch movement and varied sentence endings. Avoid a formal announcer or newsreader style, forced deep voice, and identical rhythm in every sentence.",
+  "A Thai female narrator with a calm mysterious tone":"Use a realistic Thai woman storyteller voice, like someone telling a true story to a friend late in the evening. Keep the voice soft, close and conversational. Create interest with subtle emphasis and a few meaningful pauses, while keeping ordinary human Thai intonation. Do not use a theatrical narrator voice or exaggerated mystery acting.",
+  "A Thai ghostly female voice, very soft whisper, eerie and suspenseful":"Use a realistic Thai female voice speaking very softly, as if someone nearby is trying not to be heard. Keep the words clear and the breath natural. Use only occasional softer phrases and small pauses; do not whisper every word. Avoid ghost effects, cartoon sounds, exaggerated breathiness or a permanently airy voice.",
+  "A frightened young Thai student, trembling voice, speaking quickly":"Use a believable young Thai student voice under stress. Let the voice become slightly unsteady, with quicker phrases, uneven breaths and small natural pauses. Keep the emotion human and understandable; avoid exaggerated screaming, theatrical acting or constant trembling.",
+  "A cheerful Thai character, energetic and playful":"Use a realistic lively Thai person voice, like a naturally funny and upbeat friend chatting. Keep the energy spontaneous but human, with light changes in pitch, quick emphasis on a few words and natural conversational rhythm. Do not use a cartoon voice, shout, force laughter or keep the pitch unnaturally high."
+ };
+ const emotionPrompts={
+  "natural expressive delivery":"Emotion: natural and sincere. Let the meaning of each sentence guide subtle changes in emphasis, pitch and pace. Do not sound flat, but do not overact.",
+  "mysterious suspenseful storytelling":"Emotion: quietly mysterious and engaging. Use measured pacing, brief meaningful pauses and gentle emphasis to make the listener curious. Keep it believable, not theatrical.",
+  "soft whisper":"Emotion: soft and intimate. Lower vocal intensity while preserving clear consonants and natural breath. Do not whisper every syllable mechanically.",
+  "shocked and frightened":"Emotion: surprised and frightened. Use a brief natural catch in the voice, quicker speech where appropriate and uneven pauses. Avoid screaming unless the text explicitly calls for it.",
+  "sad and emotional":"Emotion: genuinely sad and moved. Use softer intensity, slower phrases and restrained emotional weight. Avoid crying sounds or melodrama unless explicitly written.",
+  "excited and energetic":"Emotion: genuinely excited. Increase energy and pace selectively, with bright emphasis on important words. Keep breath and rhythm natural; do not shout continuously.",
+  "calm and reassuring":"Emotion: calm and reassuring. Use a relaxed pace, gentle warmth and steady but expressive intonation. Avoid a flat meditation-style monotone."
+ };
+ return [voicePrompts[voice]||voice,emotionPrompts[emotion]||emotion,"Speak only the supplied Thai text. Preserve every word and its order. Use natural connected Thai phrasing, human breath groups and varied intonation; never add words, laughter or sound effects that are not in the script."].join(" ");
+}
+
+function base64ToBytes(value){const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes}
+function encodeAudioBufferWav(buffer){
+ const channels=buffer.numberOfChannels||1,sampleRate=buffer.sampleRate,length=buffer.length,dataBytes=length*channels*2,out=new ArrayBuffer(44+dataBytes),view=new DataView(out);
+ const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i))};
+ write(0,"RIFF");view.setUint32(4,36+dataBytes,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,dataBytes,true);
+ let p=44;for(let i=0;i<length;i++)for(let ch=0;ch<channels;ch++){const s=Math.max(-1,Math.min(1,buffer.getChannelData(ch)[i]));view.setInt16(p,s<0?s*32768:s*32767,true);p+=2;}return out;
+}
+async function combineAudioSegments(items){if(items.length===1){const item=items[0],mime=item.mimeType||"audio/wav";return new Blob([base64ToBytes(item.data)],{type:mime})}const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)throw Error("เบราว์เซอร์นี้ไม่รองรับการรวมเสียงหลายช่วง กรุณาเปิดด้วย Chrome");const ctx=new AudioCtx({sampleRate:24000});try{const decoded=[];for(const item of items){const bytes=base64ToBytes(item.data);decoded.push(await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))}const rate=ctx.sampleRate,gap=Math.round(rate*.12),length=decoded.reduce((n,b)=>n+b.length,0)+gap*(decoded.length-1),merged=ctx.createBuffer(1,length,rate),dest=merged.getChannelData(0);let cursor=0;for(const b of decoded){const mono=new Float32Array(b.length);for(let ch=0;ch<b.numberOfChannels;ch++){const src=b.getChannelData(ch);for(let i=0;i<src.length;i++)mono[i]+=src[i]/b.numberOfChannels}dest.set(mono,cursor);cursor+=b.length+gap}return new Blob([encodeAudioBufferWav(merged)],{type:"audio/wav"})}finally{await ctx.close()}}
+button.addEventListener("click",async()=>{const text=textBox.value.trim();if(!text)return setMessage("กรุณาพิมพ์ข้อความก่อนสร้างเสียง",true);if([...text].length>1200)return setMessage("ข้อความยาวเกิน 1,200 ตัวอักษร",true);
+const clone=currentMode==="clone",quality=$("cloneQuality").value,transcript=$("referenceTranscript").value.trim();
+// High-Fidelity without a newly uploaded file always uses the permanently stored 25 Oct reference + reviewed transcript.
+if(clone&&quality==="hifi"&&!referenceFile&&!$("referenceStyle").value)$("referenceStyle").value="baseline";
+if(clone&&quality==="hifi"&&referenceFile&&!transcript)return setMessage("High-Fidelity สำหรับไฟล์ใหม่ ต้องใส่ Transcript ที่ตรงกับไฟล์เสียงต้นฉบับ",true);
+button.disabled=true;button.innerHTML='<span class="spinner"></span> กำลังสร้างเสียง...';result.classList.add("hidden");
+setMessage(clone?(referenceFile?"กำลังส่งไฟล์เสียงใหม่ไปยัง VoxCPM2...":"กำลังเรียก My Voice จากคลังเสียงถาวร..."):"กำลังส่งคำขอไปยัง VoxCPM2...");
+try{const args={text,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:2.0,inference_steps:10,normalize_text:false,denoise:false};
+if(clone&&$("referenceStyle").value&&(!referenceFile||quality==="reference"))args.reference_style=$("referenceStyle").value;
+if(clone&&quality==="hifi"&&!referenceFile)args.reference_style=$("referenceStyle").value||"baseline";
+if(clone&&referenceFile){args.reference_audio_base64=await fileToBase64(referenceFile);args.reference_audio_mime_type=referenceFile.type||(referenceFile.name.toLowerCase().endsWith(".mp3")?"audio/mpeg":referenceFile.name.toLowerCase().endsWith(".flac")?"audio/flac":"audio/wav");args.reference_audio_filename=referenceFile.name}
+if(clone&&quality==="hifi"&&referenceFile)args.reference_transcript=transcript;
+const res=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:Date.now(),method:"tools/call",params:{name:"generate_thai_speech",arguments:args}})});
+const payload=await res.json().catch(()=>null);if(!res.ok)throw Error(payload?.error?.message||"ตัวเชื่อมตอบกลับ HTTP "+res.status);
+const contents=payload?.result?.content||[],ti=contents.find(x=>x.type==="text"),segments=contents.filter(x=>x.type==="audio"&&x.data);
+if(payload?.error)throw Error(payload.error.message||"Worker ส่งข้อผิดพลาดกลับมา");if(payload?.result?.isError)throw Error(ti?.text||"VoxCPM2 สร้างเสียงไม่สำเร็จ");if(!segments.length)throw Error(ti?.text||"ยังไม่ได้รับไฟล์เสียงจาก VoxCPM2");
+const blob=await combineAudioSegments(segments),mime=blob.type||segments[0].mimeType||"audio/wav";if(generatedObjectUrl)URL.revokeObjectURL(generatedObjectUrl);generatedObjectUrl=URL.createObjectURL(blob);audio.src=generatedObjectUrl;download.href=generatedObjectUrl;download.download="voxcpm-"+(clone?"cloned":"tts")+"-thai."+(mime.includes("mpeg")||mime.includes("mp3")?"mp3":"wav");result.classList.remove("hidden");setMessage(clone?"สร้างเสียงด้วย My Voice สำเร็จแล้ว":"สร้างเสียงสำเร็จแล้ว")
+}catch(e){setMessage("สร้างเสียงไม่สำเร็จ: "+(e.message||e),true)}finally{button.disabled=false;button.innerHTML="<span>♫</span> สร้างเสียงพูด"}});
+</script></body></html>
