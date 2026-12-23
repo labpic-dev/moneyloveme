@@ -379,7 +379,7 @@ def _verify_worker_signature(
         if abs(int(time.time() * 1000) - timestamp_ms) > 90000:
             raise ValueError("signature expired")
         seed_text = "" if seed_value is None or seed_value == "" else str(int(seed_value))
-        message = "\\n".join([
+        message = "\n".join([
             timestamp,
             str(text),
             str(control_instruction),
