@@ -1,0 +1,74 @@
+name: Deploy VoxCPM2 ZeroGPU test Spaces
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - "voxcpm2-zerogpu-test/**"
+      - "voxcpm2-thai-studio-test/**"
+      - ".github/workflows/deploy-voxcpm2-zerogpu-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Hugging Face Hub client
+        run: python -m pip install --upgrade huggingface_hub
+      - name: Create and deploy isolated Spaces
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          test -n "$HF_TOKEN" || (echo "HF_TOKEN repository secret is missing" && exit 1)
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          # Gradio backend: explicitly request ZeroGPU; fail instead of silently using CPU.
+          backend = "Moneyloveme/voxcpm2-zerogpu-test"
+          api.create_repo(
+              repo_id=backend,
+              repo_type="space",
+              space_sdk="gradio",
+              space_hardware="zero-a10g",
+              private=False,
+              exist_ok=True,
+          )
+          api.upload_folder(
+              folder_path="voxcpm2-zerogpu-test",
+              repo_id=backend,
+              repo_type="space",
+              path_in_repo=".",
+              commit_message="Deploy isolated VoxCPM2 ZeroGPU backend with fixed seed",
+          )
+
+          # Static test UI, separate from the existing Moneyloveme/voxcpm-thai-studio Space.
+          frontend = "Moneyloveme/voxcpm2-thai-studio-test"
+          api.create_repo(
+              repo_id=frontend,
+              repo_type="space",
+              space_sdk="static",
+              private=False,
+              exist_ok=True,
+          )
+          api.upload_folder(
+              folder_path="voxcpm2-thai-studio-test",
+              repo_id=frontend,
+              repo_type="space",
+              path_in_repo=".",
+              allow_patterns=["README.md", "index.html", "style.css"],
+              commit_message="Deploy isolated VoxCPM2 Thai Studio test UI",
+          )
+          print("Deployed backend and static test UI.")
+          PY
