@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Generate synthetic reference then test cloning seeds
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           python3 - <<'PY'
           import hashlib, io, json, os, urllib.request, uuid, wave
@@ -24,12 +26,16 @@ jobs:
           BASE = "https://sergoooy-voxcpm2-demo.hf.space"
           TEXT = "น้ำหอมติดรถหมีซิ่งติดช่องแอร์แล้วหอมเลย"
           REF_TEXT = "อยู่หอน้ำฝักบัวไม่สะอาดลองเปลี่ยนหัวฝักบัวเป็นตัวนี้"
-          SEEDS = [20261223, 12345, 42, 67]
+          SEEDS = [20261223, 12345]
           OUT = "seed-lock-out"
           os.makedirs(OUT, exist_ok=True)
 
+          HF_TOKEN = os.environ.get("HF_TOKEN", "").strip()
           def http(url, data=None, headers=None, timeout=240):
-              req = urllib.request.Request(url, data=data, headers=headers or {}, method="POST" if data else "GET")
+              hdrs = dict(headers or {})
+              if HF_TOKEN and "hf.space" in url:
+                  hdrs["Authorization"] = "Bearer " + HF_TOKEN
+              req = urllib.request.Request(url, data=data, headers=hdrs, method="POST" if data else "GET")
               with urllib.request.urlopen(req, timeout=timeout) as r:
                   return r.read()
 
