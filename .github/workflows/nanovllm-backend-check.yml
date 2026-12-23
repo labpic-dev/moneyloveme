@@ -1,0 +1,118 @@
+name: Nano-vLLM backend connection check
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/nanovllm-backend-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nanovllm-backend-check
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: Verify external Nano-vLLM endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check that repository secrets are configured (values are never printed)
+        id: secrets
+        shell: bash
+        env:
+          NANOVLLM_API_BASE: ${{ secrets.NANOVLLM_API_BASE }}
+          NANOVLLM_API_KEY: ${{ secrets.NANOVLLM_API_KEY }}
+        run: |
+          if [[ -z "$NANOVLLM_API_BASE" || -z "$NANOVLLM_API_KEY" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## Nano-vLLM backend check"
+              echo ""
+              echo "Waiting for repository secrets. Add `NANOVLLM_API_BASE` and `NANOVLLM_API_KEY` under Settings → Secrets and variables → Actions."
+              echo "Secret values are not written to logs."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Both required secrets are present (values hidden)."
+          fi
+
+      - name: Probe backend HTTP endpoints
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          NANOVLLM_API_BASE: ${{ secrets.NANOVLLM_API_BASE }}
+          NANOVLLM_API_KEY: ${{ secrets.NANOVLLM_API_KEY }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          base = os.environ["NANOVLLM_API_BASE"].strip().rstrip("/")
+          key = os.environ["NANOVLLM_API_KEY"].strip()
+          parsed = urllib.parse.urlsplit(base)
+          if parsed.scheme not in ("https", "http") or not parsed.netloc:
+              raise SystemExit("NANOVLLM_API_BASE must be an absolute HTTP(S) URL.")
+
+          origin = f"{parsed.scheme}://{parsed.netloc}"
+          paths = [
+              parsed.path or "/",
+              (parsed.path.rstrip("/") + "/health") or "/health",
+              (parsed.path.rstrip("/") + "/info") or "/info",
+              (parsed.path.rstrip("/") + "/models") or "/models",
+              (parsed.path.rstrip("/") + "/v1/models") or "/v1/models",
+              (parsed.path.rstrip("/") + "/openapi.json") or "/openapi.json",
+              (parsed.path.rstrip("/") + "/docs") or "/docs",
+              "/health", "/info", "/openapi.json",
+          ]
+          seen = set()
+          results = []
+          for path in paths:
+              path = "/" + path.lstrip("/")
+              url = origin + path
+              if url in seen:
+                  continue
+              seen.add(url)
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "Authorization": "Bearer " + key,
+                      "Accept": "application/json",
+                      "User-Agent": "moneyloveme-nanovllm-healthcheck",
+                  },
+                  method="GET",
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=12) as response:
+                      code = response.status
+                      body = response.read(2048)
+              except urllib.error.HTTPError as exc:
+                  code, body = exc.code, b""
+              except Exception as exc:
+                  print("PROBE", path, "NETWORK_ERROR", type(exc).__name__)
+                  continue
+
+              results.append(code)
+              print("PROBE", path, "HTTP", code)
+              if code in (401, 403):
+                  print("AUTH_REJECTED on", path)
+
+          reachable = any(code < 500 for code in results)
+          route_found = any(200 <= code < 300 for code in results)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Nano-vLLM backend check\n\n")
+              summary.write(f"- HTTP endpoint reachable: **{'yes' if reachable else 'no'}**\n")
+              summary.write(f"- At least one probe route returned 2xx: **{'yes' if route_found else 'no'}**\n")
+              summary.write("- This is a read-only connectivity probe; it does not run inference or print secret values.\n")
+          if not reachable:
+              raise SystemExit("Backend could not be reached from the GitHub Actions runner.")
+          if not route_found:
+              raise SystemExit("Host responded, but none of the common health/API routes returned 2xx. Confirm the API base path and auth scheme.")
+          print("BACKEND_HTTP_PROBE_SUCCESS")
+          PY
