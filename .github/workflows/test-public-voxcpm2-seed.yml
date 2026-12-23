@@ -1,0 +1,89 @@
+name: Test public VoxCPM2 ZeroGPU Seed endpoint
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/test-public-voxcpm2-seed.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Generate short zero-shot sample with fixed seed
+        run: |
+          python - <<'PY'
+          import json, time, urllib.request, urllib.error
+
+          base = "https://sergoooy-voxcpm2-demo.hf.space"
+          body = {
+              "data": [
+                  "สวัสดีครับ นี่คือการทดสอบระบบสร้างเสียงด้วย Seed",
+                  "Zero-shot",
+                  "",
+                  "Auto",
+                  "Auto",
+                  None,
+                  "",
+                  2.0,
+                  8,
+                  12345
+              ]
+          }
+          req = urllib.request.Request(
+              base + "/gradio_api/call/generate",
+              data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+              headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"VoxCPM2-read-only-test"},
+              method="POST"
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=40) as response:
+                  started = json.loads(response.read().decode("utf-8"))
+              event_id = started.get("event_id")
+              if not event_id:
+                  raise RuntimeError("Gradio did not return an event_id: " + json.dumps(started)[:500])
+              print("SUBMITTED", event_id)
+              result_req = urllib.request.Request(
+                  base + "/gradio_api/call/generate/" + event_id,
+                  headers={"Accept":"text/event-stream","User-Agent":"VoxCPM2-read-only-test"}
+              )
+              with urllib.request.urlopen(result_req, timeout=240) as response:
+                  stream = response.read().decode("utf-8", errors="replace")
+              print("STREAM_STATUS", "complete" if "event: complete" in stream else "unknown")
+              payload = None
+              for line in stream.splitlines():
+                  if line.startswith("data:"):
+                      try:
+                          candidate = json.loads(line[5:].strip())
+                          if isinstance(candidate, list):
+                              payload = candidate
+                      except Exception:
+                          pass
+              if payload is None or len(payload) < 2:
+                  print("STREAM_TAIL", stream[-2000:])
+                  raise RuntimeError("No completed generation payload returned")
+              audio_info, status = payload[0], payload[1]
+              print("GENERATION_STATUS", str(status)[:200])
+              print("AUDIO_INFO", json.dumps(audio_info, ensure_ascii=False)[:1000])
+              url = audio_info.get("url") if isinstance(audio_info, dict) else None
+              if not url and isinstance(audio_info, dict) and audio_info.get("path"):
+                  url = base + "/gradio_api/file=" + audio_info["path"]
+              if not url:
+                  raise RuntimeError("No audio URL/path returned")
+              with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent":"VoxCPM2-read-only-test"}), timeout=40) as response:
+                  audio = response.read()
+                  mime = response.headers.get("Content-Type")
+              print("AUDIO_TEST", json.dumps({"bytes":len(audio),"mime":mime,"wav":audio[:4] == b"RIFF"}, ensure_ascii=False))
+              if not audio or len(audio) < 1000:
+                  raise RuntimeError("Audio response is unexpectedly empty")
+              print("FIXED_SEED_TEST_SUCCESS")
+          except urllib.error.HTTPError as exc:
+              print("HTTP_ERROR", exc.code, exc.read(1000).decode("utf-8", errors="replace"))
+              raise
+          PY
