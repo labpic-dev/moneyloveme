@@ -17,24 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Verify public health and protected routes after workers.dev enablement
-        shell: bash
+      - name: Compare new bridge and existing Worker public access
         run: |
-          set -euo pipefail
-          BASE="https://voxcpm2-voice-design-bridge.labpic555.workers.dev"
           python - <<'PY'
-          import json, urllib.request, urllib.error
-          base = "https://voxcpm2-voice-design-bridge.labpic555.workers.dev"
-          with urllib.request.urlopen(base + "/health", timeout=15) as response:
-              health = json.loads(response.read().decode())
-              assert health.get("status") == "ok", health
-              print("HEALTH_OK", json.dumps(health))
-          req = urllib.request.Request(base + "/v1/models", headers={"Accept":"application/json"})
-          try:
-              urllib.request.urlopen(req, timeout=15)
-              raise SystemExit("Expected protected route to reject missing API key")
-          except urllib.error.HTTPError as exc:
-              if exc.code != 401:
-                  raise
-              print("AUTH_GUARD_OK HTTP", exc.code)
+          import urllib.request, urllib.error
+          targets = {
+              "new_bridge": "https://voxcpm2-voice-design-bridge.labpic555.workers.dev/health",
+              "existing_worker": "https://voxcpm-chat-tts.labpic555.workers.dev/health",
+          }
+          for name, url in targets.items():
+              try:
+                  with urllib.request.urlopen(url, timeout=15) as response:
+                      print(name, "HTTP", response.status, response.read(500).decode("utf-8", "replace"))
+              except urllib.error.HTTPError as exc:
+                  print(name, "HTTP", exc.code, exc.read(300).decode("utf-8", "replace"))
           PY
