@@ -34,18 +34,6 @@
 <p class="privacy-note">My Voice เป็นเสียงประจำตัวที่บันทึกไว้แล้ว สามารถกดสร้างเสียงได้ทันที</p>
 <p class="privacy-note">My Voice จัดเก็บใน R2 ส่วนตัวและเรียกใช้อัตโนมัติ ไฟล์ไม่เปิดเป็นสาธารณะ</p>
 </section>
-<section class="seed-engine-panel" aria-label="Seed engine">
-<label class="seed-engine-toggle" for="useSeedEngine">
-<input id="useSeedEngine" type="checkbox">
-<span><strong>ใช้ Seed Engine รุ่นใหม่ (ZeroGPU)</strong><small>เปิดเพื่อกำหนด Seed และ Inference Timesteps ได้จริง</small></span>
-</label>
-<p class="seed-engine-warning">เมื่อเปิดใช้งาน ระบบจะส่งไฟล์ My Voice หรือไฟล์เสียงอ้างอิง พร้อม Transcript ไปยัง <a href="https://huggingface.co/spaces/Sergoooy/VoxCPM2-Demo" target="_blank" rel="noopener">Community Space ของผู้ให้บริการภายนอก</a> เพื่อสร้างเสียง อย่าเปิดหากไม่ยินยอมให้ส่งข้อมูลเสียงออกจาก R2 ส่วนตัว เมื่อปิดไว้จะใช้ระบบเดิมตามปกติ</p>
-<div class="grid seed-engine-options">
-<div><label for="inferenceSteps">Inference Timesteps</label><select id="inferenceSteps" disabled><option value="8" selected>8 · ค่าแนะนำ</option><option value="10">10 · ละเอียดขึ้น</option><option value="12">12 · ใช้เวลามากขึ้น</option><option value="15">15 · ละเอียดสูงขึ้น</option></select></div>
-<div><label for="seed">Fixed Seed (ไม่บังคับ)</label><input id="seed" type="number" min="0" max="4294967295" step="1" placeholder="เว้นว่างเพื่อสุ่ม" disabled></div>
-</div>
-<p class="helper seed-engine-quota">บริการใหม่นี้ใช้ ZeroGPU ที่มีโควตาและคิวร่วมของผู้ให้บริการ ไม่รับประกันการใช้งานฟรีได้ไม่จำกัดทั้งวัน หากโควตาหมดให้ปิดตัวเลือกนี้เพื่อกลับไปใช้ระบบเดิม</p>
-</section>
 <button id="generate" class="primary"><span>♫</span> สร้างเสียงพูด</button><p id="message" class="message" role="status" aria-live="polite">เลือกโหมด แล้วกดสร้างเสียง</p>
 <section id="result" class="result hidden"><h2>เสียงที่สร้างแล้ว</h2><audio id="audio" controls></audio><a id="download" class="download" download="voxcpm-thai-audio.wav">ดาวน์โหลดเสียง</a></section>
 </section><footer>VoxCPM2 · คุณภาพการโคลนขึ้นอยู่กับความชัดเจนของเสียงต้นฉบับและข้อความถอดเสียง</footer></main>
@@ -66,7 +54,7 @@ let currentMode="clone",referenceFile=null,referenceObjectUrl=null,generatedObje
 const PRESETS_API="https://voxcpm-chat-tts.labpic555.workers.dev/presets";
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function readSettings(){return {mode:currentMode,cloneQuality:$("cloneQuality").value,referenceStyle:$("referenceStyle").value,designVoice:$("voice").value,designEmotion:$("emotion").value,cloneEmotion:$("cloneEmotion").value}}
-function applySettings(s){if(s.mode)setMode(s.mode);if(s.cloneQuality)setCloneQuality(s.cloneQuality);if(s.referenceStyle!==undefined)$("referenceStyle").value=s.referenceStyle;if(s.designVoice)$("voice").value=s.designVoice;if(s.designEmotion)$("emotion").value=s.designEmotion;if(s.cloneEmotion!==undefined)$("cloneEmotion").value=s.cloneEmotion;if(s.useSeedEngine!==undefined)$("useSeedEngine").checked=!!s.useSeedEngine;if(s.inferenceSteps)$("inferenceSteps").value=String(s.inferenceSteps);if(s.seed!==undefined)$("seed").value=String(s.seed);updateSeedEngineControls();updateQuality();}
+function applySettings(s){if(s.mode)setMode(s.mode);if(s.cloneQuality)setCloneQuality(s.cloneQuality);if(s.referenceStyle!==undefined)$("referenceStyle").value=s.referenceStyle;if(s.designVoice)$("voice").value=s.designVoice;if(s.designEmotion)$("emotion").value=s.designEmotion;if(s.cloneEmotion!==undefined)$("cloneEmotion").value=s.cloneEmotion;}
 async function loadPresets(){const r=await fetch(PRESETS_API);if(!r.ok)throw Error("โหลดการตั้งค่าโปรดไม่สำเร็จ");const items=(await r.json()).items||[];$("presetSelect").innerHTML='<option value="">เลือกการตั้งค่าโปรด...</option>'+items.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");$("presetList").innerHTML=items.length?items.map(x=>'<div class="preset-item" data-use-preset="'+escapeHtml(x.id)+'" role="button" tabindex="0"><div class="preset-item-main"><strong>★ '+escapeHtml(x.name)+'</strong>'+(x.note?'<p>'+escapeHtml(x.note)+'</p>':'')+'<span class="preset-tap-hint">แตะตรงนี้เพื่อใช้การตั้งค่าทันที</span></div><button type="button" data-delete-preset="'+escapeHtml(x.id)+'" class="unfavorite">เอาออก</button></div>').join(""):'<p class="helper">ยังไม่มีชุดการตั้งค่าที่บันทึกไว้</p>'}
 $("savePreset").addEventListener("click",async()=>{const name=prompt("ตั้งชื่อชุดการตั้งค่านี้","เสียงรีวิวที่ชอบที่สุด");if(name===null)return;const note=prompt("เพิ่มโน้ต (ไม่ใส่ก็ได้)","")??"";try{const r=await fetch(PRESETS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.trim()||"การตั้งค่าโปรด",note,settings:readSettings()})});if(!r.ok)throw Error((await r.text()).slice(0,200));await loadPresets();setMessage("บันทึกการตั้งค่าโปรดแล้ว")}catch(e){setMessage("บันทึกการตั้งค่าไม่สำเร็จ: "+e.message,true)}});
 $("loadPreset").addEventListener("click",async()=>{try{const id=$("presetSelect").value;if(!id)return setMessage("เลือกชุดการตั้งค่าก่อน",true);const items=(await (await fetch(PRESETS_API)).json()).items||[],item=items.find(x=>x.id===id);if(!item)return setMessage("ไม่พบการตั้งค่านี้",true);applySettings(item.settings);setMessage("เรียกใช้การตั้งค่า: "+item.name)}catch(e){setMessage(e.message,true)}});
@@ -80,27 +68,15 @@ textBox.addEventListener("input",()=>$("count").textContent=[...textBox.value].l
 function setMessage(text,error=false){message.textContent=text;message.className=error?"message error":"message"}
 function setMode(mode){currentMode=mode;const clone=mode==="clone";$("designPanel").classList.toggle("hidden",clone);$("clonePanel").classList.toggle("hidden",!clone);$("designMode").classList.toggle("active",!clone);$("cloneMode").classList.toggle("active",clone);$("designMode").setAttribute("aria-pressed",String(!clone));$("cloneMode").setAttribute("aria-pressed",String(clone));setMessage(clone?"พร้อมใช้ My Voice ที่บันทึกไว้แล้ว ไม่ต้องอัปโหลดเสียง":"โหมดออกแบบเสียง: เลือกบุคลิกและอารมณ์ที่ต้องการ")}
 $("designMode").addEventListener("click",()=>setMode("design"));$("cloneMode").addEventListener("click",()=>setMode("clone"));
-function updateQuality(){const hifi=$("cloneQuality").value==="hifi",seedClone=$("useSeedEngine").checked&&currentMode==="clone";$("transcriptPanel").classList.toggle("hidden",!referenceFile||(!hifi&&!seedClone));$("cloneEmotionWrap").classList.toggle("hidden",hifi);$("stylePanel").classList.toggle("hidden",false);$("uploadBox").classList.toggle("required-upload",hifi)}
+function updateQuality(){const hifi=$("cloneQuality").value==="hifi";if(hifi&&!referenceFile&&!$("referenceStyle").value)$("referenceStyle").value="baseline";$("transcriptPanel").classList.toggle("hidden",!hifi||!referenceFile);$("cloneEmotionWrap").classList.toggle("hidden",hifi);$("stylePanel").classList.toggle("hidden",false);$("uploadBox").classList.toggle("required-upload",hifi)}
 $("cloneQuality").value="reference";$("referenceStyle").value="";$("cloneQuality").closest("div").classList.add("hidden");
-function setCloneQuality(mode){$("cloneQuality").value=mode;if(mode==="reference"&&!referenceFile)$("referenceStyle").value="";$("normalCloneButton").classList.toggle("active",mode==="reference");$("hifiCloneButton").classList.toggle("active",mode==="hifi");$("normalCloneButton").setAttribute("aria-pressed",String(mode==="reference"));$("hifiCloneButton").setAttribute("aria-pressed",String(mode==="hifi"));updateQuality();setMessage(mode==="hifi"?"High-Fidelity: ใช้ไฟล์เสียงและ Transcript ถาวรที่บันทึกไว้":"โคลนธรรมดา: ใช้ My Voice ที่บันทึกไว้");}
-function updateSeedEngineControls(){
- const enabled=$("useSeedEngine").checked;
- $("inferenceSteps").disabled=!enabled;$("seed").disabled=!enabled;
- updateQuality();
-}
-$("useSeedEngine").addEventListener("change",()=>{
- updateSeedEngineControls();
- setMessage($("useSeedEngine").checked
-  ?"Seed Engine เปิดอยู่: เสียงอ้างอิงและ Transcript จะถูกส่งไปยัง Community Space ภายนอก"
-  :"ปิด Seed Engine แล้ว: ใช้ระบบเดิมและ My Voice ใน R2 ตามปกติ");
-});
-updateSeedEngineControls();
+function setCloneQuality(mode){$("cloneQuality").value=mode;if(mode==="hifi"&&!referenceFile)$("referenceStyle").value="baseline";if(mode==="reference"&&!referenceFile)$("referenceStyle").value="";$("normalCloneButton").classList.toggle("active",mode==="reference");$("hifiCloneButton").classList.toggle("active",mode==="hifi");$("normalCloneButton").setAttribute("aria-pressed",String(mode==="reference"));$("hifiCloneButton").setAttribute("aria-pressed",String(mode==="hifi"));updateQuality();setMessage(mode==="hifi"?"High-Fidelity: ใช้ไฟล์เสียงและ Transcript ถาวรที่บันทึกไว้":"โคลนธรรมดา: ใช้ My Voice ที่บันทึกไว้");}
 $("normalCloneButton").addEventListener("click",()=>setCloneQuality("reference"));
 $("hifiCloneButton").addEventListener("click",()=>setCloneQuality("hifi"));
 $("cloneQuality").addEventListener("change",updateQuality);updateQuality();
 function clearReference(){referenceFile=null;referenceAudio.value="";if($("cloneQuality").value==="hifi")$("transcriptPanel").classList.add("hidden");referenceDetails.classList.add("hidden");if(referenceObjectUrl)URL.revokeObjectURL(referenceObjectUrl);referenceObjectUrl=null;referencePreview.removeAttribute("src");referencePreview.load();setMessage("จะใช้ My Voice ที่บันทึกไว้ในระบบ")}
 $("removeReference").addEventListener("click",clearReference);
-referenceAudio.addEventListener("change",()=>{const f=referenceAudio.files?.[0];if(!f)return;const ext=f.name.split(".").pop().toLowerCase();if(!["wav","mp3","flac"].includes(ext)||!f.size||f.size>MAX_REFERENCE_BYTES){referenceAudio.value="";return setMessage("เลือกไฟล์ WAV, MP3 หรือ FLAC ขนาดไม่เกิน 12 MB",true)}referenceFile=f;if($("cloneQuality").value==="hifi"||$("useSeedEngine").checked)$("transcriptPanel").classList.remove("hidden");if(referenceObjectUrl)URL.revokeObjectURL(referenceObjectUrl);referenceObjectUrl=URL.createObjectURL(f);referencePreview.src=referenceObjectUrl;$("referenceName").textContent=f.name;$("referenceSize").textContent=(f.size/1048576).toFixed(2)+" MB";referenceDetails.classList.remove("hidden");setMessage("เลือกไฟล์เสียงใหม่แล้ว ไฟล์นี้จะใช้แทน My Voice เฉพาะคำขอนี้")});
+referenceAudio.addEventListener("change",()=>{const f=referenceAudio.files?.[0];if(!f)return;const ext=f.name.split(".").pop().toLowerCase();if(!["wav","mp3","flac"].includes(ext)||!f.size||f.size>MAX_REFERENCE_BYTES){referenceAudio.value="";return setMessage("เลือกไฟล์ WAV, MP3 หรือ FLAC ขนาดไม่เกิน 12 MB",true)}referenceFile=f;if($("cloneQuality").value==="hifi")$("transcriptPanel").classList.remove("hidden");if(referenceObjectUrl)URL.revokeObjectURL(referenceObjectUrl);referenceObjectUrl=URL.createObjectURL(f);referencePreview.src=referenceObjectUrl;$("referenceName").textContent=f.name;$("referenceSize").textContent=(f.size/1048576).toFixed(2)+" MB";referenceDetails.classList.remove("hidden");setMessage("เลือกไฟล์เสียงใหม่แล้ว ไฟล์นี้จะใช้แทน My Voice เฉพาะคำขอนี้")});
 function fileToBase64(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(Error("อ่านไฟล์เสียงไม่สำเร็จ"));r.onload=()=>{const s=String(r.result||""),i=s.indexOf(",");if(i<0)reject(Error("แปลงไฟล์เสียงไม่สำเร็จ"));else resolve(s.slice(i+1))};r.readAsDataURL(file)})}
 function voiceInstruction(){
  if(currentMode!=="design")return $("cloneEmotion").value||"";
@@ -139,18 +115,18 @@ button.addEventListener("click",async()=>{const text=textBox.value.trim();if(!te
 const clone=currentMode==="clone",quality=$("cloneQuality").value,transcript=$("referenceTranscript").value.trim();
 // High-Fidelity without a newly uploaded file always uses the permanently stored 25 Oct reference + reviewed transcript.
 if(clone&&quality==="hifi"&&!referenceFile&&!$("referenceStyle").value)$("referenceStyle").value="baseline";
-const useSeedEngine=$("useSeedEngine").checked;\nif(clone&&referenceFile&&useSeedEngine&&!transcript)return setMessage("Seed Engine ต้องใช้ Transcript ที่ตรงกับไฟล์เสียงอ้างอิง",true);\nif(clone&&quality==="hifi"&&referenceFile&&!transcript)return setMessage("High-Fidelity สำหรับไฟล์ใหม่ ต้องใส่ Transcript ที่ตรงกับไฟล์เสียงต้นฉบับ",true);
+if(clone&&quality==="hifi"&&referenceFile&&!transcript)return setMessage("High-Fidelity สำหรับไฟล์ใหม่ ต้องใส่ Transcript ที่ตรงกับไฟล์เสียงต้นฉบับ",true);
 button.disabled=true;button.innerHTML='<span class="spinner"></span> กำลังสร้างเสียง...';result.classList.add("hidden");
 setMessage(clone?(referenceFile?"กำลังส่งไฟล์เสียงใหม่ไปยัง VoxCPM2...":"กำลังเรียก My Voice จากคลังเสียงถาวร..."):"กำลังส่งคำขอไปยัง VoxCPM2...");
-try{const seedText=$("seed").value.trim();const args={text,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:2.0,inference_steps:useSeedEngine?Number($("inferenceSteps").value||8):10,normalize_text:false,denoise:false,use_seed_engine:useSeedEngine};if(useSeedEngine&&seedText!==""){const numericSeed=Number(seedText);if(!Number.isInteger(numericSeed)||numericSeed<0||numericSeed>4294967295)throw Error("Seed ต้องเป็นจำนวนเต็ม 0 ถึง 4294967295");args.seed=numericSeed;}
+try{const args={text,voice_instruction:voiceInstruction(),clone_mode:clone?quality:"design",cfg_value:2.0,inference_steps:10,normalize_text:false,denoise:false};
 if(clone&&$("referenceStyle").value&&(!referenceFile||quality==="reference"))args.reference_style=$("referenceStyle").value;
-if(clone&&quality==="hifi"&&!referenceFile&&$("referenceStyle").value)args.reference_style=$("referenceStyle").value;
+if(clone&&quality==="hifi"&&!referenceFile)args.reference_style=$("referenceStyle").value||"baseline";
 if(clone&&referenceFile){args.reference_audio_base64=await fileToBase64(referenceFile);args.reference_audio_mime_type=referenceFile.type||(referenceFile.name.toLowerCase().endsWith(".mp3")?"audio/mpeg":referenceFile.name.toLowerCase().endsWith(".flac")?"audio/flac":"audio/wav");args.reference_audio_filename=referenceFile.name}
-if(clone&&referenceFile&&transcript)args.reference_transcript=transcript;
+if(clone&&quality==="hifi"&&referenceFile)args.reference_transcript=transcript;
 const res=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:Date.now(),method:"tools/call",params:{name:"generate_thai_speech",arguments:args}})});
 const payload=await res.json().catch(()=>null);if(!res.ok)throw Error(payload?.error?.message||"ตัวเชื่อมตอบกลับ HTTP "+res.status);
 const contents=payload?.result?.content||[],ti=contents.find(x=>x.type==="text"),segments=contents.filter(x=>x.type==="audio"&&x.data);
 if(payload?.error)throw Error(payload.error.message||"Worker ส่งข้อผิดพลาดกลับมา");if(payload?.result?.isError)throw Error(ti?.text||"VoxCPM2 สร้างเสียงไม่สำเร็จ");if(!segments.length)throw Error(ti?.text||"ยังไม่ได้รับไฟล์เสียงจาก VoxCPM2");
-const blob=await combineAudioSegments(segments),mime=blob.type||segments[0].mimeType||"audio/wav";if(generatedObjectUrl)URL.revokeObjectURL(generatedObjectUrl);generatedObjectUrl=URL.createObjectURL(blob);audio.src=generatedObjectUrl;download.href=generatedObjectUrl;download.download="voxcpm-"+(clone?"cloned":"tts")+"-thai."+(mime.includes("mpeg")||mime.includes("mp3")?"mp3":"wav");result.classList.remove("hidden");const usedSeed=ti?.text?.match(/Seed\\(s\\):\\s*([0-9, ]+)|Seed:\\s*([0-9]+)/i);setMessage((clone?"สร้างเสียงด้วย My Voice สำเร็จแล้ว":"สร้างเสียงสำเร็จแล้ว")+(usedSeed?" · Seed "+(usedSeed[1]||usedSeed[2]):""))
+const blob=await combineAudioSegments(segments),mime=blob.type||segments[0].mimeType||"audio/wav";if(generatedObjectUrl)URL.revokeObjectURL(generatedObjectUrl);generatedObjectUrl=URL.createObjectURL(blob);audio.src=generatedObjectUrl;download.href=generatedObjectUrl;download.download="voxcpm-"+(clone?"cloned":"tts")+"-thai."+(mime.includes("mpeg")||mime.includes("mp3")?"mp3":"wav");result.classList.remove("hidden");setMessage(clone?"สร้างเสียงด้วย My Voice สำเร็จแล้ว":"สร้างเสียงสำเร็จแล้ว")
 }catch(e){setMessage("สร้างเสียงไม่สำเร็จ: "+(e.message||e),true)}finally{button.disabled=false;button.innerHTML="<span>♫</span> สร้างเสียงพูด"}});
 </script></body></html>
