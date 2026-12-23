@@ -46,4 +46,18 @@ jobs:
                       ], ensure_ascii=False))
               except Exception as exc:
                   print("PROBE_ERROR", path, type(exc).__name__, str(exc)[:500])
+          # Find public VoxCPM Spaces that may already expose the newer Seed-enabled endpoint.
+          print("PUBLIC_VOXCPM_SPACES")
+          req = urllib.request.Request("https://huggingface.co/api/spaces?search=voxcpm&limit=100&sort=lastModified&direction=-1",
+                                       headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"})
+          try:
+              with urllib.request.urlopen(req, timeout=25) as response:
+                  spaces = json.loads(response.read().decode("utf-8"))
+              print(json.dumps([
+                  {"id": s.get("id"), "sdk": s.get("sdk"), "hardware": s.get("runtime",{}).get("hardware",{}).get("current") if isinstance(s.get("runtime"),dict) else None,
+                   "lastModified": s.get("lastModified"), "likes": s.get("likes")}
+                  for s in spaces
+              ], ensure_ascii=False))
+          except Exception as exc:
+              print("SPACE_SEARCH_ERROR", type(exc).__name__, str(exc)[:500])
           PY
