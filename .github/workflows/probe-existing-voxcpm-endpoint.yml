@@ -60,4 +60,43 @@ jobs:
               ], ensure_ascii=False))
           except Exception as exc:
               print("SPACE_SEARCH_ERROR", type(exc).__name__, str(exc)[:500])
+
+          candidates = [
+              "Aladinux/VoxCPM2-Demo",
+              "kyawzinaung/voxcpm2-cpu-studio",
+              "monirath123/voxcpm2-bench",
+              "openbmb/VoxCPM-Demo",
+              "Sergoooy/VoxCPM2-Demo",
+              "loganblack0/voxcpm-voice-clone",
+              "jiangjiabei/voxcpm-cpu-tts",
+          ]
+          for space_id in candidates:
+              try:
+                  with urllib.request.urlopen(
+                      urllib.request.Request("https://huggingface.co/api/spaces/" + space_id,
+                          headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"}), timeout=15
+                  ) as response:
+                      meta = json.loads(response.read().decode("utf-8"))
+                  runtime = meta.get("runtime") or {}
+                  hardware = runtime.get("hardware") or {}
+                  print("SPACE_META", json.dumps({
+                      "id": space_id, "sdk": meta.get("sdk"),
+                      "hardware": hardware.get("current") if isinstance(hardware, dict) else hardware,
+                      "stage": runtime.get("stage"), "lastModified": meta.get("lastModified")
+                  }, ensure_ascii=False))
+                  base = "https://" + space_id.replace("/", "-").lower() + ".hf.space"
+                  try:
+                      with urllib.request.urlopen(
+                          urllib.request.Request(base + "/gradio_api/info",
+                              headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"}), timeout=20
+                      ) as response:
+                          info = json.loads(response.read().decode("utf-8"))
+                      print("SPACE_INFO", space_id, json.dumps({
+                          name: [p.get("parameter_name") for p in spec.get("parameters", [])]
+                          for name, spec in info.get("named_endpoints", {}).items()
+                      }, ensure_ascii=False))
+                  except Exception as exc:
+                      print("SPACE_INFO_ERROR", space_id, type(exc).__name__, str(exc)[:180])
+              except Exception as exc:
+                  print("SPACE_META_ERROR", space_id, type(exc).__name__, str(exc)[:180])
           PY
