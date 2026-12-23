@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Verify public health and protected routes
+      - name: Verify public health and protected routes after workers.dev enablement
         shell: bash
         run: |
           set -euo pipefail
