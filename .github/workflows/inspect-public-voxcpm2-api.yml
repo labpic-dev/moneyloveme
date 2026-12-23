@@ -1,0 +1,32 @@
+name: Inspect public VoxCPM2 Gradio API
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/inspect-public-voxcpm2-api.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read public Gradio API schema (no audio or personal data)
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          base = "https://sergoooy-voxcpm2-demo.hf.space"
+          req = urllib.request.Request(base + "/gradio_api/info", headers={"Accept":"application/json"})
+          with urllib.request.urlopen(req, timeout=20) as response:
+              obj = json.loads(response.read().decode("utf-8"))
+          endpoints = obj.get("named_endpoints", {})
+          info = {}
+          for name, endpoint in endpoints.items():
+              if "generate" in name.lower():
+                  info[name] = endpoint
+          print(json.dumps(info, ensure_ascii=False, indent=2)[:12000])
+          PY
