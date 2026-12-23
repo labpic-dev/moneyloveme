@@ -345,4 +345,64 @@ export default {
       const data=await obj.json(),items=data.items||[];if(!items.some(x=>x.id===id))return json({error:"Preset not found"},404);
       data.items=items.filter(x=>x.id!==id);await env.VOICE_BUCKET.put(key,JSON.stringify(data),{httpMetadata:{contentType:"application/json; charset=utf-8"}});return json({success:true,id});
     }
-    if (request.method === "OPTIONS") return new Response(null, { headers: CO --- TRUNCATED --- 25,028 chars
+    if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
+    if (request.method !== "POST") return json({ error: "POST JSON-RPC requests to this MCP endpoint" }, 405);
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Invalid JSON" }, 400);
+    }
+
+    const id = body.id ?? null;
+    const method = body.method;
+    if (method === "initialize") {
+      return rpc(id, {
+        protocolVersion: body.params?.protocolVersion || "2025-03-26",
+        capabilities: { tools: {} },
+        serverInfo: { name: "voxcpm-chat-tts", version: "1.2.1" }
+      });
+    }
+    if (method === "notifications/initialized" || method === "notifications/cancelled") {
+      return new Response(null, { status: 202, headers: CORS });
+    }
+    if (method === "ping") return rpc(id, {});
+    if (method === "tools/list") {
+      return rpc(id, {
+        tools: [{
+          name: "generate_thai_speech",
+          description: "Generate Thai speech using VoxCPM2. Supports voice design, reference-audio voice cloning, and high-fidelity cloning with the exact transcript of the reference audio.",
+          inputSchema
+        }]
+      });
+    }
+    if (method === "tools/call") {
+      const name = body.params?.name;
+      const args = body.params?.arguments || {};
+      if (name !== "generate_thai_speech") return err(id, -32602, "Unknown tool");
+      if (typeof args.text !== "string" || !args.text.trim() || [...args.text].length > 1200) {
+        return err(id, -32602, "text is required and must be 1–1200 characters");
+      }
+      if (args.clone_mode && !["design", "reference", "hifi"].includes(args.clone_mode)) {
+        return err(id, -32602, "clone_mode must be design, reference, or hifi");
+      }
+      try {
+        const output = await generateSpeech(args, env);
+        return rpc(id, {
+          content: [
+            { type: "text", text: "VoxCPM2 generated speech successfully." },
+            ...output.segments.map(segment => ({ type: "audio", data: segment.data, mimeType: segment.mimeType }))
+          ],
+          isError: false
+        });
+      } catch (error) {
+        return rpc(id, {
+          content: [{ type: "text", text: "VoxCPM2 generation failed: " + String(error?.message || error) }],
+          isError: true
+        });
+      }
+    }
+    return err(id, -32601, "Method not found");
+  }
+};
