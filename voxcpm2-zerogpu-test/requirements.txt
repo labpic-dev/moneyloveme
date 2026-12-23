@@ -1,0 +1,2 @@
+git+https://github.com/OpenBMB/VoxCPM.git@main
+cryptography>=42.0.0
