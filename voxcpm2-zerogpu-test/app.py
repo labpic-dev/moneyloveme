@@ -411,6 +411,7 @@ def create_demo_interface(demo: VoxCPMDemo):
     def _on_random_seed_toggle(checked):
         return gr.update(interactive=not checked)
 
+    @spaces.GPU(duration=120)
     def _generate(
         text: str,
         control_instruction: str,
@@ -425,27 +426,17 @@ def create_demo_interface(demo: VoxCPMDemo):
         request: gr.Request,
     ):
         _verify_worker_signature(
-            request, text, control_instruction, use_prompt_text, prompt_text_value,
-            cfg_value, do_normalize, denoise, dit_steps, seed_value
+            request,
+            text,
+            control_instruction,
+            use_prompt_text,
+            prompt_text_value,
+            cfg_value,
+            do_normalize,
+            denoise,
+            dit_steps,
+            seed_value,
         )
-        return _generate_gpu(
-            text, control_instruction, ref_wav, use_prompt_text, prompt_text_value,
-            cfg_value, do_normalize, denoise, dit_steps, seed_value
-        )
-
-    @spaces.GPU(duration=120)
-    def _generate_gpu(
-        text: str,
-        control_instruction: str,
-        ref_wav: Optional[str],
-        use_prompt_text: bool,
-        prompt_text_value: str,
-        cfg_value: float,
-        do_normalize: bool,
-        denoise: bool,
-        dit_steps: int,
-        seed_value,
-    ):
         actual_prompt_text = prompt_text_value.strip() if use_prompt_text else ""
         actual_control = "" if use_prompt_text else control_instruction
         seed = _coerce_seed(seed_value)
