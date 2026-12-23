@@ -1,6 +1,12 @@
 name: Deploy VoxCPM combined-mode frontend to Hugging Face
 
 on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - "voxcpm-combined-frontend/**"
+      - ".github/workflows/deploy-combined-frontend.yml"
   workflow_dispatch:
 
 permissions:
