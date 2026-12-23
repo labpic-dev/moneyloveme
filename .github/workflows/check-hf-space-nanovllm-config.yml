@@ -1,0 +1,50 @@
+name: Check existing HF Space Nano-vLLM configuration
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/check-hf-space-nanovllm-config.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Inspect only key names and non-empty flags, never print secret values
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python -m pip install -q --upgrade huggingface_hub
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          space = "Moneyloveme/voxcpm-thai-studio"
+          try:
+              variables = api.get_space_variables(repo_id=space)
+              for key, item in variables.items():
+                  value = getattr(item, "value", "") if not isinstance(item, dict) else item.get("value", "")
+                  print("SPACE_VARIABLE", key, "PRESENT=" + ("yes" if str(value).strip() else "no"))
+          except Exception as exc:
+              print("VARIABLES_CHECK_ERROR", type(exc).__name__, str(exc)[:240])
+          try:
+              secrets = api.get_space_secrets(repo_id=space)
+              if isinstance(secrets, dict):
+                  names = list(secrets.keys())
+              else:
+                  names = [getattr(s, "key", None) or (s.get("key") if isinstance(s, dict) else None) for s in secrets]
+              print("SPACE_SECRET_NAMES", sorted([n for n in names if n]))
+              print("NANOVLLM_BASE_SECRET_PRESENT", "yes" if "NANOVLLM_API_BASE" in names else "no")
+              print("NANOVLLM_KEY_SECRET_PRESENT", "yes" if "NANOVLLM_API_KEY" in names else "no")
+          except Exception as exc:
+              print("SECRETS_CHECK_ERROR", type(exc).__name__, str(exc)[:240])
+          PY
