@@ -1,0 +1,49 @@
+name: Smoke test upgraded existing VoxCPM Worker
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/smoke-voxcpm-production-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check health, existing R2 profile and MCP schema
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          base = "https://voxcpm-chat-tts.labpic555.workers.dev"
+          def get(path):
+              req = urllib.request.Request(base + path, headers={"Accept":"application/json"})
+              with urllib.request.urlopen(req, timeout=25) as response:
+                  return json.loads(response.read().decode("utf-8"))
+          health = get("/health")
+          bank = get("/style-bank-status")
+          print("HEALTH", json.dumps(health, ensure_ascii=False))
+          print("STYLE_BANK", json.dumps(bank, ensure_ascii=False))
+          req = urllib.request.Request(
+              base + "/mcp",
+              data=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}).encode(),
+              headers={"Content-Type":"application/json","Accept":"application/json"},
+              method="POST"
+          )
+          with urllib.request.urlopen(req, timeout=25) as response:
+              tools = json.loads(response.read().decode("utf-8"))
+          schema = tools["result"]["tools"][0]["inputSchema"]
+          props = schema["properties"]
+          print("SCHEMA_SEED_ENGINE", props.get("use_seed_engine"))
+          print("SCHEMA_SEED", props.get("seed"))
+          print("SCHEMA_INFERENCE_STEPS", props.get("inference_steps"))
+          assert health.get("status") == "ok"
+          assert bank.get("ready") and bank.get("primary_transcript_ready")
+          assert "use_seed_engine" in props and "seed" in props
+          assert "inference_steps" in props
+          print("UPGRADED_WORKER_SMOKE_SUCCESS")
+          PY
