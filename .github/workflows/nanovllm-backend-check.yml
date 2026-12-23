@@ -33,7 +33,7 @@ jobs:
             {
               echo "## Nano-vLLM backend check"
               echo ""
-              echo "Waiting for repository secrets. Add `NANOVLLM_API_BASE` and `NANOVLLM_API_KEY` under Settings → Secrets and variables → Actions."
+              echo "Waiting for repository secrets: NANOVLLM_API_BASE and NANOVLLM_API_KEY. Add them under Settings → Secrets and variables → Actions."
               echo "Secret values are not written to logs."
             } >> "$GITHUB_STEP_SUMMARY"
           else
