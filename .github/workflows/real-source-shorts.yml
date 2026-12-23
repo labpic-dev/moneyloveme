@@ -192,6 +192,7 @@ jobs:
               "ทะเล": "sea", "ภูเขา": "mountain", "เมือง": "city", "เครื่องบิน": "airplane", "รถไฟ": "train",
               "เด็ก": "child", "หมอ": "doctor", "พระ": "monk", "ทหาร": "soldier", "เงิน": "money",
               "นักศึกษา": "student", "มหาวิทยาลัย": "university", "เกษตรศาสตร์": "kasetsart",
+              "ผี": "ghost", "คำสาป": "curse", "ทฤษฎีสมคบคิด": "conspiracy", "ปริศนา": "mystery", "สมบัติ": "treasure",
               "ประเทศไทย": "thailand", "กรุงเทพ": "bangkok", "เชียงใหม่": "chiang mai", "นครราชสีมา": "nakhon ratchasima",
               "ขอนแก่น": "khon kaen", "ภูเก็ต": "phuket", "สงขลา": "songkhla", "สุโขทัย": "sukhothai",
               "อยุธยา": "ayutthaya", "ศรีเทพ": "si thep", "แม่น้ำ": "river", "น้ำท่วม": "flood", "ฝน": "rain",
