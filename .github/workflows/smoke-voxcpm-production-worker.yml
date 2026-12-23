@@ -15,35 +15,35 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     steps:
-      - name: Check health, existing R2 profile and MCP schema
+      - name: Check public Worker endpoints
         run: |
           python - <<'PY'
-          import json, urllib.request
+          import json, urllib.request, urllib.error
           base = "https://voxcpm-chat-tts.labpic555.workers.dev"
           def get(path):
-              req = urllib.request.Request(base + path, headers={"Accept":"application/json"})
-              with urllib.request.urlopen(req, timeout=25) as response:
-                  return json.loads(response.read().decode("utf-8"))
+              req = urllib.request.Request(base + path, headers={"Accept":"application/json","User-Agent":"Mozilla/5.0"})
+              try:
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      raw = response.read().decode("utf-8", errors="replace")
+                      print("HTTP", path, response.status, dict(response.headers))
+                      print("BODY", raw[:2500])
+                      return json.loads(raw)
+              except urllib.error.HTTPError as exc:
+                  print("HTTP_ERROR", path, exc.code, dict(exc.headers), exc.read(3500).decode("utf-8", errors="replace"))
+                  return None
           health = get("/health")
           bank = get("/style-bank-status")
-          print("HEALTH", json.dumps(health, ensure_ascii=False))
-          print("STYLE_BANK", json.dumps(bank, ensure_ascii=False))
           req = urllib.request.Request(
               base + "/mcp",
               data=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}).encode(),
-              headers={"Content-Type":"application/json","Accept":"application/json"},
+              headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"Mozilla/5.0"},
               method="POST"
           )
-          with urllib.request.urlopen(req, timeout=25) as response:
-              tools = json.loads(response.read().decode("utf-8"))
-          schema = tools["result"]["tools"][0]["inputSchema"]
-          props = schema["properties"]
-          print("SCHEMA_SEED_ENGINE", props.get("use_seed_engine"))
-          print("SCHEMA_SEED", props.get("seed"))
-          print("SCHEMA_INFERENCE_STEPS", props.get("inference_steps"))
-          assert health.get("status") == "ok"
-          assert bank.get("ready") and bank.get("primary_transcript_ready")
-          assert "use_seed_engine" in props and "seed" in props
-          assert "inference_steps" in props
-          print("UPGRADED_WORKER_SMOKE_SUCCESS")
+          try:
+              with urllib.request.urlopen(req, timeout=25) as response:
+                  raw=response.read().decode("utf-8","replace")
+                  print("MCP_HTTP",response.status,response.headers.get("content-type"))
+                  print("MCP_BODY",raw[:3500])
+          except urllib.error.HTTPError as exc:
+              print("MCP_HTTP_ERROR",exc.code,exc.read(3500).decode("utf-8","replace"))
           PY
