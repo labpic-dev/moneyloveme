@@ -1,4 +1,4 @@
-name: Check existing HF Space Nano-vLLM configuration
+name: Check existing HF Spaces for Nano-vLLM configuration
 
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Inspect only key names and non-empty flags, never print secret values
+      - name: Inspect accessible Space names and secret names only
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
@@ -28,23 +28,34 @@ jobs:
           import os
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ["HF_TOKEN"])
-          space = "Moneyloveme/voxcpm-thai-studio"
           try:
-              variables = api.get_space_variables(repo_id=space)
-              for key, item in variables.items():
-                  value = getattr(item, "value", "") if not isinstance(item, dict) else item.get("value", "")
-                  print("SPACE_VARIABLE", key, "PRESENT=" + ("yes" if str(value).strip() else "no"))
+              spaces = list(api.list_spaces(author="Moneyloveme", limit=100))
+              print("ACCESSIBLE_SPACES", [s.id for s in spaces])
           except Exception as exc:
-              print("VARIABLES_CHECK_ERROR", type(exc).__name__, str(exc)[:240])
-          try:
-              secrets = api.get_space_secrets(repo_id=space)
-              if isinstance(secrets, dict):
-                  names = list(secrets.keys())
-              else:
-                  names = [getattr(s, "key", None) or (s.get("key") if isinstance(s, dict) else None) for s in secrets]
-              print("SPACE_SECRET_NAMES", sorted([n for n in names if n]))
-              print("NANOVLLM_BASE_SECRET_PRESENT", "yes" if "NANOVLLM_API_BASE" in names else "no")
-              print("NANOVLLM_KEY_SECRET_PRESENT", "yes" if "NANOVLLM_API_KEY" in names else "no")
-          except Exception as exc:
-              print("SECRETS_CHECK_ERROR", type(exc).__name__, str(exc)[:240])
+              print("SPACE_LIST_ERROR", type(exc).__name__, str(exc)[:240])
+              spaces = [type("S", (), {"id":"Moneyloveme/voxcpm-thai-studio"})()]
+          for space in spaces:
+              repo_id = space.id
+              try:
+                  variables = api.get_space_variables(repo_id=repo_id)
+                  keys = list(variables.keys()) if isinstance(variables, dict) else []
+                  for key in keys:
+                      item = variables[key]
+                      value = getattr(item, "value", "") if not isinstance(item, dict) else item.get("value", "")
+                      print("VARIABLE", repo_id, key, "PRESENT=" + ("yes" if str(value).strip() else "no"))
+              except Exception as exc:
+                  print("VARIABLE_ERROR", repo_id, type(exc).__name__, str(exc)[:180])
+              try:
+                  secret_items = api.get_space_secrets(repo_id=repo_id)
+                  if isinstance(secret_items, dict):
+                      names = list(secret_items.keys())
+                  else:
+                      names = [getattr(s, "key", None) or (s.get("key") if isinstance(s, dict) else None) for s in secret_items]
+                  names = [n for n in names if n]
+                  print("SECRET_NAMES", repo_id, sorted(names))
+                  print("NANOVLLM_PRESENT", repo_id,
+                        "base=" + ("yes" if "NANOVLLM_API_BASE" in names else "no"),
+                        "key=" + ("yes" if "NANOVLLM_API_KEY" in names else "no"))
+              except Exception as exc:
+                  print("SECRET_ERROR", repo_id, type(exc).__name__, str(exc)[:180])
           PY
