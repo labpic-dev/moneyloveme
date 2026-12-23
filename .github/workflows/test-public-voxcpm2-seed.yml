@@ -14,48 +14,36 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
-      - name: Generate short zero-shot sample with fixed seed
+      - name: Repeat the same text with a fixed Seed and compare WAV samples
         run: |
           python - <<'PY'
-          import json, time, urllib.request, urllib.error
+          import hashlib, io, json, time, urllib.request, wave
 
           base = "https://sergoooy-voxcpm2-demo.hf.space"
-          body = {
-              "data": [
+          def generate():
+              body = {"data": [
                   "สวัสดีครับ นี่คือการทดสอบระบบสร้างเสียงด้วย Seed",
-                  "Zero-shot",
-                  "",
-                  "Auto",
-                  "Auto",
-                  None,
-                  "",
-                  2.0,
-                  8,
-                  12345
-              ]
-          }
-          req = urllib.request.Request(
-              base + "/gradio_api/call/generate",
-              data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-              headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"VoxCPM2-read-only-test"},
-              method="POST"
-          )
-          try:
+                  "Zero-shot", "", "Auto", "Auto", None, "", 2.0, 8, 12345
+              ]}
+              req = urllib.request.Request(
+                  base + "/gradio_api/call/generate",
+                  data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                  headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"VoxCPM2-seed-verification"},
+                  method="POST"
+              )
               with urllib.request.urlopen(req, timeout=40) as response:
                   started = json.loads(response.read().decode("utf-8"))
               event_id = started.get("event_id")
               if not event_id:
-                  raise RuntimeError("Gradio did not return an event_id: " + json.dumps(started)[:500])
-              print("SUBMITTED", event_id)
+                  raise RuntimeError("No event_id: " + json.dumps(started)[:500])
               result_req = urllib.request.Request(
                   base + "/gradio_api/call/generate/" + event_id,
-                  headers={"Accept":"text/event-stream","User-Agent":"VoxCPM2-read-only-test"}
+                  headers={"Accept":"text/event-stream","User-Agent":"VoxCPM2-seed-verification"}
               )
               with urllib.request.urlopen(result_req, timeout=240) as response:
                   stream = response.read().decode("utf-8", errors="replace")
-              print("STREAM_STATUS", "complete" if "event: complete" in stream else "unknown")
               payload = None
               for line in stream.splitlines():
                   if line.startswith("data:"):
@@ -66,24 +54,29 @@ jobs:
                       except Exception:
                           pass
               if payload is None or len(payload) < 2:
-                  print("STREAM_TAIL", stream[-2000:])
-                  raise RuntimeError("No completed generation payload returned")
-              audio_info, status = payload[0], payload[1]
-              print("GENERATION_STATUS", str(status)[:200])
-              print("AUDIO_INFO", json.dumps(audio_info, ensure_ascii=False)[:1000])
-              url = audio_info.get("url") if isinstance(audio_info, dict) else None
-              if not url and isinstance(audio_info, dict) and audio_info.get("path"):
-                  url = base + "/gradio_api/file=" + audio_info["path"]
+                  raise RuntimeError("No completed payload: " + stream[-1000:])
+              info, status = payload[0], str(payload[1])
+              url = info.get("url") if isinstance(info, dict) else None
+              if not url and isinstance(info, dict) and info.get("path"):
+                  url = base + "/gradio_api/file=" + info["path"]
               if not url:
-                  raise RuntimeError("No audio URL/path returned")
-              with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent":"VoxCPM2-read-only-test"}), timeout=40) as response:
+                  raise RuntimeError("Missing audio file URL")
+              with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent":"VoxCPM2-seed-verification"}), timeout=40) as response:
                   audio = response.read()
-                  mime = response.headers.get("Content-Type")
-              print("AUDIO_TEST", json.dumps({"bytes":len(audio),"mime":mime,"wav":audio[:4] == b"RIFF"}, ensure_ascii=False))
-              if not audio or len(audio) < 1000:
-                  raise RuntimeError("Audio response is unexpectedly empty")
-              print("FIXED_SEED_TEST_SUCCESS")
-          except urllib.error.HTTPError as exc:
-              print("HTTP_ERROR", exc.code, exc.read(1000).decode("utf-8", errors="replace"))
-              raise
+              with wave.open(io.BytesIO(audio), "rb") as wav:
+                  frames = wav.readframes(wav.getnframes())
+                  meta = {"channels":wav.getnchannels(),"rate":wav.getframerate(),"frames":wav.getnframes()}
+              return status, hashlib.sha256(frames).hexdigest(), len(audio), meta
+
+          first = generate()
+          second = generate()
+          print("FIRST", json.dumps(first, ensure_ascii=False))
+          print("SECOND", json.dumps(second, ensure_ascii=False))
+          print("SAME_SEED_STATUS", first[0] == second[0])
+          print("SAME_PCM", first[1] == second[1])
+          if first[0] != "Seed: 12345" or second[0] != "Seed: 12345":
+              raise RuntimeError("Backend did not preserve requested Seed")
+          if first[1] != second[1]:
+              raise RuntimeError("The same Seed did not reproduce identical PCM output")
+          print("FIXED_SEED_REPRODUCIBILITY_SUCCESS")
           PY
