@@ -1,0 +1,127 @@
+name: Seed lock cloning test (Sergoooy ZeroGPU, temporary ref)
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/seed-lock-cloning-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Generate synthetic reference then test cloning seeds
+        run: |
+          python3 - <<'PY'
+          import hashlib, io, json, os, urllib.request, uuid, wave
+
+          BASE = "https://sergoooy-voxcpm2-demo.hf.space"
+          TEXT = "น้ำหอมติดรถหมีซิ่งติดช่องแอร์แล้วหอมเลย"
+          REF_TEXT = "อยู่หอน้ำฝักบัวไม่สะอาดลองเปลี่ยนหัวฝักบัวเป็นตัวนี้"
+          SEEDS = [20261223, 12345, 42, 67]
+          OUT = "seed-lock-out"
+          os.makedirs(OUT, exist_ok=True)
+
+          def http(url, data=None, headers=None, timeout=240):
+              req = urllib.request.Request(url, data=data, headers=headers or {}, method="POST" if data else "GET")
+              with urllib.request.urlopen(req, timeout=timeout) as r:
+                  return r.read()
+
+          def call_generate(data):
+              body = json.dumps({"data": data}, ensure_ascii=False).encode("utf-8")
+              raw = http(BASE + "/gradio_api/call/generate", body,
+                         {"Content-Type": "application/json", "Accept": "application/json"}, timeout=60)
+              eid = json.loads(raw.decode()).get("event_id")
+              if not eid:
+                  raise RuntimeError("no event_id: " + raw.decode()[:400])
+              raw = http(BASE + "/gradio_api/call/generate/" + eid, None,
+                         {"Accept": "text/event-stream"}, timeout=600)
+              stream = raw.decode("utf-8", errors="replace")
+              payload = None
+              for line in stream.splitlines():
+                  if line.startswith("data:"):
+                      try:
+                          cand = json.loads(line[5:].strip())
+                          if isinstance(cand, list):
+                              payload = cand
+                      except Exception:
+                          pass
+              if not payload or len(payload) < 2:
+                  raise RuntimeError("no payload tail: " + stream[-900:])
+              info, status = payload[0], str(payload[1])
+              url = info.get("url") if isinstance(info, dict) else None
+              if not url and isinstance(info, dict) and info.get("path"):
+                  url = BASE + "/gradio_api/file=" + info["path"]
+              if not url:
+                  raise RuntimeError("no audio url: " + json.dumps(info)[:300])
+              return http(url, None, {}, timeout=120), status
+
+          def upload_bytes(blob):
+              boundary = "----seedlock" + uuid.uuid4().hex[:12]
+              body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"files\"; "
+                      f"filename=\"ref.wav\"\r\nContent-Type: audio/wav\r\n\r\n").encode() + blob + \
+                     f"\r\n--{boundary}--\r\n".encode()
+              raw = http(BASE + "/gradio_api/upload", body,
+                         {"Content-Type": f"multipart/form-data; boundary={boundary}"}, timeout=120)
+              files = json.loads(raw.decode())
+              first = files[0] if isinstance(files, list) else files
+              return first["path"] if isinstance(first, dict) else str(first)
+
+          def wav_info(blob):
+              with wave.open(io.BytesIO(blob), "rb") as w:
+                  frames = w.readframes(w.getnframes())
+                  dur = w.getnframes() / w.getframerate()
+              return hashlib.sha256(frames).hexdigest()[:16], round(dur, 3)
+
+          ref_audio, ref_status = call_generate([REF_TEXT, "Zero-shot", "", "Auto", "Auto", None, "", 2.0, 10, 7])
+          open(os.path.join(OUT, "ref-zero-shot.wav"), "wb").write(ref_audio)
+          print("REF_DONE", ref_status, wav_info(ref_audio), flush=True)
+          ref_path = upload_bytes(ref_audio)
+          print("REF_UPLOADED", ref_path, flush=True)
+          ref_file = {"path": ref_path, "url": BASE + "/gradio_api/file=" + ref_path,
+                      "meta": {"_type": "gradio.FileData"}}
+
+          results = {}
+          for seed in SEEDS:
+              try:
+                  audio, status = call_generate([TEXT, "Voice Cloning", "", "Auto", "Auto", ref_file, REF_TEXT, 2.0, 10, seed])
+              except Exception as exc:
+                  msg = f"{type(exc).__name__}: {exc}"
+                  print("SEED_FAIL", seed, msg[:600], flush=True)
+                  if "quota" in msg.lower():
+                      print("QUOTA_EXHAUSTED_STOP", flush=True)
+                      break
+                  continue
+              h, dur = wav_info(audio)
+              open(os.path.join(OUT, f"seed-{seed}.wav"), "wb").write(audio)
+              results[seed] = h
+              print("SEED_RESULT", json.dumps({"seed": seed, "status": status, "hash": h, "dur": dur}, ensure_ascii=False), flush=True)
+
+          if 20261223 in results:
+              for i in (1, 2):
+                  try:
+                      audio, status = call_generate([TEXT, "Voice Cloning", "", "Auto", "Auto", ref_file, REF_TEXT, 2.0, 10, 20261223])
+                  except Exception as exc:
+                      print("REPEAT_FAIL", i, f"{type(exc).__name__}: {exc}"[:600], flush=True)
+                      break
+                  h, dur = wav_info(audio)
+                  open(os.path.join(OUT, f"seed-20261223-repeat{i}.wav"), "wb").write(audio)
+                  print("REPEAT_RESULT", json.dumps({"i": i, "status": status, "hash": h, "dur": dur,
+                        "same_as_first": h == results[20261223]}, ensure_ascii=False), flush=True)
+          print("DONE_ALL", flush=True)
+          PY
+
+      - name: Upload generated wavs as artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seed-lock-wavs
+          path: seed-lock-out/
+          if-no-files-found: ignore
+          retention-days: 3
