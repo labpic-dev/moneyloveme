@@ -25,8 +25,6 @@ jobs:
               source = response.read().decode("utf-8", "replace")
           lines = source.splitlines()
           print("SOURCE_LENGTH", len(source))
-          for i,line in enumerate(lines):
-              if any(key in line for key in ["NANOVLLM_API_BASE","NANOVLLM_API_KEY","NANOVLLM_FORWARDER_TOKEN","Authorization","x-api-key","/generate","/encode_latents","seed","inference_timesteps"]):
-                  lo,hi=max(0,i-4),min(len(lines),i+7)
-                  print("CONTEXT", i+1, "\\n".join(lines[lo:hi])[:2000])
+          print("GENERATION_CODE", "\\n".join(lines[690:850]))
+          print("UI_CODE", "\\n".join(lines[850:1050]))
           PY
