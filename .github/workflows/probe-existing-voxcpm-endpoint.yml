@@ -1,0 +1,49 @@
+name: Probe existing VoxCPM Gradio API (read-only)
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/probe-existing-voxcpm-endpoint.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect public Gradio endpoint schema
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          base = "https://openbmb-voxcpm-demo.hf.space"
+          for path in ["/gradio_api/info", "/config"]:
+              req = urllib.request.Request(base + path, headers={"Accept":"application/json","User-Agent":"VoxCPM-read-only-probe"})
+              try:
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      data = json.loads(response.read().decode("utf-8"))
+                  if path.endswith("/info"):
+                      endpoints = data.get("named_endpoints", {})
+                      print("INFO_ENDPOINTS", json.dumps({
+                          name: {
+                              "parameters": [
+                                  {"parameter_name": p.get("parameter_name"),
+                                   "parameter_type": (p.get("parameter_type") or {}).get("type")}
+                                  for p in spec.get("parameters", [])
+                              ],
+                              "returns": len(spec.get("returns", []))
+                          } for name, spec in endpoints.items()
+                      }, ensure_ascii=False))
+                  else:
+                      deps = data.get("dependencies", [])
+                      print("CONFIG_DEPENDENCIES", json.dumps([
+                          {"id": d.get("id"), "api_name": d.get("api_name"),
+                           "inputs": d.get("inputs"), "outputs": d.get("outputs")}
+                          for d in deps if d.get("api_name") == "generate"
+                      ], ensure_ascii=False))
+              except Exception as exc:
+                  print("PROBE_ERROR", path, type(exc).__name__, str(exc)[:500])
+          PY
