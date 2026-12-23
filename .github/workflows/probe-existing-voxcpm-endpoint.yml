@@ -99,4 +99,22 @@ jobs:
                       print("SPACE_INFO_ERROR", space_id, type(exc).__name__, str(exc)[:180])
               except Exception as exc:
                   print("SPACE_META_ERROR", space_id, type(exc).__name__, str(exc)[:180])
-          PY
+# Inspect the public ZeroGPU Space source and upload/generation API safely.
+          space_base = "https://huggingface.co/spaces/Sergoooy/VoxCPM2-Demo"
+          for filename in ["README.md", "app.py", "requirements.txt"]:
+              try:
+                  url = space_base + "/resolve/main/" + filename
+                  req = urllib.request.Request(url, headers={"User-Agent":"VoxCPM-read-only-probe"})
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      text = response.read().decode("utf-8", errors="replace")
+                  print("SOURCE_FILE", filename, "bytes", len(text))
+                  if filename == "app.py":
+                      lines = text.splitlines()
+                      for i, line in enumerate(lines):
+                          if any(token in line for token in ["def generate", "inference_timesteps", "seed", "ref_audio_path", "prompt_wav", "from_pretrained", "VoxCPM2"]):
+                              lo, hi = max(0, i-4), min(len(lines), i+8)
+                              print("APP_CONTEXT", i+1, "\\n".join(lines[lo:hi])[:2200])
+                  elif filename in ["README.md", "requirements.txt"]:
+                      print("FILE_TEXT", filename, text[:5000])
+              except Exception as exc:
+                  print("SOURCE_ERROR", filename, type(exc).__name__, str(exc)[:300])
