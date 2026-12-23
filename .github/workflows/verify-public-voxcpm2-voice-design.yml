@@ -1,0 +1,68 @@
+name: Verify public VoxCPM2 Voice Design API
+
+on:
+  push:
+    branches:
+      - feat/voxcpm2-zerogpu-myvoice-test-20261223
+    paths:
+      - ".github/workflows/verify-public-voxcpm2-voice-design.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Generate one short Thai Voice Design sample (no reference audio)
+        run: |
+          python - <<'PY'
+          import json, urllib.request, time
+          base = "https://sergoooy-voxcpm2-demo.hf.space"
+          data = [
+            "สวัสดีครับ นี่คือการทดสอบระบบ Voice Design ด้วย Seed คงที่",
+            "Voice Design",
+            "A natural, warm Thai male voice speaking clearly in a friendly conversational style",
+            "Auto", "Auto", None, "", 2.0, 8, 12345
+          ]
+          req = urllib.request.Request(
+            base + "/gradio_api/call/generate",
+            data=json.dumps({"data": data}, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type":"application/json","Accept":"application/json"},
+            method="POST"
+          )
+          with urllib.request.urlopen(req, timeout=30) as response:
+            started = json.loads(response.read().decode("utf-8"))
+          event_id = started.get("event_id")
+          if not event_id:
+            raise RuntimeError("No event_id: " + json.dumps(started)[:500])
+          req = urllib.request.Request(
+            base + "/gradio_api/call/generate/" + event_id,
+            headers={"Accept":"text/event-stream"}
+          )
+          with urllib.request.urlopen(req, timeout=240) as response:
+            stream = response.read().decode("utf-8", errors="replace")
+          payload = None
+          for line in stream.splitlines():
+            if line.startswith("data:"):
+              try:
+                candidate=json.loads(line[5:].strip())
+                if isinstance(candidate,list) and len(candidate)>=2:
+                  payload=candidate
+              except Exception: pass
+          if payload is None:
+            raise RuntimeError("No completed payload: "+stream[-1000:])
+          info,status=payload[0],str(payload[1])
+          url=info.get("url") if isinstance(info,dict) else None
+          if not url and isinstance(info,dict) and info.get("path"):
+            url=base+"/gradio_api/file="+info["path"]
+          if not url: raise RuntimeError("No audio URL in payload")
+          with urllib.request.urlopen(url,timeout=45) as response:
+            audio=response.read()
+            mime=response.headers.get("Content-Type","")
+          if not audio: raise RuntimeError("Empty audio output")
+          print("VOICE_DESIGN_SUCCESS",json.dumps({"seed_status":status,"bytes":len(audio),"content_type":mime}))
+          if "12345" not in status:
+            raise RuntimeError("Fixed seed was not preserved: "+status)
+          PY
