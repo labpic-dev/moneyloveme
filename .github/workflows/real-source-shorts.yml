@@ -41,7 +41,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-thai-tlwg fonts-noto-core
       - name: Install Python dependencies
-        run: pip install pillow numpy edge-tts
+        run: pip install pillow numpy
       - name: Prepare the skill
         run: |
           mkdir -p skill
@@ -299,6 +299,7 @@ jobs:
           }
 
           d = json.loads(Path("story.json").read_text())
+          d["voice_lock"] = "final33"
           imgs = sorted(str(p) for p in Path("assets").glob("img_*.jpg"))
           queries = [q.strip() for q in os.environ.get("QUERIES", "").split() if q.strip()]
           pool = [(imgs[i], queries[i] if i < len(queries) else "") for i in range(len(imgs))]
@@ -374,9 +375,12 @@ jobs:
               t = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", " ", t)
               return re.sub(r"\s+", " ", t).strip()
 
-          def my_voice(text, out, instruction):
+          def my_voice(text, out, instruction, style="clip_04"):
+              # FINAL33 approveds voices only: clip_04 (voice 35, powerful) for hook/body,
+              # clip_02 (voice 67, relaxed) for the closing scene. Never any other voice.
               args = {"text": text, "voice_instruction": instruction, "clone_mode": "hifi",
-                      "cfg_value": 2.0, "inference_steps": 10, "normalize_text": True, "denoise": False}
+                      "reference_style": style,
+                      "cfg_value": 2.0, "inference_steps": 10, "normalize_text": False, "denoise": False}
               body = json.dumps({"jsonrpc": "2.0", "id": "tts", "method": "tools/call",
                                  "params": {"name": "generate_thai_speech", "arguments": args}}).encode()
               req = urllib.request.Request(VOXCPM_URL, data=body,
@@ -403,15 +407,15 @@ jobs:
                   out.append(cur)
               return out or [text]
 
-          def synth(text, out, instruction):
+          def synth(text, out, instruction, style="clip_04"):
               parts = segments(text)
               if len(parts) == 1:
-                  my_voice(parts[0], out, instruction)
+                  my_voice(parts[0], out, instruction, style)
                   return
               files = []
               for j, part in enumerate(parts):
                   f = f"{out}.{j}.mp3"
-                  my_voice(part, f, instruction)
+                  my_voice(part, f, instruction, style)
                   files.append(f)
               with open(out + ".txt", "w") as fh:
                   for f in files:
@@ -425,12 +429,13 @@ jobs:
                   continue
               out = f"assets/vo_{i:02d}.mp3"
               beat = str(sc.get("beat") or "body")
+              style = "clip_02" if beat == "closing" else "clip_04"
               instruction = INSTRUCTIONS["hook"] if beat == "hook" else INSTRUCTIONS["closing"] if beat == "closing" else INSTRUCTIONS["body"]
               last = ""
               for attempt in range(3):
                   try:
                       t0 = time.time()
-                      synth(speakable(text), out, instruction)
+                      synth(speakable(text), out, instruction, style)
                       sc["audio"] = out
                       print(f"scene {i}: {len(text)} chars -> {time.time() - t0:.0f}s")
                       break
@@ -439,17 +444,7 @@ jobs:
                       print(f"VoxCPM attempt {attempt + 1} failed for scene {i}: {last}")
                       time.sleep(min(60, 15 * (attempt + 1)))
               if not sc.get("audio"):
-                  print(f"::warning::My Voice failed for scene {i}; falling back to edge-tts")
-                  import asyncio
-                  import edge_tts
-                  for attempt in range(3):
-                      try:
-                          asyncio.run(edge_tts.Communicate(text=text, voice="th-TH-NiwatNeural", rate="-5%").save(out))
-                          if Path(out).exists() and Path(out).stat().st_size > 2000:
-                              sc["audio"] = out
-                              break
-                      except Exception as exc:
-                          print("edge-tts attempt", attempt + 1, str(exc)[:120])
+                  raise SystemExit(f"FINAL33 My Voice failed for scene {i} ({style}): {last}")
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           PY
       - name: Render 9:16 (2x supersampled, no jitter)
