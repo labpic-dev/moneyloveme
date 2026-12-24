@@ -54,7 +54,7 @@ jobs:
         run: |
           mkdir -p work/assets
           cd work
-          python3 ../skill/real-source-shorts/scripts/pick_topic.py --category "$CATEGORY" --topic "$TOPIC" --out story.json --used ../used_topics.json --image assets/default.jpg | tee /tmp/pick.log
+          python3 ../skill/real-source-shorts/scripts/pick_topic.py --category "$CATEGORY" --topic "$TOPIC" --out story.json --used ../used_topics.json --brain ../creator-brain.json --image assets/default.jpg | tee /tmp/pick.log
           grep -E "^(TOPIC|REASON):" /tmp/pick.log > /tmp/topic.txt || true
           python3 - <<'PY'
           import json
@@ -154,7 +154,8 @@ jobs:
               Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
               return sum(len(s["text"]) for s in d["scenes"])
 
-          new = ask()
+          hook_style = str(d.get("hook_style") or "เรื่องจริงสุดว้าวที่คนส่วนใหญ่ไม่รู้")
+          new = ask(f"สไตล์ hook ของคลิปนี้ให้ใช้แบบ: {hook_style}")
           if new:
               chars = apply(new)
               est = chars / 15.0
