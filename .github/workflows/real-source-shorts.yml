@@ -415,7 +415,7 @@ jobs:
                   raise RuntimeError("no audio in VoxCPM response: " + json.dumps(res)[:300])
               Path(out).write_bytes(base64.b64decode(audio["data"]))
 
-          def segments(text, limit=1100):
+          def segments(text, limit=140):
               out, cur = [], ""
               for s in [x for x in re.split(r"(?<=[.!?…])\s*", text) if x]:
                   while len(s) > limit:
@@ -465,7 +465,7 @@ jobs:
                   except Exception as exc:
                       last = str(exc)[:250]
                       print(f"VoxCPM attempt {attempt + 1} failed for scene {i}: {last}")
-                      time.sleep(min(60, 15 * (attempt + 1)))
+                      time.sleep(min(120, 25 * (attempt + 1)))
               if not sc.get("audio"):
                   raise SystemExit(f"FINAL33 My Voice failed for scene {i} ({style}): {last}")
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
