@@ -85,6 +85,23 @@ jobs:
           def cut(t, n=48):
               return t if len(t) <= n else t[:n].rstrip() + "…"
 
+          # Creator brain: learn which words win/lose from watch time, feed back into topic picking.
+          import re as _re
+          from collections import Counter as _Counter
+          def _words(title):
+              words = _re.findall(r"[A-Za-z]+|[ก-๙]{3,}", (title or "").lower())
+              stop = {"the", "and", "of", "a", "to", "ใน", "ของ", "ที่", "และ"}
+              return [w for w in words if w not in stop and len(w) >= 3]
+          boost_c, avoid_c = _Counter(), _Counter()
+          for r in rows:
+              if r["apv"] is None: continue
+              if r["apv"] >= 55: boost_c.update(_words(r["title"]))
+              elif r["apv"] < 40: avoid_c.update(_words(r["title"]))
+          brain = {"updated": dt.date.today().isoformat(),
+                   "boost_words": [w for w, _ in boost_c.most_common(12)],
+                   "avoid_words": [w for w, _ in avoid_c.most_common(12)]}
+          Path("creator-brain.json").write_text(json.dumps(brain, ensure_ascii=False, indent=1), encoding="utf-8")
+
           top_views = [r for r in rows if r["views"] > 0][:3]
           high = sorted([r for r in rows if r["apv"] is not None and r["apv"] >= 55], key=lambda r: -r["apv"])[:3]
           low = sorted([r for r in rows if r["apv"] is not None and r["apv"] < 40], key=lambda r: r["apv"])[:3]
@@ -149,6 +166,6 @@ jobs:
         run: |
           git config user.name "analytics-bot"
           git config user.email "analytics-bot@users.noreply.github.com"
-          git add reports
+          git add reports creator-brain.json
           git diff --cached --quiet || git commit -m "analytics: weekly shorts report"
           git push
