@@ -455,7 +455,7 @@ jobs:
               style = "clip_02" if beat == "closing" else "clip_04"
               instruction = INSTRUCTIONS["hook"] if beat == "hook" else INSTRUCTIONS["closing"] if beat == "closing" else INSTRUCTIONS["body"]
               last = ""
-              for attempt in range(3):
+              for attempt in range(8):
                   try:
                       t0 = time.time()
                       synth(speakable(text), out, instruction, style)
