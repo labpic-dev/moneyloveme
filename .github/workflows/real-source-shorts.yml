@@ -137,7 +137,10 @@ jobs:
               if new[0].get("hook_bottom"):
                   d["hook_bottom"] = str(new[0]["hook_bottom"])[:36]
               if re.search(r"[ก-๙]", str(d.get("hook_top", ""))):
-                  d["title"] = (str(d["hook_top"]) + " " + str(d.get("hook_bottom", ""))).strip()[:70]
+                  _top = str(d["hook_top"]).strip()
+                  _bot = str(d.get("hook_bottom", "")).strip()
+                  _combined = (_top + " " + _bot).strip()
+                  d["title"] = _combined if len(_combined) <= 70 else _top[:70].rstrip()
               closing["text"] = str(new[-1].get("text") or closing["text"]).strip()
               if new[-1].get("caption"):
                   closing["caption"] = str(new[-1]["caption"])[:24]
