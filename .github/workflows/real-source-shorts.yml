@@ -94,7 +94,10 @@ jobs:
           - เขียนเป็นสารคดีสั้นสนุกน่าติดตาม ตอบให้ครบว่าใคร ทำอะไร ที่ไหน เมื่อไร ตัวเลขจริงเท่าไร เพราะอะไรจึงเกิดขึ้น มีเกร็ดอะไรที่คนส่วนใหญ่ไม่รู้
           - ห้ามเล่าเป็นข้อ 1 ข้อ 2 หรือใช้ bullet ให้เล่าเป็นเรื่องต่อเนื่อง และห้ามใช้ประโยคเทมเพลต
           - ห้ามใช้ภาษาราชการหรือภาษาข่าว เช่น พุทธศักราช ณ บริเวณ ก่อเหตุอุกฉกรรจ์ ปฏิบัติหน้าที่ ได้รับการเปิดเผย
-          - ตรวจการสะกดคำไทยให้ถูกต้องก่อนตอบ เช่น ขอบคุณ ไม่ใช่ ชอบคุณ, อนุญาต ไม่ใช่ อนุญาติ"""
+          - ตรวจการสะกดคำไทยให้ถูกต้องก่อนตอบ เช่น ขอบคุณ ไม่ใช่ ชอบคุณ, อนุญาต ไม่ใช่ อนุญาติ
+          - ห้ามคำฟิลเลอร์แบบ AI เช่น นอกจากนี้ อย่างไรก็ตาม ประการแรก ดังนั้น ในโลกปัจจุบัน เป็นที่ทราบกันดี กล่าวได้ว่า
+          - ทุกช็อตเนื้อหาต้องมีรายละเอียดเฉพาะเรื่องนี้อย่างน้อย 1 อย่าง (ตัวเลข ชื่อ สถานที่ ปี หรือเหตุการณ์จริง) ห้ามประโยคว่างที่ใช้ได้กับทุกเรื่อง
+          - ห้ามพูดซ้ำ hook ในช็อตเนื้อหา และห้ามปิดท้ายด้วยประโยคสำเร็จรูปที่ใช้ได้กับทุกคลิป"""
 
           def ask(extra=""):
               prompt = ("คุณเป็นนักเขียนบทคลิปสั้นภาษาไทยสำหรับช่องข่าวและความรู้รอบโลก\n"
@@ -160,12 +163,24 @@ jobs:
               chars = apply(new)
               est = chars / 15.0
               print(f"rewritten to {len(d['scenes'])} scenes, {chars} chars, ~{est:.0f}s")
-              if est < 65:
-                  print("too short - expanding one more round")
-                  new2 = ask("บทที่ได้สั้นเกินไป ขยายทุกฉากให้เป็น 2 ถึง 3 ประโยค และให้ครบ 10 ถึง 12 ฉาก โดยใช้ข้อเท็จจริงจากต้นฉบับและข้อมูลเบื้องหลังให้มากที่สุด")
-                  if len(new2) > len(new):
-                      chars = apply(new2)
-                      print(f"expanded to {len(d['scenes'])} scenes, {chars} chars, ~{chars / 15.0:.0f}s")
+              BANNED = ["นอกจากนี้", "อย่างไรก็ตาม", "ในโลกปัจจุบัน", "เป็นที่ทราบกันดี", "กล่าวได้ว่า",
+                        "มีทั้งส่วนที่ยืนยันได้", "หลักฐานชิ้นแรกของ", "ฟังดูไกลตัว", "ข่าวนี้กำลังถูกพูดถึง",
+                        "คุณคิดเห็นอย่างไร", "คอมเมนต์คุยกันได้เลย"]
+              def slop_hits():
+                  joined = " ".join(s.get("text", "") for s in d["scenes"])
+                  hits = [b for b in BANNED if b in joined]
+                  texts = [s.get("text", "").strip() for s in d["scenes"] if s.get("text", "").strip()]
+                  if len(texts) != len(set(texts)):
+                      hits.append("ประโยคซ้ำ")
+                  return hits
+              hits = slop_hits()
+              if hits:
+                  print("AI slop found:", hits)
+                  fixed = ask("บทก่อนหน้ามีคำต้องห้ามดังนี้: " + ", ".join(hits) +
+                              " เขียนใหม่ทั้งหมดโดยลบคำเหล่านี้ออก และห้ามใช้ประโยคสำเร็จรูปใด ๆ ให้แทนด้วยรายละเอียดเฉพาะเรื่องจากต้นฉบับ")
+                  if fixed:
+                      apply(fixed)
+                      print("after fix:", slop_hits())
           else:
               print("rewrite skipped: no valid JSON")
           PY
@@ -492,7 +507,8 @@ jobs:
           try:
               story = json.load(open("story.json"))
               text = " ".join(s.get("text", "") for s in story.get("scenes") or [])
-              for t in ["ข่าวนี้กำลังถูกพูดถึง", "คุณคิดเห็นอย่างไร"]:
+              for t in ["ข่าวนี้กำลังถูกพูดถึง", "คุณคิดเห็นอย่างไร", "คอมเมนต์คุยกันได้เลย", "นอกจากนี้", "อย่างไรก็ตาม",
+                        "ในโลกปัจจุบัน", "เป็นที่ทราบกันดี", "กล่าวได้ว่า", "มีทั้งส่วนที่ยืนยันได้"]:
                   if t in text:
                       reasons.append("มีประโยคเทมเพลต: " + t)
           except Exception:
@@ -563,6 +579,18 @@ jobs:
           pl = playlist_for(tok, pl_name)
           add_to_playlist(tok, pl, d["id"])
           print("playlist:", pl_name, pl)
+          try:
+              story = json.loads(Path("story.json").read_text())
+              closing = str((story.get("scenes") or [{}])[-1].get("text") or "").strip()
+              qtext = closing[:480] or "มาแชร์กันหน่อยว่าเคยได้ยินเรื่องนี้จากที่ไหน"
+              body = json.dumps({"snippet": {"videoId": d["id"],
+                                  "topLevelComment": {"snippet": {"textOriginal": qtext}}}}).encode()
+              req = urllib.request.Request("https://www.googleapis.com/youtube/v3/commentThreads?part=snippet",
+                  data=body, headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"}, method="POST")
+              urllib.request.urlopen(req, timeout=60)
+              print("first comment posted")
+          except Exception as exc:
+              print("first comment skipped:", str(exc)[:200])
           PY
       - name: Save the used topic
         if: always()
