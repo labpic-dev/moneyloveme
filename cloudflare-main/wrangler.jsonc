@@ -1,0 +1,16 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "moneyloveme-staging",
+  "main": "worker.js",
+  "compatibility_date": "2025-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "services": [
+    { "binding": "AGENT", "service": "money-love-me-agent", "environment": "production" },
+    { "binding": "VOICE_API", "service": "moneyloveme", "environment": "production" },
+    { "binding": "VOXCPM", "service": "voxcpm-chat-tts", "environment": "production" }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "moneyloveme999" }],
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["0 0,3,6,9,12,15 * * *", "17 3 * * *"] }
+}
