@@ -19,6 +19,14 @@ on:
         description: force a topic title (optional)
         required: false
         default: ""
+      topic_url:
+        description: article URL to make a clip from (e.g. sent via Telegram)
+        required: false
+        default: ""
+      topic_text:
+        description: free-text topic sent via Telegram (optional)
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -51,10 +59,12 @@ jobs:
         env:
           CATEGORY: ${{ inputs.category }}
           TOPIC: ${{ inputs.topic }}
+          TOPIC_URL: ${{ inputs.topic_url }}
+          TOPIC_TEXT: ${{ inputs.topic_text }}
         run: |
           mkdir -p work/assets
           cd work
-          python3 ../skill/real-source-shorts/scripts/pick_topic.py --category "$CATEGORY" --topic "$TOPIC" --out story.json --used ../used_topics.json --brain ../creator-brain.json --image assets/default.jpg | tee /tmp/pick.log
+          python3 ../skill/real-source-shorts/scripts/pick_topic.py --category "$CATEGORY" --topic "${TOPIC_TEXT:-$TOPIC}" --url "$TOPIC_URL" --out story.json --used ../used_topics.json --brain ../creator-brain.json --image assets/default.jpg | tee /tmp/pick.log
           grep -E "^(TOPIC|REASON):" /tmp/pick.log > /tmp/topic.txt || true
           python3 - <<'PY'
           import json
