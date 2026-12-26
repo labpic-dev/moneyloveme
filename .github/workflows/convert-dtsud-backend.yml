@@ -1,0 +1,68 @@
+name: Convert DTsud Space to VoxCPM2 Backend (experiment)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "convert or revert"
+        required: false
+        default: "convert"
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install client
+        run: python -m pip install --upgrade huggingface_hub requests
+      - name: Convert or revert DTsud
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          test -n "$HF_TOKEN" || (echo "HF_TOKEN repository secret is missing" && exit 1)
+          python - <<'PY'
+          import os, requests
+          from huggingface_hub import HfApi
+
+          token = os.environ["HF_TOKEN"]
+          api = HfApi(token=token)
+          repo = "Moneyloveme/DTsud"
+          action = os.environ.get("ACTION", "convert")
+          print("action:", action)
+          info = api.space_info(repo_id=repo)
+          print("before sdk_version:", getattr(info, "sdk", None), getattr(info, "runtime", None))
+
+          if action == "convert":
+              for local, remote in [("voxcpm-backend/README.md", "README.md"),
+                                    ("voxcpm-backend/app.py", "app.py"),
+                                    ("voxcpm-backend/requirements.txt", "requirements.txt")]:
+                  r = api.upload_file(path_or_fileobj=local, path_in_repo=remote,
+                                      repo_id=repo, repo_type="space",
+                                      commit_message=f"backend: {remote} for VoxCPM2 own backend")
+                  print("uploaded", remote, "->", r)
+          else:
+              # revert: restore static README frontmatter, delete backend files
+              api.delete_file(path_in_repo="app.py", repo_id=repo, repo_type="space", commit_message="revert backend experiment")
+              api.delete_file(path_in_repo="requirements.txt", repo_id=repo, repo_type="space", commit_message="revert backend experiment")
+              static_readme = "---\ntitle: Voxcpm Thai Studio\nemoji: \U0001F4C8\ncolorFrom: blue\ncolorTo: yellow\nsdk: static\npinned: false\n---\n\nVoxCPM Thai Studio (static UI, restored).\n"
+              open("/tmp/README.md", "w").write(static_readme)
+              r = api.upload_file(path_or_fileobj="/tmp/README.md", path_in_repo="README.md",
+                                  repo_id=repo, repo_type="space", commit_message="revert to static SDK")
+              print("reverted README ->", r)
+
+          resp = requests.post(f"https://huggingface.co/api/spaces/{repo}/restart",
+                               headers={"Authorization": f"Bearer {token}"}, timeout=60)
+          print("restart status:", resp.status_code, resp.text[:300])
+          info = api.space_info(repo_id=repo)
+          print("after sdk:", getattr(info, "sdk", None), "runtime:", getattr(info, "runtime", None))
+          PY
