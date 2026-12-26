@@ -1,0 +1,41 @@
+name: Test Telegram Archive (debug)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send small test document to Telegram
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          ffmpeg -y -f lavfi -i color=c=black:s=320x240:d=1 -pix_fmt yuv420p /tmp/testclip.mp4 2>/dev/null
+          ls -lh /tmp/testclip.mp4
+          python3 -m pip install -q requests
+          python3 - <<'PY'
+          import os, requests
+          tok, chat = os.environ.get("TG_TOKEN",""), os.environ.get("TG_CHAT","")
+          print("token present:", bool(tok), "chat present:", bool(chat))
+          with open("/tmp/testclip.mp4","rb") as fh:
+              r = requests.post("https://api.telegram.org/bot"+tok+"/sendDocument",
+                                files={"document": ("testclip.mp4", fh, "video/mp4")},
+                                data={"chat_id": chat, "caption": "archive debug test"}, timeout=120)
+          print("http:", r.status_code)
+          print("body:", r.text[:800])
+          try:
+              d = r.json()
+              res = d.get("result") or {}
+              print("result keys:", list(res.keys()))
+              doc = res.get("document") or {}
+              print("document keys:", list(doc.keys()) if isinstance(doc, dict) else type(doc))
+              print("file_id:", doc.get("file_id","")[:16] if isinstance(doc, dict) else "")
+          except Exception as e:
+              print("parse fail:", e)
+          PY
