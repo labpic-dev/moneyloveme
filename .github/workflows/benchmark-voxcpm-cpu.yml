@@ -16,7 +16,9 @@ jobs:
           python-version: "3.11"
       - name: Install voxcpm
         run: |
+          pip install --no-cache-dir "torch==2.5.1" "torchaudio==2.5.1" --index-url https://download.pytorch.org/whl/cpu
           pip install --no-cache-dir voxcpm soundfile
+          python -c "import torch; print('torch', torch.__version__, 'jit.script:', hasattr(torch.jit, 'script'))"
       - name: Load model and time generations
         run: |
           python - <<'PY'
