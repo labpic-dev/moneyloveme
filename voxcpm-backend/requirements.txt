@@ -1,0 +1,5 @@
+gradio>=5.0
+voxcpm
+soundfile
+numpy
+huggingface_hub
