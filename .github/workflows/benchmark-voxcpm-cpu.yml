@@ -14,9 +14,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install voxcpm (CPU torch)
+      - name: Install voxcpm
         run: |
-          pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
           pip install --no-cache-dir voxcpm soundfile
       - name: Load model and time generations
         run: |
