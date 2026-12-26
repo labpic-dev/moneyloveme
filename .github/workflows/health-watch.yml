@@ -1,0 +1,62 @@
+name: Real Source Health Watch (dead-man)
+
+# Runs entirely on GitHub servers (no local machine needed).
+# Alerts Telegram only when no clip has succeeded for too long,
+# so the channel can run unattended forever and still be watched.
+
+on:
+  schedule:
+    - cron: '30 0,6,12,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check last successful render
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow=real-source-shorts.yml --limit 30 \
+            --json status,conclusion,createdAt,databaseId > /tmp/runs.json
+          python3 - <<'PY'
+          import datetime as dt, json, os, urllib.request
+
+          runs = json.load(open("/tmp/runs.json"))
+          now = dt.datetime.now(dt.timezone.utc)
+          last_success = None
+          fail_streak = 0
+          for r in runs:
+              if r["status"] == "completed" and r.get("conclusion") == "success":
+                  last_success = r
+                  break
+              if r["status"] == "completed" and r.get("conclusion") == "failure":
+                  fail_streak += 1
+          if last_success:
+              age_h = (now - dt.datetime.fromisoformat(last_success["createdAt"].replace("Z", "+00:00"))).total_seconds() / 3600
+          else:
+              age_h = 9999
+          print(f"last_success_age_h={age_h:.1f} fail_streak={fail_streak} last_success_run={last_success['databaseId'] if last_success else '-'}")
+          stale = age_h > 9 or fail_streak >= 3
+          if not stale:
+              print("healthy - no alert")
+              raise SystemExit(0)
+          tok, chat = os.environ.get("TG_TOKEN", ""), os.environ.get("TG_CHAT", "")
+          if not tok or not chat:
+              print("stale but telegram secrets missing")
+              raise SystemExit(0)
+          text = (f"real-source-shorts health-watch: ไม่มีคลิปสำเร็จมา {age_h:.0f} ชม. (ต่อเนื่อง fail {fail_streak} รอบ)\n"
+                  f"run ล่าสุดสำเร็จ: {last_success['databaseId'] if last_success else 'ไม่พบเลย'}\n"
+                  f"ระบบยังรันเองต่อบนเซิร์ฟเวอร์ ไม่ต้องเปิดคอม — ดูรายละเอียดที่ {os.environ.get('GITHUB_SERVER_URL')}/{os.environ.get('GITHUB_REPOSITORY')}/actions")
+          body = json.dumps({"chat_id": chat, "text": text}).encode()
+          req = urllib.request.Request("https://api.telegram.org/bot" + tok + "/sendMessage",
+                                       data=body, headers={"Content-Type": "application/json"})
+          urllib.request.urlopen(req, timeout=30)
+          print("alert sent")
+          PY
