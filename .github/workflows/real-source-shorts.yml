@@ -620,10 +620,17 @@ jobs:
           title = str(meta.get("title") or json.loads(Path("story.json").read_text()).get("title") or "เรื่องเล่าจากหลักฐาน")[:95]
           desc = str(meta.get("full_caption") or "")[:4900]
           mp4 = Path("short.mp4").read_bytes()
+          import datetime as dt
+          _now = dt.datetime.now(dt.timezone.utc)
+          _cand = _now.replace(hour=(_now.hour // 3) * 3, minute=0, second=0, microsecond=0)
+          while _cand < _now + dt.timedelta(minutes=30):
+              _cand += dt.timedelta(hours=3)
+          publish_at = _cand.strftime("%Y-%m-%dT%H:%M:%SZ")
+          print("scheduled publishAt:", publish_at)
           info = {"snippet": {"title": title, "description": desc, "categoryId": "27",
                               "tags": [t.lstrip("#") for t in (meta.get("hashtags") or [])][:15],
                               "defaultLanguage": "th", "defaultAudioLanguage": "th"},
-                  "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
+                  "status": {"privacyStatus": "private", "publishAt": publish_at, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
           req = urllib.request.Request(
               "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
               data=json.dumps(info).encode(),
@@ -632,7 +639,8 @@ jobs:
           loc = urllib.request.urlopen(req, timeout=60).headers["Location"]
           up = urllib.request.Request(loc, data=mp4, headers={"Content-Type": "video/mp4", "Content-Length": str(len(mp4))}, method="PUT")
           d = json.load(urllib.request.urlopen(up, timeout=600))
-          print("uploaded public:", d["id"])
+          print("uploaded scheduled private:", d["id"], publish_at)
+          Path("/tmp/yt-result.json").write_text(json.dumps({"video_id": d["id"], "publishAt": publish_at}))
           LABELS = {"egypt_archaeology": "อียิปต์-โบราณคดี", "world_living": "ประเทศน่าย้าย",
                     "thai_diaspora": "คนไทยทั่วโลก", "work_abroad": "ทำงานต่างประเทศ",
                     "science_space": "วิทยาศาสตร์-อวกาศ", "history_mystery": "ปริศนาประวัติศาสตร์",
@@ -670,6 +678,57 @@ jobs:
           except Exception as exc:
               print("first comment skipped:", str(exc)[:200])
           PY
+      - name: Archive clip to Telegram (permanent free storage)
+        if: startsWith(steps.gate.outputs.gate, 'ผ่าน')
+        continue-on-error: true
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 -m pip install -q requests
+          python3 - <<'PY'
+          import datetime as dt, json, os
+          from pathlib import Path
+
+          def load_json(path, default):
+              try:
+                  return json.loads(Path(path).read_text())
+              except Exception:
+                  return default
+
+          entry = {"run_id": os.environ.get("GITHUB_RUN_ID", ""),
+                   "archived_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                   "file_id": "", "youtube_id": "", "publish_at": "", "title": ""}
+          yt = load_json("/tmp/yt-result.json", {})
+          entry["youtube_id"] = yt.get("video_id", "")
+          entry["publish_at"] = yt.get("publishAt", "")
+          story = load_json("work/story.json", {})
+          meta = load_json("work/metadata.json", {})
+          entry["title"] = str(meta.get("title") or story.get("title") or "")[:120]
+          tok, chat = os.environ.get("TG_TOKEN", ""), os.environ.get("TG_CHAT", "")
+          mp4_path = Path("work/short.mp4")
+          if tok and chat and mp4_path.exists():
+              try:
+                  import requests
+                  caption = (entry["title"] + f"\nrun {entry['run_id']}" + (f"\nYT: {entry['youtube_id']}" if entry["youtube_id"] else "") + (f"\nลงเวลา: {entry['publish_at']}" if entry["publish_at"] else ""))[:900]
+                  with open(mp4_path, "rb") as fh:
+                      r = requests.post("https://api.telegram.org/bot" + tok + "/sendDocument",
+                                        files={"document": ("short.mp4", fh, "video/mp4")},
+                                        data={"chat_id": chat, "caption": caption}, timeout=180)
+                  data = r.json()
+                  entry["file_id"] = str((data.get("result") or {}).get("document", {}).get("file_id", ""))
+                  print("telegram archive file_id:", entry["file_id"][:12] if entry["file_id"] else "FAILED", "http", r.status_code)
+              except Exception as exc:
+                  print("telegram archive skipped:", str(exc)[:200])
+          qpath = Path("queue/clips.json")
+          qpath.parent.mkdir(parents=True, exist_ok=True)
+          clips = load_json(qpath, [])
+          if not isinstance(clips, list):
+              clips = []
+          clips.append(entry)
+          qpath.write_text(json.dumps(clips[-200:], ensure_ascii=False, indent=1))
+          print("queue entry recorded:", entry["run_id"], "yt:", entry["youtube_id"] or "-", "file_id:", bool(entry["file_id"]))
+          PY
       - name: Save the used topic
         if: success() && startsWith(steps.gate.outputs.gate, 'ผ่าน')
         run: |
@@ -677,6 +736,7 @@ jobs:
           git config user.email "topic-bot@users.noreply.github.com"
           git add used_topics.json 2>/dev/null || true
           git add seen_images.json 2>/dev/null || true
+          git add queue/clips.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "nothing to save"; exit 0; fi
           git commit -m "topics: record the used story"
           for i in 1 2 3 4; do
