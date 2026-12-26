@@ -266,7 +266,15 @@ jobs:
                               "--seen-file", "../seen_images.json", "--news-url", news_url,
                               "--allow", allow, "--no-wiki"], check=True)
               files = sorted(Path(out_dir).glob("img_*.jpg"))
-              if files:
+              man_path = Path(out_dir) / "photo-manifest.json"
+              man_ok = False
+              if man_path.exists():
+                  try:
+                      entries = json.loads(man_path.read_text())
+                      man_ok = bool(entries and entries[0].get("ok"))
+                  except Exception:
+                      man_ok = False
+              if files and man_ok:
                   sc["image"] = str(files[0])
           from PIL import Image
           def valid_image(p):
@@ -305,17 +313,36 @@ jobs:
           print("scene images:", [(s["beat"], s["image"]) for s in d["scenes"]])
           import hashlib
           allm = []
+          used_md5 = set()
+          dup_i = 0
           for i, fpath in enumerate(sorted(Path("assets").glob("scene_*/photo-manifest.json"))):
               entries = json.loads(fpath.read_text())
               sc = d["scenes"][i] if i < len(d["scenes"]) else {}
               for x in entries:
-                  if not x.get("ok") and sc.get("image") and Path(str(sc["image"])).exists():
-                      x = {"ok": True, "file": sc["image"],
+                  img_path = str(sc.get("image", "")) if sc else ""
+                  if (not x.get("ok") or x.get("md5") in used_md5) and img_path and Path(img_path).exists():
+                      h = hashlib.md5(Path(img_path).read_bytes()).hexdigest()
+                      if h in used_md5:
+                          dup_i += 1
+                          im = Image.open(img_path); im.load()
+                          w0, h0 = im.size
+                          frac = 0.55 + 0.05 * (dup_i % 5)
+                          cw, chh = int(w0 * frac), int(h0 * frac)
+                          left = min(w0 - cw, int((w0 - cw) * ((dup_i % 3) / 2)) + (dup_i * 7) % 13)
+                          top = min(h0 - chh, int((h0 - chh) * (((dup_i + 1) % 3) / 2)) + (dup_i * 5) % 11)
+                          vout = f"assets/variant_dup_{dup_i:02d}.jpg"
+                          im.crop((left, top, left + cw, top + chh)).resize((w0, h0), Image.LANCZOS).convert("RGB").save(vout, quality=90)
+                          sc["image"] = vout; img_path = vout
+                          h = hashlib.md5(Path(vout).read_bytes()).hexdigest()
+                      x = {"ok": True, "file": img_path,
                            "title": "ใช้ภาพจริงเดิมของเรื่องนี้ มุมต่าง",
                            "source": "ภาพจริงเดิม (มุมต่าง)", "license": "ภาพจริงเดิม (มุมต่าง)",
-                           "source_url": "variant:" + str(sc["image"]),
-                           "md5": hashlib.md5(Path(str(sc["image"])).read_bytes()).hexdigest()}
+                           "source_url": "variant:" + img_path,
+                           "md5": h}
+                  if x.get("md5"):
+                      used_md5.add(x["md5"])
                   allm.append(x)
+          Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           Path("photo-manifest.json").write_text(json.dumps(allm, ensure_ascii=False))
           PY
       - name: Assign photos and narration audio (My Voice · VoxCPM2)
