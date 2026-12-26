@@ -1,0 +1,40 @@
+name: Benchmark VoxCPM2 CPU (GitHub runner)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install voxcpm (CPU torch)
+        run: |
+          pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir voxcpm soundfile
+      - name: Load model and time generations
+        run: |
+          python - <<'PY'
+          import time
+          t0=time.time()
+          from voxcpm import VoxCPM
+          print("import secs:", round(time.time()-t0,1), flush=True)
+          t0=time.time()
+          model=VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+          print("load secs:", round(time.time()-t0,1), "sr:", model.tts_model.sample_rate, flush=True)
+          for label, text in [
+              ("tiny", "ทดสอบเสียงสั้นๆ ครับ"),
+              ("thai140", "หลุมดำมวลยวดยิ่งที่เบาบางกว่าอากาศอาจเป็นจริงหรือไม่ นักวิทยาศาสตร์อธิบายว่าวัตถุขนาดจิ๋วเหล่านี้อาจเกิดขึ้นตั้งแต่ช่วงเวลาแรกเริ่มของเอกภพ และมีมวลมหาศาลอัดแน่นอยู่ในพื้นที่ที่เล็กกว่าอะตอมมาก จนยังไม่มีอุปกรณ์ใดบนโลกจะตรวจจับได้โดยตรงในปัจจุบันครับ"),
+          ]:
+              t0=time.time()
+              wav=model.generate(text=text, cfg_value=2.0, inference_timesteps=10, normalize=False, denoise=False)
+              dt=time.time()-t0
+              sr=model.tts_model.sample_rate
+              print(f"{label}: chars={len(text)} gen_secs={dt:.0f} audio_secs={len(wav)/sr:.1f} rtf={dt/(len(wav)/sr):.2f}", flush=True)
+          PY
