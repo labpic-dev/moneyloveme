@@ -4,11 +4,10 @@ emoji: 🔊
 colorFrom: blue
 colorTo: purple
 sdk: gradio
-sdk_version: 5.0.0
 app_file: app.py
 pinned: false
 license: apache-2.0
-short_description: Own VoxCPM2 generation backend for the voxcpm-chat-tts Worker
+short_description: Own VoxCPM2 backend for voxcpm-chat-tts Worker
 ---
 
 Drop-in backend for the `voxcpm-chat-tts` Cloudflare Worker. Exposes the same
