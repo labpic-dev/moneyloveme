@@ -1,0 +1,54 @@
+name: Deploy VoxCPM2 Backend (own HF Space)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Hugging Face Hub client
+        run: python -m pip install --upgrade huggingface_hub
+      - name: Create space if needed and upload backend files
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          test -n "$HF_TOKEN" || (echo "HF_TOKEN repository secret is missing" && exit 1)
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi, SpaceHardware
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          repo_id = "Moneyloveme/voxcpm2-backend"
+          try:
+              api.space_info(repo_id=repo_id)
+              print("space exists:", repo_id)
+          except Exception:
+              api.create_repo(
+                  repo_id=repo_id,
+                  repo_type="space",
+                  space_sdk="gradio",
+                  space_hardware=SpaceHardware.CPU_BASIC,
+                  private=False,
+                  exist_ok=True,
+              )
+              print("space created:", repo_id)
+          api.upload_folder(
+              folder_path="voxcpm-backend",
+              repo_id=repo_id,
+              repo_type="space",
+              path_in_repo=".",
+              commit_message="VoxCPM2 backend: own in-process generation (ZeroGPU/CPU fallback)",
+          )
+          print("uploaded voxcpm-backend/ to", repo_id)
+          PY
