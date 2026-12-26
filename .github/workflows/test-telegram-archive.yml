@@ -17,7 +17,7 @@ jobs:
           TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          ffmpeg -y -f lavfi -i color=c=black:s=320x240:d=1 -pix_fmt yuv420p /tmp/testclip.mp4
+          ffmpeg -y -f lavfi -i color=c=black:s=1080x1920:d=2 -pix_fmt yuv420p /tmp/testclip.mp4
           ls -lh /tmp/testclip.mp4
           python3 -m pip install -q requests
           python3 - <<'PY'
@@ -34,9 +34,13 @@ jobs:
               d = r.json()
               res = d.get("result") or {}
               print("result keys:", list(res.keys()))
-              doc = res.get("document") or {}
-              print("document keys:", list(doc.keys()) if isinstance(doc, dict) else type(doc))
-              print("file_id:", doc.get("file_id","")[:16] if isinstance(doc, dict) else "")
+              for kind in ("document", "video", "animation"):
+                  obj = res.get(kind) or {}
+                  if obj.get("file_id"):
+                      print("chosen kind:", kind, "file_id:", obj["file_id"][:16])
+                      break
+              else:
+                  print("no file_id in any kind")
           except Exception as e:
               print("parse fail:", e)
           PY
