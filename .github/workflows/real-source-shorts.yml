@@ -716,7 +716,10 @@ jobs:
                                         files={"document": ("short.mp4", fh, "video/mp4")},
                                         data={"chat_id": chat, "caption": caption}, timeout=180)
                   data = r.json()
-                  entry["file_id"] = str((data.get("result") or {}).get("document", {}).get("file_id", ""))
+                  _res = data.get("result") or {}
+                  _kind = next((k for k in ("document", "video", "animation") if (_res.get(k) or {}).get("file_id")), "")
+                  entry["file_id"] = str((_res.get(_kind) or {}).get("file_id", "")) if _kind else ""
+                  print("telegram archive kind:", _kind or "none")
                   print("telegram archive file_id:", entry["file_id"][:12] if entry["file_id"] else "FAILED", "http", r.status_code)
               except Exception as exc:
                   print("telegram archive skipped:", str(exc)[:200])
