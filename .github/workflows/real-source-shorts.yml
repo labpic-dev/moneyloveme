@@ -38,7 +38,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -488,7 +488,7 @@ jobs:
 
           QUEUE_URL = "https://openbmb-voxcpm-demo.hf.space/gradio_api/queue/status"
           TTS_START = time.time()
-          TTS_BUDGET_SEC = 3300
+          TTS_BUDGET_SEC = 6000
 
           def queue_size():
               try:
@@ -497,14 +497,13 @@ jobs:
               except Exception:
                   return 0
 
-          def wait_for_queue_slot(max_wait=900):
-              waited = 0
-              while waited < max_wait:
+          def wait_for_queue_slot():
+              while time.time() - TTS_START < TTS_BUDGET_SEC:
                   qs = queue_size()
                   if qs < 200:
                       return qs
-                  print(f"VoxCPM queue full ({qs}/200) - waiting 45s...")
-                  time.sleep(45); waited += 45
+                  print(f"VoxCPM queue full ({qs}/200) - waiting 30s...")
+                  time.sleep(30)
               return queue_size()
 
           print("VoxCPM upstream queue_size at TTS start:", queue_size())
@@ -520,7 +519,7 @@ jobs:
               last = ""
               for attempt in range(30):
                   if time.time() - TTS_START > TTS_BUDGET_SEC:
-                      last = "TTS time budget exceeded (55 min): " + last
+                      last = "TTS time budget exceeded (100 min): " + last
                       break
                   try:
                       t0 = time.time()
@@ -622,8 +621,15 @@ jobs:
           mp4 = Path("short.mp4").read_bytes()
           import datetime as dt
           _now = dt.datetime.now(dt.timezone.utc)
+          _taken = set()
+          try:
+              for _e in json.loads(Path("../queue/clips.json").read_text()):
+                  if _e.get("publish_at"):
+                      _taken.add(str(_e["publish_at"]))
+          except Exception:
+              pass
           _cand = _now.replace(hour=(_now.hour // 3) * 3, minute=0, second=0, microsecond=0)
-          while _cand < _now + dt.timedelta(minutes=30):
+          while _cand < _now + dt.timedelta(minutes=30) or _cand.strftime("%Y-%m-%dT%H:%M:%SZ") in _taken:
               _cand += dt.timedelta(hours=3)
           publish_at = _cand.strftime("%Y-%m-%dT%H:%M:%SZ")
           print("scheduled publishAt:", publish_at)
@@ -759,6 +765,7 @@ jobs:
           JOB_STATUS: ${{ job.status }}
           GATE_RESULT: ${{ steps.gate.outputs.gate }}
         run: |
+          if [ "$JOB_STATUS" = "failure" ] && [ -f /tmp/tts-reason.txt ]; then echo "infra queue failure suppressed (health-watch alerts if stale)"; exit 0; fi
           if [ -z "${TG_TOKEN:-}" ] || [ -z "${TG_CHAT:-}" ]; then echo "no telegram secrets"; exit 0; fi
           TOPIC=$(python3 -c "import json;print(json.load(open('work/story.json')).get('title',''))" 2>/dev/null | cut -c1-120 || true)
           REASON=$(head -c 300 /tmp/tts-reason.txt 2>/dev/null || true)
