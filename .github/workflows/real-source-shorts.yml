@@ -259,6 +259,7 @@ jobs:
                   "thai_news": "og,commons", "news_crime": "og,commons",
                   "history_mystery": "commons,met,artic,archive", "egypt_archaeology": "commons,met,artic,archive",
                   "world_living": "og,commons", "thai_diaspora": "og,commons", "work_abroad": "og,commons",
+                "news_brief": "og,commons", "thai_ghost": "commons,og", "conspiracy": "commons,archive,og",
               }
               allow = ALLOW.get(str(d.get("category", "")), "commons,og")
               subprocess.run(["python3", "../skill/real-source-shorts/scripts/fetch_real_photos.py",
@@ -650,6 +651,7 @@ jobs:
           LABELS = {"egypt_archaeology": "อียิปต์-โบราณคดี", "world_living": "ประเทศน่าย้าย",
                     "thai_diaspora": "คนไทยทั่วโลก", "work_abroad": "ทำงานต่างประเทศ",
                     "science_space": "วิทยาศาสตร์-อวกาศ", "history_mystery": "ปริศนาประวัติศาสตร์",
+                     "news_brief": "เล่าข่าวสั้น", "thai_ghost": "ผีและตำนาน", "conspiracy": "ทฤษฎีสมคบคิด",
                     "news_crime": "คดี-ข่าวไวรัล", "thai_news": "ข่าวไทย"}
           def playlist_for(tok, name):
               q = urllib.parse.urlencode({"part": "snippet", "mine": "true", "maxResults": "50"})
