@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - name: Check last successful render
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -42,8 +43,18 @@ jobs:
               age_h = (now - dt.datetime.fromisoformat(last_success["createdAt"].replace("Z", "+00:00"))).total_seconds() / 3600
           else:
               age_h = 9999
-          print(f"last_success_age_h={age_h:.1f} fail_streak={fail_streak} last_success_run={last_success['databaseId'] if last_success else '-'}")
-          stale = age_h > 9 or fail_streak >= 3
+          future = 0
+          try:
+              for _e in json.load(open("queue/clips.json")):
+                  try:
+                      if dt.datetime.fromisoformat(str(_e.get("publish_at", "")).replace("Z", "+00:00")) > now:
+                          future += 1
+                  except Exception:
+                      pass
+          except Exception:
+              future = 0
+          print(f"last_success_age_h={age_h:.1f} fail_streak={fail_streak} future_stockpile={future} last_success_run={last_success['databaseId'] if last_success else '-'}")
+          stale = future == 0 and (age_h > 9 or fail_streak >= 3)
           if not stale:
               print("healthy - no alert")
               raise SystemExit(0)
