@@ -25,16 +25,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          H=$(date -u +%H)
-          case $H in
-            00) CAT=science_space;      Q="NASA telescope, black hole, exoplanet" ;;
-            03) CAT=egypt_archaeology;  Q="Egypt pyramid, pharaoh, mummy" ;;
-            06) CAT=thailand_deep;      Q="Thailand temple, Bangkok, Thai river" ;;
-            09) CAT=history_mystery;    Q="dinosaur fossil, ancient manuscript, museum" ;;
-            12) CAT=body_virus_science; Q="virus microscope, human brain, psychology" ;;
-            15) CAT=world_curiosity;    Q="nature extremes, world geography, strange place" ;;
+          SLOT=$(( $(date -u +%s) / 10800 ))
+          CATS=(science_space egypt_archaeology thailand_deep history_mystery conspiracy body_virus_science world_curiosity thai_ghost work_abroad thai_diaspora world_living)
+          CAT=${CATS[$(( SLOT % ${#CATS[@]} ))]}
+          case $CAT in
+            science_space) Q="NASA telescope, exoplanet, solar eclipse" ;;
+            egypt_archaeology) Q="Egypt pyramid, pharaoh, mummy" ;;
+            thailand_deep) Q="Thailand temple, Bangkok, Thai river" ;;
+            history_mystery) Q="dinosaur fossil, ancient manuscript, museum" ;;
+            conspiracy) Q="Area 51, unsolved mystery, secret archive" ;;
+            body_virus_science) Q="virus microscope, human brain, psychology" ;;
+            world_curiosity) Q="nature extremes, geography, strange place" ;;
+            thai_ghost) Q="Thai temple, cemetery, old house" ;;
+            work_abroad) Q="airport departure, city skyline, worker" ;;
+            thai_diaspora) Q="Thai community abroad, festival, temple" ;;
+            world_living) Q="city skyline, old town, harbor" ;;
           esac
-          echo "slot $H -> $CAT"
+          echo "slot $SLOT -> $CAT"
           LAST=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=real-source-shorts.yml --limit 1 \
             --json status,conclusion,createdAt -q '.[0] | "\(.status) \(.conclusion // "-") \(.createdAt)"')
           echo "last render: $LAST"
