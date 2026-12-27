@@ -5,7 +5,7 @@ name: Real Source Auto (backup scheduler)
 # when the previous one failed or never ran.
 on:
   schedule:
-    - cron: '0 0,3,6,9,12,15 * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -21,11 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - name: Pick the category for this hour and dispatch the render
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          SLOT=$(( $(date -u +%s) / 10800 ))
+          SLOT=$(( $(date -u +%s) / 3600 ))
           CATS=(science_space egypt_archaeology thailand_deep history_mystery conspiracy body_virus_science world_curiosity thai_ghost work_abroad thai_diaspora world_living)
           CAT=${CATS[$(( SLOT % ${#CATS[@]} ))]}
           case $CAT in
@@ -53,11 +54,33 @@ jobs:
               raise SystemExit(1)
           status, conclusion, created = parts[0], parts[1], parts[2]
           age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(created.replace("Z", "+00:00"))
-          covered = age.total_seconds() < 3 * 3600 and (status == "in_progress" or (status == "completed" and conclusion == "success"))
+          covered = status == "in_progress" or age.total_seconds() < 50 * 60
           raise SystemExit(0 if covered else 1)
           PY
           then
             echo "this slot is already covered - nothing to do"
+            exit 0
+          fi
+          if python3 - <<'PYSTOCK'
+          import datetime as dt, json
+          from pathlib import Path
+          try:
+              clips = json.loads(Path("queue/clips.json").read_text())
+          except Exception:
+              clips = []
+          now = dt.datetime.now(dt.timezone.utc)
+          future = 0
+          for e in clips if isinstance(clips, list) else []:
+              try:
+                  if dt.datetime.fromisoformat(str(e.get("publish_at", "")).replace("Z", "+00:00")) > now:
+                      future += 1
+              except Exception:
+                  pass
+          print("stockpile future clips:", future)
+          raise SystemExit(0 if future >= 2 else 1)
+          PYSTOCK
+          then
+            echo "stockpile full (>=2 future clips) - skip render"
             exit 0
           fi
           gh workflow run real-source-shorts.yml --repo "$GITHUB_REPOSITORY" --ref main \
