@@ -27,7 +27,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           SLOT=$(( $(date -u +%s) / 3600 ))
-          CATS=(science_space egypt_archaeology thailand_deep history_mystery conspiracy body_virus_science world_curiosity thai_ghost work_abroad thai_diaspora world_living)
+          CATS=(science_space egypt_archaeology thailand_deep history_mystery conspiracy body_virus_science world_curiosity thai_ghost work_abroad thai_diaspora world_living news_brief)
           CAT=${CATS[$(( SLOT % ${#CATS[@]} ))]}
           case $CAT in
             science_space) Q="NASA telescope, exoplanet, solar eclipse" ;;
@@ -41,6 +41,7 @@ jobs:
             work_abroad) Q="airport departure, city skyline, worker" ;;
             thai_diaspora) Q="Thai community abroad, festival, temple" ;;
             world_living) Q="city skyline, old town, harbor" ;;
+            news_brief) Q="breaking news, viral incident, weather news" ;;
           esac
           echo "slot $SLOT -> $CAT"
           LAST=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=real-source-shorts.yml --limit 1 \
