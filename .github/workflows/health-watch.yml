@@ -65,7 +65,7 @@ jobs:
           text = (f"real-source-shorts health-watch: ไม่มีคลิปสำเร็จมา {age_h:.0f} ชม. (ต่อเนื่อง fail {fail_streak} รอบ)\n"
                   f"run ล่าสุดสำเร็จ: {last_success['databaseId'] if last_success else 'ไม่พบเลย'}\n"
                   f"ระบบยังรันเองต่อบนเซิร์ฟเวอร์ ไม่ต้องเปิดคอม — ดูรายละเอียดที่ {os.environ.get('GITHUB_SERVER_URL')}/{os.environ.get('GITHUB_REPOSITORY')}/actions")
-          body = json.dumps({"chat_id": chat, "text": text}).encode()
+          body = json.dumps({"chat_id": chat, "text": text, "reply_markup": {"keyboard": [[{"text": "🎬 ทำคลิปจากลิงก์"}], [{"text": "📋 คลิปต่อไป"}], [{"text": "📊 สถานะ"}, {"text": "▶️ เริ่ม"}, {"text": "⏸️ หยุด"}]], "resize_keyboard": true, "is_persistent": true}}).encode()
           req = urllib.request.Request("https://api.telegram.org/bot" + tok + "/sendMessage",
                                        data=body, headers={"Content-Type": "application/json"})
           urllib.request.urlopen(req, timeout=30)
