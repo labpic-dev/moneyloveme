@@ -399,7 +399,7 @@ async function automationControl(e,action,extra={}){
  throw Error("ไม่รู้จักคำสั่ง")
 }
 const STORY_GENRES=["ตำนานและความเชื่อ","วิทยาศาสตร์และธรรมชาติ","ประวัติศาสตร์และคดี","จิตวิทยาและพฤติกรรมคน","เอาตัวรอดและอุบัติเหตุ","What if และอนาคต","ชีวิตประจำวันและครอบครัว","ปริศนาที่อธิบายไม่ได้"],HOOK_STYLES=["เปิดด้วยคำถามที่มีเดิมพันชัดเจน","เปิดด้วยข้อขัดแย้งหรือความเชื่อที่คนเข้าใจผิด","เปิดด้วยภาพสถานการณ์เฉพาะเจาะจง","เปิดด้วยข้อเท็จจริงหรือตัวเลขชวนอึ้ง","เปิดด้วยคำกล่าวอ้างที่กำลังจะถูกหักล้าง","เปิดด้วยสถานการณ์สมมติแบบถ้า"],NARRATION_MODES=["เล่าแบบสารคดีสืบสวน","เล่าแบบเพื่อนคุยกัน","เล่าแบบตั้งคำถามแล้วเฉลย","เล่าแบบไดอารี่เหตุการณ์"];
-const TG_QUICK_BAR={keyboard:[[["🎬 ทำคลิปจากลิงก์"],["📋 คลิปต่อไป"]],[["📊 สถานะ"],["▶️ เริ่ม"],["⏸️ หยุด"]]],resize_keyboard:true,is_persistent:true};
+const TG_QUICK_BAR={"keyboard":[[{"text":"🎬 ทำคลิปจากลิงก์"}],[{"text":"📋 คลิปต่อไป"}],[{"text":"📊 สถานะ"},{"text":"▶️ เริ่ม"},{"text":"⏸️ หยุด"}]],"resize_keyboard":true,"is_persistent":true};
 async function tgSend(env,chat,text){try{const tgTok=env.TELEGRAM_BOT_TOKEN||String((await readJson(env,key("telegram/bot.json"),{})).token||"");if(!tgTok)return;await fetch("https://api.telegram.org/bot"+tgTok+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chat,text:String(text).slice(0,3900),disable_web_page_preview:true,reply_markup:TG_QUICK_BAR})})}catch{}}
 async function publishFromReserve(env,item){
  try{
