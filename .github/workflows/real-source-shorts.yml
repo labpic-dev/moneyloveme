@@ -774,7 +774,7 @@ jobs:
           text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID · ${GATE_RESULT:-} ${TOPIC:+· $TOPIC} ${REASON:+· $REASON}"
           python3 - "$text" <<'PY'
           import json, os, sys, urllib.request
-          body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": sys.argv[1], "reply_markup": {"keyboard": [[{"text": "🎬 ทำคลิปจากลิงก์"}], [{"text": "📋 คลิปต่อไป"}], [{"text": "📊 สถานะ"}, {"text": "▶️ เริ่ม"}, {"text": "⏸️ หยุด"}]], "resize_keyboard": true, "is_persistent": true}}).encode()
+          body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": sys.argv[1], "reply_markup": {"keyboard": [[{"text": "🎬 ทำคลิปจากลิงก์"}], [{"text": "📋 คลิปต่อไป"}], [{"text": "📊 สถานะ"}, {"text": "▶️ เริ่ม"}, {"text": "⏸️ หยุด"}]], "resize_keyboard": True, "is_persistent": True}}).encode()
           req = urllib.request.Request("https://api.telegram.org/bot" + os.environ["TG_TOKEN"] + "/sendMessage",
                                        data=body, headers={"Content-Type": "application/json"})
           urllib.request.urlopen(req, timeout=30)
