@@ -9,6 +9,7 @@ run() {
 }
 
 run "main worker syntax" "node --check cloudflare-main/worker.js"
+run "main worker bundles (esbuild)" "npx --yes esbuild cloudflare-main/worker.js --bundle --outfile=/dev/null --platform=neutral --format=esm --log-level=error"
 [ -f worker.js ] && run "root worker syntax" "node --check worker.js"
 run "agent typescript bundles" "npx --yes esbuild cloudflare-agent/src/index.ts --bundle --outfile=/dev/null --platform=neutral --format=esm --log-level=error"
 run "python syntax (studio + tests)" "python3 -m py_compile studio/*.py tests/*.py"
