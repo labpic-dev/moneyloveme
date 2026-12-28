@@ -21,13 +21,13 @@ jobs:
           ls -lh /tmp/testclip.mp4
           python3 -m pip install -q requests
           python3 - <<'PY'
-          import os, requests
+          import os, json, requests
           tok, chat = os.environ.get("TG_TOKEN",""), os.environ.get("TG_CHAT","")
           print("token present:", bool(tok), "chat present:", bool(chat))
           with open("/tmp/testclip.mp4","rb") as fh:
               r = requests.post("https://api.telegram.org/bot"+tok+"/sendDocument",
                                 files={"document": ("testclip.mp4", fh, "video/mp4")},
-                                data={"chat_id": chat, "caption": "archive debug test"}, timeout=120)
+                                data={"chat_id": chat, "caption": "ปุ่มลัดมาแล้วครับ ลองกดดูได้เลย", "reply_markup": json.dumps({"keyboard": [[{"text": "🎬 ทำคลิปจากลิงก์"}], [{"text": "📋 คลิปต่อไป"}], [{"text": "📊 สถานะ"}, {"text": "▶️ เริ่ม"}, {"text": "⏸️ หยุด"}]], "resize_keyboard": true, "is_persistent": true})}, timeout=120)
           print("http:", r.status_code)
           print("body:", r.text[:800])
           try:
