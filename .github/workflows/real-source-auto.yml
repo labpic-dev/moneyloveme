@@ -78,10 +78,10 @@ jobs:
               except Exception:
                   pass
           print("stockpile future clips:", future)
-          raise SystemExit(0 if future >= 8 else 1)
+          raise SystemExit(0 if future >= 2 else 1)
           PYSTOCK
           then
-            echo "stockpile full (>=8 future clips) - skip render"
+            echo "stockpile full (>=2 future clips) - skip render"
             exit 0
           fi
           gh workflow run real-source-shorts.yml --repo "$GITHUB_REPOSITORY" --ref main \
