@@ -722,7 +722,7 @@ jobs:
                   with open(mp4_path, "rb") as fh:
                       r = requests.post("https://api.telegram.org/bot" + tok + "/sendDocument",
                                         files={"document": ("short.mp4", fh, "video/mp4")},
-                                        data={"chat_id": chat, "caption": caption}, timeout=180)
+                                        data={"chat_id": chat, "caption": caption, "reply_markup": json.dumps({"keyboard": [[{"text": "🎬 ทำคลิปจากลิงก์"}], [{"text": "📋 คลิปต่อไป"}], [{"text": "📊 สถานะ"}, {"text": "▶️ เริ่ม"}, {"text": "⏸️ หยุด"}]], "resize_keyboard": true, "is_persistent": true})}, timeout=180)
                   data = r.json()
                   _res = data.get("result") or {}
                   _kind = next((k for k in ("document", "video", "animation") if (_res.get(k) or {}).get("file_id")), "")
@@ -774,7 +774,7 @@ jobs:
           text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID · ${GATE_RESULT:-} ${TOPIC:+· $TOPIC} ${REASON:+· $REASON}"
           python3 - "$text" <<'PY'
           import json, os, sys, urllib.request
-          body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": sys.argv[1]}).encode()
+          body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": sys.argv[1], "reply_markup": {"keyboard": [[{"text": "🎬 ทำคลิปจากลิงก์"}], [{"text": "📋 คลิปต่อไป"}], [{"text": "📊 สถานะ"}, {"text": "▶️ เริ่ม"}, {"text": "⏸️ หยุด"}]], "resize_keyboard": true, "is_persistent": true}}).encode()
           req = urllib.request.Request("https://api.telegram.org/bot" + os.environ["TG_TOKEN"] + "/sendMessage",
                                        data=body, headers={"Content-Type": "application/json"})
           urllib.request.urlopen(req, timeout=30)
