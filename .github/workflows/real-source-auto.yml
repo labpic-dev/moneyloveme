@@ -27,7 +27,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           SLOT=$(( $(date -u +%s) / 3600 ))
-          CATS=(science_space egypt_archaeology thailand_deep history_mystery conspiracy body_virus_science world_curiosity thai_ghost work_abroad thai_diaspora world_living news_brief)
+          # Weighted daily mix: hot daily news + foreign/world + Thais abroad + conspiracy every day,
+          # remaining categories rotate through the rest of the 24 hourly slots.
+          CATS=(news_brief conspiracy thai_diaspora world_curiosity history_mystery news_brief science_space thailand_deep world_living news_brief work_abroad egypt_archaeology conspiracy thai_diaspora news_brief world_curiosity thai_ghost body_virus_science news_brief conspiracy thai_diaspora history_mystery science_space world_living)
           CAT=${CATS[$(( SLOT % ${#CATS[@]} ))]}
           case $CAT in
             science_space) Q="NASA telescope, exoplanet, solar eclipse" ;;
