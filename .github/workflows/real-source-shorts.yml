@@ -245,15 +245,39 @@ jobs:
                           "--out-dir", wiki_dir, "--sleep", "1.0", "--allow", "commons"], check=False)
           wiki_files = [str(x) for x in sorted(Path(wiki_dir).glob("img_*.jpg"))]
           print("wikipedia images:", wiki_files)
+          VISUAL_ANCHORS = {
+            "news_brief": ["news press photography","emergency rescue team","firefighter rescue operation","ambulance hospital emergency","storm flood disaster aerial","police press conference"],
+            "thai_news": ["news press photography","bangkok thailand street","emergency rescue team","thailand government building","storm flood thailand","hospital emergency"],
+            "news_crime": ["police investigation scene","courthouse justice","detective evidence archive","security camera city","forensic science laboratory","news press photography"],
+            "science_space": ["galaxy space telescope","astronaut spacewalk","rocket launch pad","mars planet surface","observatory telescope night","earth from space"],
+            "egypt_archaeology": ["egyptian pyramids giza","pharaoh golden mask","egyptian temple hieroglyphs","mummy sarcophagus museum","archaeology excavation egypt","ancient egypt statue"],
+            "history_mystery": ["ancient manuscript parchment","old antique map","medieval castle ruins","museum ancient artifact","archaeological dig site","ancient stone ruins"],
+            "conspiracy": ["classified archive documents","old newspaper headlines","vintage secret files","desert highway aerial","foggy forest mystery","government building washington"],
+            "body_virus_science": ["laboratory microscope","scientist pipette laboratory","human anatomy model","dna helix illustration","medical research laboratory","brain neuroscience model"],
+            "world_curiosity": ["aerial mountain landscape","deep ocean marine life","desert sand dunes aerial","volcano eruption lava","aurora northern lights","giant waterfall nature"],
+            "thai_ghost": ["thai temple at night","ancient buddha statue","spirit house thailand","old thai wooden house","ayutthaya temple ruins","foggy cemetery"],
+            "work_abroad": ["airport departure terminal","city construction site workers","factory production line workers","passport visa travel","business district skyscrapers","farm workers harvest"],
+            "thai_diaspora": ["thai buddhist temple abroad","songkran festival thailand","thai street food market","thai traditional dance costume","thai community festival","bangkok grand palace"],
+            "world_living": ["modern city skyline aerial","european old town square","cozy cafe interior","train station platform","harbor boats aerial","world map travel"],
+            "thailand_deep": ["bangkok temple aerial","chao phraya river bangkok","thai floating market","thai elephant nature","phi phi islands thailand","ayutthaya temple ruins"],
+          }
+          anchors = VISUAL_ANCHORS.get(str(d.get("category", "")), VISUAL_ANCHORS["world_curiosity"])
           for i, sc in enumerate(d.get("scenes") or [], 1):
               text = str(sc.get("text", "")) + " " + str(sc.get("caption", ""))
               words = sorted({en for th, en in CONCEPTS.items() if th in text})
               if any(x in text for x in ("ไทย", "กรุงเทพ", "จังหวัด", "ต่างจังหวัด")) and "thailand" not in words:
                   words.insert(0, "thailand")
               subject = " ".join(str(d.get("topic_en") or d.get("topic") or "").split()[:3])
-              base_q = " ".join(words[:3]) or (fallback[(i - 1) % len(fallback)] if fallback else "Thailand")
               latin_subject = bool(re.fullmatch(r"[A-Za-z0-9 ,:.'&-]+", subject))
-              query = (subject + " " + base_q).strip() if latin_subject and subject.lower() not in base_q.lower() else base_q
+              anchor = anchors[(i - 1) % len(anchors)]
+              concept_q = " ".join(words[:2])
+              qparts = []
+              if latin_subject and subject.lower() not in (concept_q + " " + anchor).lower():
+                  qparts.append(subject)
+              if concept_q and concept_q.lower() not in (anchor + " " + subject).lower():
+                  qparts.append(concept_q)
+              qparts.append(anchor)
+              query = " ".join(qparts).strip()
               out_dir = f"assets/scene_{i:02d}"
               ALLOW = {
                   "science_space": "commons,nasa,og",
@@ -293,7 +317,10 @@ jobs:
           broken = [f"{i+1}:{sc.get('beat')}" for i, sc in enumerate(d["scenes"])
                     if not valid_image(str(sc.get("image", "")))]
           if broken:
-              raise SystemExit("missing distinct scene image (crop-reuse disabled): " + ", ".join(broken))
+              _skip = "image_shortage: " + ", ".join(broken)
+              Path("/tmp/skip-reason.txt").write_text(_skip)
+              print("SKIP_PIPELINE:", _skip)
+              raise SystemExit(0)
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           print("scene images:", [(s["beat"], s["image"]) for s in d["scenes"]])
           import hashlib
@@ -304,10 +331,12 @@ jobs:
           for i, sc in enumerate(d["scenes"]):
               img = str(sc.get("image", ""))
               if not valid_image(img):
-                  raise SystemExit(f"scene {i+1} image invalid at manifest stage")
+                  Path("/tmp/skip-reason.txt").write_text(f"image_invalid: scene {i+1}")
+                  raise SystemExit(0)
               h = hashlib.md5(Path(img).read_bytes()).hexdigest()
               if h in seen_md5:
-                  raise SystemExit(f"duplicate image content across scenes at scene {i+1}")
+                  Path("/tmp/skip-reason.txt").write_text(f"duplicate_image: scene {i+1}")
+                  raise SystemExit(0)
               seen_md5.add(h)
               mp = Path(f"assets/scene_{i+1:02d}/photo-manifest.json")
               row = {}
@@ -322,7 +351,17 @@ jobs:
           Path("photo-manifest.json").write_text(json.dumps(allm, ensure_ascii=False))
           print("strict image gate passed:", len(allm), "unique images")
           PY
+      - name: Image sufficiency gate (skip quietly when no distinct images)
+        id: imgate
+        run: |
+          if [ -f /tmp/skip-reason.txt ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "content skip marker: $(cat /tmp/skip-reason.txt)"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
       - name: Assign photos and narration audio (My Voice · VoxCPM2)
+        if: steps.imgate.outputs.skip != '1'
         env:
           QUERIES: ${{ inputs.queries }}
         run: |
@@ -528,17 +567,20 @@ jobs:
           Path("story.json").write_text(json.dumps(d, ensure_ascii=False))
           PY
       - name: Render 9:16 (2x supersampled, no jitter)
+        if: steps.imgate.outputs.skip != '1'
         run: |
           cd work
           python3 ../skill/real-source-shorts/scripts/fast_render.py --story story.json --out short.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 short.mp4
           ls -l short.mp4
       - name: Build the post metadata (credits and sources)
+        if: steps.imgate.outputs.skip != '1'
         run: |
           cd work
           python3 ../skill/real-source-shorts/scripts/make_metadata.py --story story.json --out metadata.json --photo-manifest photo-manifest.json || true
           cat metadata.json 2>/dev/null | head -20 || true
       - uses: actions/upload-artifact@v4
+        if: steps.imgate.outputs.skip != '1'
         with:
           name: real-source-short
           path: |
@@ -549,6 +591,7 @@ jobs:
           retention-days: 14
       - name: Quality gate
         id: gate
+        if: steps.imgate.outputs.skip != '1'
         run: |
           cd work
           DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 short.mp4)
@@ -586,7 +629,7 @@ jobs:
           PY
           echo "gate=$(cat /tmp/gate.txt)" >> "$GITHUB_OUTPUT"
       - name: Upload to YouTube (optional)
-        if: inputs.publish == 'true' && startsWith(steps.gate.outputs.gate, 'ผ่าน')
+        if: inputs.publish == 'true' && steps.imgate.outputs.skip != '1' && startsWith(steps.gate.outputs.gate, 'ผ่าน')
         env:
           YT_OAUTH_JSON: ${{ secrets.YT_OAUTH_JSON }}
           YT_CLIENT_JSON: ${{ secrets.YT_CLIENT_JSON }}
@@ -676,7 +719,7 @@ jobs:
               print("first comment skipped:", str(exc)[:200])
           PY
       - name: Archive clip to Telegram (permanent free storage)
-        if: startsWith(steps.gate.outputs.gate, 'ผ่าน')
+        if: steps.imgate.outputs.skip != '1' && startsWith(steps.gate.outputs.gate, 'ผ่าน')
         continue-on-error: true
         env:
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -730,7 +773,7 @@ jobs:
           print("queue entry recorded:", entry["run_id"], "yt:", entry["youtube_id"] or "-", "file_id:", bool(entry["file_id"]))
           PY
       - name: Save the used topic
-        if: success() && startsWith(steps.gate.outputs.gate, 'ผ่าน')
+        if: success() && steps.imgate.outputs.skip != '1' && startsWith(steps.gate.outputs.gate, 'ผ่าน')
         run: |
           git config user.name "topic-bot"
           git config user.email "topic-bot@users.noreply.github.com"
@@ -758,6 +801,18 @@ jobs:
         run: |
           if [ "$JOB_STATUS" = "failure" ] && [ -f /tmp/tts-reason.txt ]; then echo "infra queue failure suppressed (health-watch alerts if stale)"; exit 0; fi
           if [ -z "${TG_TOKEN:-}" ] || [ -z "${TG_CHAT:-}" ]; then echo "no telegram secrets"; exit 0; fi
+          if [ -f /tmp/skip-reason.txt ]; then
+            SKIP_DETAIL=$(head -c 180 /tmp/skip-reason.txt)
+            SKIP_TEXT="⏭️ ข้ามรอบนี้ตามกฎภาพซ้ำ: หาภาพจริงคนละรูปไม่ครบสำหรับหัวข้อนี้ ระบบจะเลือกหัวข้อใหม่รอบถัดไปเอง ไม่ใช่ระบบพัง · ${SKIP_DETAIL}"
+            python3 - "$SKIP_TEXT" <<'PY'
+          import json, os, sys, urllib.request
+          body = json.dumps({"chat_id": os.environ["TG_CHAT"], "text": sys.argv[1], "reply_markup": {"keyboard": [[{"text": "🎬 ทำคลิปจากลิงก์"}], [{"text": "📋 คลิปต่อไป"}], [{"text": "📊 สถานะ"}, {"text": "▶️ เริ่ม"}, {"text": "⏸️ หยุด"}]], "resize_keyboard": True, "is_persistent": True}}).encode()
+          req = urllib.request.Request("https://api.telegram.org/bot" + os.environ["TG_TOKEN"] + "/sendMessage",
+                                       data=body, headers={"Content-Type": "application/json"})
+          urllib.request.urlopen(req, timeout=30)
+          PY
+            exit 0
+          fi
           TOPIC=$(python3 -c "import json;print(json.load(open('work/story.json')).get('title',''))" 2>/dev/null | cut -c1-120 || true)
           REASON=$(head -c 300 /tmp/tts-reason.txt 2>/dev/null || true)
           text="real-source-shorts: $JOB_STATUS · run $GITHUB_RUN_ID · ${GATE_RESULT:-} ${TOPIC:+· $TOPIC} ${REASON:+· $REASON}"
